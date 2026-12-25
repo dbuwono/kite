@@ -36,7 +36,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const enough = book.balance >= RULE.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
-  const label = `Stake $${usdc(RULE.stake)} and say hi`
+  const label = `Say hi to ${person.name}`
 
   return (
     <View style={styles.page}>

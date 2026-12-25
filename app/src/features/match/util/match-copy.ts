@@ -6,7 +6,7 @@ const windowHours = (rule: Rule) => Math.round(rule.window / 3600)
 
 /** Written from the rule so the copy cannot drift from the amounts. */
 export const matchTerms = (rule: Rule, name: string) =>
-  `Reply within ${windowHours(rule)} hours\nor ${name} gets your $${usdc(rule.stake)}.`
+  `You both put in $${usdc(rule.stake)}. Reply within\n${windowHours(rule)} hours or ${name} gets yours.`
 
 export const bothBack = (rule: Rule) => `You both get ${usdc(rule.stake)} USDC back.`
 
