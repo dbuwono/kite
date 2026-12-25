@@ -1,10 +1,5 @@
 #![no_std]
-//! The Kite stake rule.
-//!
-//! Two people each put in one stake. A reply from the side whose turn it is restarts the clock for the
-//! other side. Once both sides have replied `goal` times, or either side says goodbye, both stakes go
-//! back. If the side on the clock stays silent past the deadline, anyone may call `claim`, and both
-//! stakes go to the side that was left waiting. The contract keeps nothing for itself.
+//! The Kite stake rule. The contract keeps nothing for itself.
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, token, Address, Env};
 
