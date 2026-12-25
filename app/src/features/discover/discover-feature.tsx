@@ -75,16 +75,14 @@ export function DiscoverFeature() {
             Kite
           </Text>
           <Pressable
-            accessibilityLabel={`Your balance, ${usdc(book.balance)} USDC`}
+            accessibilityLabel={`Your balance, $${usdc(book.balance)}`}
             accessibilityRole="button"
             onPress={() => router.navigate('/you')}
             style={styles.you}
           >
-            <View style={styles.balance}>
-              <Text maxFontSizeMultiplier={1.2} style={styles.balanceText}>
-                {usdc(book.balance)} USDC
-              </Text>
-            </View>
+            <Text maxFontSizeMultiplier={1.2} style={styles.balance}>
+              ${usdc(book.balance)}
+            </Text>
             <UiAvatar focus={you.focus} size={46} source={you.photo} />
           </Pressable>
         </View>
@@ -127,14 +125,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1 },
   // Keeps the clock readable while the photo scrolls under it.
   cover: { backgroundColor: color.ground, left: 0, position: 'absolute', right: 0, top: 0 },
-  balance: {
-    backgroundColor: color.panel,
-    borderRadius: 17,
-    height: 46,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  balanceText: { color: color.ink, fontFamily: font.number, fontSize: 17 },
+  balance: { color: color.ink, fontFamily: font.number, fontSize: 21, letterSpacing: -0.4 },
   brand: { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -0.8 },
   empty: { alignItems: 'center', flex: 1, gap: 22, justifyContent: 'center', padding: 32 },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 28, letterSpacing: -0.6, textAlign: 'center' },
@@ -148,5 +139,5 @@ const styles = StyleSheet.create({
   },
   screen: { backgroundColor: color.ground, flex: 1 },
   stack: { marginHorizontal: 20 },
-  you: { flexDirection: 'row', gap: 10 },
+  you: { alignItems: 'center', flexDirection: 'row', gap: 12 },
 })
