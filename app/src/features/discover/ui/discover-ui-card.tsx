@@ -176,12 +176,14 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
             <Text style={styles.chipText}>{person.distance}</Text>
           </View>
           <View style={styles.nameRow}>
-            <Text maxFontSizeMultiplier={1.2} style={styles.name}>
-              {person.name}
-            </Text>
-            <Text maxFontSizeMultiplier={1.2} style={styles.age}>
-              {person.age}
-            </Text>
+            <View style={styles.who}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.name}>
+                {person.name}
+              </Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.age}>
+                {person.age}
+              </Text>
+            </View>
             <Pressable hitSlop={8} onPress={onMore} style={styles.more}>
               <UiIcon color={color.white} name="up" size={22} />
             </Pressable>
@@ -229,7 +231,7 @@ function Stamp({ children, side, x }: { children: ReactNode; side: 1 | -1; x: Sh
 
 const styles = StyleSheet.create({
   about: { bottom: 26, left: 24, position: 'absolute', right: 24 },
-  age: { color: color.white, fontFamily: font.heavy, fontSize: 26, marginTop: 10 },
+  age: { color: color.white, fontFamily: font.heavy, fontSize: 26 },
   away: { opacity: 0 },
   bio: { color: color.white, fontFamily: font.body, fontSize: 17, lineHeight: 23 },
   card: { borderRadius: 40, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 },
@@ -255,8 +257,10 @@ const styles = StyleSheet.create({
     width: 44,
   },
   name: { color: color.white, fontFamily: font.heavy, fontSize: 68, letterSpacing: -2, lineHeight: 80 },
-  nameRow: { flexDirection: 'row', gap: 8 },
+  nameRow: { flexDirection: 'row' },
   rate: { left: 18, position: 'absolute', top: 18 },
   stamp: { alignItems: 'center', borderRadius: 56, height: 112, justifyContent: 'center', width: 112 },
   stampBox: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  // The age stands on the same line as the name.
+  who: { alignItems: 'baseline', flexDirection: 'row', gap: 8 },
 })
