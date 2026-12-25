@@ -11,16 +11,21 @@ import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { UiTextButton } from '@/ui/ui-text-button'
 
 import { ChatUiProgress } from './ui/chat-ui-progress'
+
+const openers = (name: string) => [`Hi ${name}!`, 'How was your day?', 'Any plans this weekend?']
 
 export function ChatFeatureThread({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { blurOf, book, now, say } = useMatches()
   const [draft, setDraft] = useState('')
+  const [writing, setWriting] = useState(false)
   const thread = useRef<ComponentRef<typeof ScrollView>>(null)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
   const person = personOf(personId)
   const chat = chatWith(book, personId)
   if (!person || !chat) return <Redirect href="/chats" />
@@ -36,6 +41,12 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
     if (!open || !draft.trim()) return
     say(personId, draft)
     setDraft('')
+  }
+
+  // It lands in the field and is not sent yet, so you can still make it yours.
+  const start = (opener: string) => {
+    setDraft(opener)
+    input.current?.focus()
   }
 
   return (
@@ -95,9 +106,14 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         style={styles.thread}
       >
         {messages.length || !yourTurn ? null : (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Say hi first</Text>
-            <Text style={styles.status}>{person.name} is waiting for you.</Text>
+          // The keyboard leaves little room under the tooltip, so then only the openers stay, by the field.
+          <View style={[styles.empty, writing && styles.emptyWriting]}>
+            {writing ? null : <Text style={styles.emptyTitle}>Say hi first</Text>}
+            <View style={styles.openers}>
+              {openers(person.name).map((opener) => (
+                <UiQuietButton key={opener} label={`Write: ${opener}`} onPress={() => start(opener)} title={opener} />
+              ))}
+            </View>
           </View>
         )}
         {messages.map((message, i) => {
@@ -117,10 +133,13 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
               accessibilityLabel={`Message to ${person.name}`}
               editable={open}
               maxFontSizeMultiplier={1.4}
+              onBlur={() => setWriting(false)}
               onChangeText={setDraft}
+              onFocus={() => setWriting(true)}
               onSubmitEditing={send}
               placeholder={yourTurn ? `Reply to ${person.name}` : `Message ${person.name}`}
               placeholderTextColor={color.muted}
+              ref={input}
               returnKeyType="send"
               style={styles.input}
               submitBehavior="submit"
@@ -144,7 +163,7 @@ const styles = StyleSheet.create({
   back: { width: 46 },
   bubble: { borderRadius: 24, maxWidth: '80%', paddingHorizontal: 18, paddingVertical: 12 },
   composer: { paddingHorizontal: 20, paddingTop: 8 },
-  empty: { flex: 1, gap: 6, justifyContent: 'center' },
+  empty: { flex: 1, gap: 18, justifyContent: 'center' },
   emptyTitle: {
     color: color.ink,
     fontFamily: font.heavy,
@@ -152,6 +171,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.9,
     textAlign: 'center',
   },
+  emptyWriting: { justifyContent: 'flex-end' },
   field: {
     alignItems: 'center',
     backgroundColor: color.panel,
@@ -169,9 +189,9 @@ const styles = StyleSheet.create({
   messages: { flexGrow: 1, gap: 9, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 18 },
   mine: { alignSelf: 'flex-end', backgroundColor: color.ink },
   name: { color: color.ink, flex: 1, fontFamily: font.heavy, fontSize: 26, letterSpacing: -0.6 },
+  openers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },
   send: { width: 46 },
-  status: { color: color.muted, fontFamily: font.body, fontSize: 16, paddingHorizontal: 20, textAlign: 'center' },
   theirs: { alignSelf: 'flex-start', backgroundColor: color.panel },
   thread: { flex: 1 },
 })
