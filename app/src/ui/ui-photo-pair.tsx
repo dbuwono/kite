@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     width: 76,
   },
   left: { left: 0, top: 8, transform: [{ rotate: '-8deg' }] },
-  pair: { alignSelf: 'center', height: 340, width: 340 },
+  pair: { alignSelf: 'center', height: 340, marginTop: 16, width: 340 },
   photo: { borderRadius: 34, height: 250, position: 'absolute', width: 184 },
   right: { right: 0, top: 74, transform: [{ rotate: '7deg' }] },
 })

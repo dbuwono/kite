@@ -28,7 +28,9 @@ export default function RootLayout() {
   return (
     <MatchProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }} />
+      <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
+        <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
+      </Stack>
     </MatchProvider>
   )
 }
