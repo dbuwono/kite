@@ -1,0 +1,67 @@
+// Plays the rule against a live network with the backend paying every fee.
+// Needs FEE_PAYER_SECRET, KITE_CONTRACT_ID, E2E_A_SECRET and E2E_B_SECRET; see the README.
+import { Keypair } from '@stellar/stellar-sdk'
+import type { Call, PrepareResponse, SubmitResponse } from '@kite/sdk'
+
+import { createApp } from '../src/app'
+import { loadEnv } from '../src/env'
+
+const need = (name: string) => process.env[name] || (console.error(`${name} is not set`), process.exit(1))
+const a = Keypair.fromSecret(need('E2E_A_SECRET'))
+const b = Keypair.fromSecret(need('E2E_B_SECRET'))
+const env = loadEnv()
+const app = createApp(env)
+
+const post = async (path: string, body: unknown) => {
+  const res = await app.request(path, { method: 'POST', body: JSON.stringify(body) })
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> }
+}
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`)
+  if (!ok) process.exit(1)
+}
+const sign = (signer: Keypair, payload: string) => Buffer.from(signer.sign(Buffer.from(payload, 'hex'))).toString('hex')
+const act = async (signer: Keypair, call: Call) => {
+  const prepared = await post('/calls/prepare', call)
+  check(prepared.status === 200, `prepare ${call.method}: ${JSON.stringify(prepared.body).slice(0, 90)}`)
+  const { entry, validUntil, payload } = prepared.body as PrepareResponse
+  const signature = sign(signer, payload)
+  const sent = await post('/calls/submit', { ...call, entry, validUntil, signature })
+  check(sent.status === 200, `submit ${call.method}: ${JSON.stringify(sent.body)}`)
+  return sent.body as SubmitResponse
+}
+const xlm = async (account: string) => {
+  const res = await fetch(`https://horizon-testnet.stellar.org/accounts/${account}`)
+  const { balances } = (await res.json()) as { balances: { asset_type: string; balance: string }[] }
+  return BigInt(balances.find((x) => x.asset_type === 'native')!.balance.replace('.', ''))
+}
+
+const [A, B] = [a.publicKey(), b.publicKey()]
+const before = await xlm(A)
+const id = (await act(a, { method: 'open', who: A, other: B })).result!
+check((await xlm(A)) === before - env.stake, 'opening cost the person exactly the stake and no fee')
+
+const forged = await post('/calls/prepare', { method: 'join', who: B, id })
+const wrong = sign(a, forged.body.payload as string)
+check(
+  (await post('/calls/submit', { method: 'join', who: B, id, ...forged.body, signature: wrong })).status === 400,
+  'a signature from the wrong key is refused',
+)
+
+await act(b, { method: 'join', who: B, id })
+for (let turn = 0; turn < env.goal; turn++) {
+  await act(b, { method: 'reply', who: B, id })
+  await act(a, { method: 'reply', who: A, id })
+}
+check((await xlm(A)) === before, 'after the goal the person has every unit back')
+
+const silent = (await act(a, { method: 'open', who: A, other: B })).result!
+await act(b, { method: 'join', who: B, id: silent })
+check((await post('/calls/claim', { id: silent })).status === 400, 'a claim before the window ends is refused')
+console.log(`     waiting ${env.windowSeconds + 8}s for the window to end`)
+await Bun.sleep((env.windowSeconds + 8) * 1000)
+check(
+  (await post('/calls/claim', { id: silent })).status === 200,
+  'a claim after the window is paid for by the backend',
+)
+check((await xlm(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
