@@ -22,9 +22,7 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
 
   return (
     <UiScreen
-      footer={
-        <UiButton height={68} label="Meet someone new" onPress={() => router.dismissTo('/')} title="Meet someone new" />
-      }
+      footer={<UiButton label="Meet someone new" onPress={() => router.dismissTo('/')} title="Meet someone new" />}
       header={
         <UiButton height={46} label="Close" onPress={() => router.back()} style={styles.close} tone="plain">
           <UiIcon color={color.ink} name="close" />

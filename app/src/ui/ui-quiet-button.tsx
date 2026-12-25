@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native'
 
 import { color, font } from './theme'
 
-/** A flat pill for the small, optional things that should not compete with a thick button. */
+/** A flat pill for the small, optional things that should not compete with a red button. */
 export function UiQuietButton({ label, onPress, title }: { label?: string; onPress: () => void; title: string }) {
   return (
     <Pressable

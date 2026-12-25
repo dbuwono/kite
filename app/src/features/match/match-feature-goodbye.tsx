@@ -32,7 +32,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
 
   return (
     <UiScreen
-      footer={<UiButton height={68} label="Send goodbye" onPress={send} title="Send goodbye" />}
+      footer={<UiButton label="Send goodbye" onPress={send} title="Send goodbye" />}
       header={
         <UiButton height={46} label="Back to the chat" onPress={() => router.back()} style={styles.back} tone="plain">
           <UiIcon color={color.ink} name="back" />

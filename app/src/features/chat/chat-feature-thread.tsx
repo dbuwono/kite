@@ -120,12 +120,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         </View>
       ) : (
         <View style={[styles.composer, { paddingBottom: insets.bottom + 12 }]}>
-          <UiButton
-            height={68}
-            label="Meet someone new"
-            onPress={() => router.dismissTo('/')}
-            title="Meet someone new"
-          />
+          <UiButton label="Meet someone new" onPress={() => router.dismissTo('/')} title="Meet someone new" />
         </View>
       )}
     </KeyboardAvoidingView>
@@ -148,7 +143,7 @@ const styles = StyleSheet.create({
   field: {
     alignItems: 'center',
     backgroundColor: color.panel,
-    borderRadius: 24,
+    borderRadius: 32,
     flexDirection: 'row',
     gap: 8,
     paddingLeft: 20,
@@ -163,7 +158,7 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: color.ink },
   name: { color: color.ink, flex: 1, fontFamily: font.heavy, fontSize: 26, letterSpacing: -0.6 },
   screen: { backgroundColor: color.ground, flex: 1 },
-  send: { width: 54 },
+  send: { width: 46 },
   status: { color: color.muted, fontFamily: font.body, fontSize: 16, paddingHorizontal: 20, textAlign: 'center' },
   theirs: { alignSelf: 'flex-start', backgroundColor: color.panel },
   thread: { flex: 1 },

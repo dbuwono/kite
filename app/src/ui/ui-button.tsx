@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
 
 import { color, font } from './theme'
-
-const DEPTH = 6
 
 type Props = {
   children?: ReactNode
@@ -17,10 +15,10 @@ type Props = {
   tone?: 'primary' | 'plain'
 }
 
-/** A thick button: the face sits on a darker edge and sinks into it while pressed. */
-export function UiButton({ children, disabled, height = 62, label, onPress, style, title, tone = 'primary' }: Props) {
+/** A flat pill, a little darker while pressed. */
+export function UiButton({ children, disabled, height = 58, label, onPress, style, title, tone = 'primary' }: Props) {
   const primary = tone === 'primary'
-  const radius = Math.round(height * 0.35)
+  const [face, pressedFace] = primary ? [color.red, color.redPressed] : [color.panel, color.panelPressed]
   return (
     <Pressable
       accessibilityLabel={label}
@@ -29,43 +27,29 @@ export function UiButton({ children, disabled, height = 62, label, onPress, styl
       disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={[{ height: height + DEPTH }, disabled && styles.disabled, style]}
+      style={({ pressed }) => [
+        styles.pill,
+        { backgroundColor: pressed ? pressedFace : face, borderRadius: height / 2, height },
+        disabled && styles.disabled,
+        style,
+      ]}
     >
-      {({ pressed }) => (
-        <View
-          style={{
-            backgroundColor: primary ? color.redShade : color.panelShade,
-            borderRadius: radius,
-            marginTop: pressed ? DEPTH - 1 : 0,
-            paddingBottom: pressed ? 1 : DEPTH,
-          }}
+      {children}
+      {title ? (
+        <Text
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          style={[styles.title, { color: primary ? color.white : color.ink }]}
         >
-          <View
-            style={[
-              styles.face,
-              { backgroundColor: primary ? color.red : color.panel, borderRadius: radius, height },
-              !!title && { paddingHorizontal: height * 0.36 },
-            ]}
-          >
-            {children}
-            {title ? (
-              <Text
-                maxFontSizeMultiplier={1.2}
-                numberOfLines={1}
-                style={[styles.title, { color: primary ? color.white : color.ink, fontSize: height > 56 ? 22 : 18 }]}
-              >
-                {title}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      )}
+          {title}
+        </Text>
+      ) : null}
     </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
-  face: { alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: font.heavy, letterSpacing: -0.3 },
+  pill: { alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: font.bold, fontSize: 19, letterSpacing: -0.2, paddingHorizontal: 20 },
 })
