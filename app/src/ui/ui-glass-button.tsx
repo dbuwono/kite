@@ -1,38 +1,27 @@
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text } from 'react-native'
 
 import { color, font } from './theme'
+import { UiGlass } from './ui-glass'
 import { UiIcon, type IconName } from './ui-icon'
 
 type Props = { icon: IconName; label: string; onPress: () => void; title: string; tone?: 'primary' | 'plain' }
 
 const HEIGHT = 50
 
-const glass = isLiquidGlassAvailable()
-
-/** A pill with an icon and a name. Real glass on iOS, which reacts to the finger by itself, and flat elsewhere. */
+/** A glass pill with an icon and a name. */
 export function UiGlassButton({ icon, label, onPress, title, tone = 'primary' }: Props) {
   const primary = tone === 'primary'
   const ink = primary ? color.white : color.ink
-  const face = (
-    <>
-      <UiIcon color={ink} name={icon} size={21} />
-      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.title, { color: ink }]}>
-        {title}
-      </Text>
-    </>
-  )
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={styles.button}>
-      {({ pressed }) =>
-        glass ? (
-          <GlassView colorScheme="light" isInteractive style={styles.pill} tintColor={primary ? color.red : undefined}>
-            {face}
-          </GlassView>
-        ) : (
-          <View style={[styles.pill, primary ? styles.primary : styles.plain, pressed && styles.pressed]}>{face}</View>
-        )
-      }
+      {({ pressed }) => (
+        <UiGlass interactive pressed={pressed} style={styles.pill} tint={primary ? color.red : undefined}>
+          <UiIcon color={ink} name={icon} size={21} />
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.title, { color: ink }]}>
+            {title}
+          </Text>
+        </UiGlass>
+      )}
     </Pressable>
   )
 }
@@ -51,13 +40,5 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 16,
   },
-  plain: {
-    backgroundColor: color.white,
-    borderColor: color.panelPressed,
-    borderWidth: 1,
-    boxShadow: '0 4px 14px rgba(20,20,20,0.08)',
-  },
-  pressed: { opacity: 0.7 },
-  primary: { backgroundColor: color.red },
   title: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
 })

@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
+import { UiGlass } from '@/ui/ui-glass'
 import { UiIcon } from '@/ui/ui-icon'
 import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
@@ -58,9 +59,12 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
               accessibilityState={{ checked: chosen }}
               key={text}
               onPress={() => setNote(text)}
-              style={[styles.note, chosen && styles.noteChosen]}
             >
-              <Text style={[styles.noteText, chosen && styles.noteTextChosen]}>{text}</Text>
+              {({ pressed }) => (
+                <UiGlass interactive pressed={pressed} style={styles.note} tint={chosen ? color.ink : undefined}>
+                  <Text style={[styles.noteText, chosen && styles.noteTextChosen]}>{text}</Text>
+                </UiGlass>
+              )}
             </Pressable>
           )
         })}
@@ -74,17 +78,16 @@ const styles = StyleSheet.create({
   detail: { color: color.muted, fontFamily: font.body, fontSize: 18, marginTop: 8, textAlign: 'center' },
   kite: { position: 'absolute', right: -44, top: -10 },
   note: {
-    backgroundColor: color.panel,
-    borderRadius: 22,
+    alignItems: 'center',
+    borderRadius: 29,
     justifyContent: 'center',
-    minHeight: 60,
+    minHeight: 58,
     paddingHorizontal: 22,
     paddingVertical: 12,
   },
-  noteChosen: { backgroundColor: color.ink },
-  noteText: { color: color.ink, fontFamily: font.bold, fontSize: 16 },
+  noteText: { color: color.ink, fontFamily: font.bold, fontSize: 17, textAlign: 'center' },
   noteTextChosen: { color: color.white },
-  notes: { gap: 9, marginTop: 26, paddingHorizontal: 20 },
+  notes: { gap: 10, marginTop: 26, paddingHorizontal: 24 },
   photo: { borderRadius: 30, height: 190, transform: [{ rotate: '-6deg' }], width: 150 },
   portrait: { alignSelf: 'center', marginTop: 14 },
   title: {
