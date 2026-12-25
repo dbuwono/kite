@@ -72,8 +72,8 @@ if (env.usdcIssuer) {
     check(poor.status === 400, 'a sample person does not stake against an account with no money')
     const liked = (await post('/house/open', { who })).body.result as number
     check(Number.isInteger(liked), `a sample person opened match ${liked}`)
-    const again = (await (await post('/house/open', { who })).json()) as { result: number }
-    check(again.result === liked, 'asking again gives the same waiting match')
+    const again = await post('/house/open', { who })
+    check(again.body.result === liked, 'asking again gives the same waiting match')
     await act(fresh, { method: 'join', who, id: liked })
     await act(fresh, { method: 'reply', who, id: liked, turn: 0 })
     let answered = false
