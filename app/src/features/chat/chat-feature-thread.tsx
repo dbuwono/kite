@@ -29,6 +29,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   const live = match.state === 'open'
   const open = canWrite(match, now)
   const yourTurn = open && match.turn === YOU
+  const progress = 1 - repliesToGo(match, RULE) / (RULE.goal * 2)
   const back = `${usdc(payout(match, RULE)[YOU])} USDC came back to you`
 
   const send = () => {
@@ -67,8 +68,16 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         )}
       </View>
 
-      <ChatUiProgress person={person} progress={1 - repliesToGo(match, RULE) / (RULE.goal * 2)} />
-      <Text style={styles.status}>{live ? repliesLine(match, RULE) : back}</Text>
+      {live ? (
+        <ChatUiProgress
+          detail={repliesLine(match, RULE)}
+          person={person}
+          progress={progress}
+          title={`${match.turn === YOU ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(match, now)}`}
+        />
+      ) : (
+        <ChatUiProgress detail="The chat is closed" person={person} progress={progress} title={back} />
+      )}
 
       <ScrollView
         contentContainerStyle={styles.messages}
@@ -96,10 +105,6 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
 
       {live ? (
         <View style={[styles.composer, { paddingBottom: insets.bottom + 10 }]}>
-          <View style={styles.clock}>
-            <Text style={styles.turn}>{match.turn === YOU ? 'Your turn' : `${person.name}'s turn`}</Text>
-            <Text style={styles.turn}>{timeLeft(match, now)}</Text>
-          </View>
           <View style={styles.field}>
             <TextInput
               accessibilityLabel={`Message to ${person.name}`}
@@ -131,7 +136,6 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
 const styles = StyleSheet.create({
   back: { width: 46 },
   bubble: { borderRadius: 24, maxWidth: '80%', paddingHorizontal: 18, paddingVertical: 12 },
-  clock: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 8, paddingHorizontal: 4 },
   composer: { paddingHorizontal: 20, paddingTop: 8 },
   empty: { flex: 1, gap: 6, justifyContent: 'center' },
   emptyTitle: {
@@ -163,5 +167,4 @@ const styles = StyleSheet.create({
   status: { color: color.muted, fontFamily: font.body, fontSize: 16, paddingHorizontal: 20, textAlign: 'center' },
   theirs: { alignSelf: 'flex-start', backgroundColor: color.panel },
   thread: { flex: 1 },
-  turn: { color: color.ink, fontFamily: font.bold, fontSize: 16 },
 })
