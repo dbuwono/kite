@@ -36,7 +36,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const enough = book.balance >= RULE.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
-  const label = `Put in ${usdc(RULE.stake)} USDC`
+  const label = `Stake $${usdc(RULE.stake)} and say hi`
 
   return (
     <View style={styles.page}>
@@ -45,7 +45,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
           enough ? (
             <UiButton label={label} onPress={() => joinMatch(personId)} title={label} />
           ) : (
-            <UiButton label="Deposit USDC" onPress={() => router.dismissTo('/you')} title="Deposit USDC" />
+            <UiButton label="Deposit" onPress={() => router.dismissTo('/you')} title="Deposit" />
           )
         }
         header={
@@ -59,7 +59,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
         <Animated.Text entering={still ? undefined : FadeInDown.delay(AT.terms).duration(350)} style={styles.terms}>
           {matchTerms(RULE, person.name)}
         </Animated.Text>
-        {enough ? null : <Text style={styles.short}>You have {usdc(book.balance)} USDC right now.</Text>}
+        {enough ? null : <Text style={styles.short}>You have ${usdc(book.balance)} right now.</Text>}
       </UiScreen>
       {still ? null : <MatchUiBurst top={insets.top + HEADER + KITE_CENTER} />}
     </View>
