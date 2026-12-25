@@ -52,6 +52,17 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
     return c.notFound()
   })
 
+  app.post('/setup/:step', async (c) => {
+    if (!chain) return c.json({ error: 'chain routes are off' }, 503)
+    const { who, tx, signature } = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+    if (!isAccount(who)) throw new BadCall('who must be a Stellar account')
+    const step = c.req.param('step')
+    if (step === 'prepare') return c.json(await chain.prepareSetup(who))
+    if (step !== 'submit') return c.notFound()
+    if (typeof tx !== 'string' || typeof signature !== 'string') throw new BadCall('tx and signature are required')
+    return c.json(await chain.submitSetup(who, tx, signature))
+  })
+
   app.onError((error, c) => {
     if (error instanceof BadCall) return c.json({ error: error.message }, 400)
     console.error(error)

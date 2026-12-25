@@ -37,13 +37,47 @@ const xlm = async (account: string) => {
 }
 
 const [A, B] = [a.publicKey(), b.publicKey()]
+
+if (env.usdcIssuer) {
+  const fresh = Keypair.random()
+  const who = fresh.publicKey()
+  const prepared = await post('/setup/prepare', { who })
+  check(prepared.status === 200, `prepare setup: ${JSON.stringify(prepared.body).slice(0, 60)}`)
+  const { tx, payload } = prepared.body as { tx: string; payload: string }
+  const bad = await post('/setup/submit', { who, tx, signature: sign(a, payload) })
+  check(bad.status === 400, 'a setup signed with the wrong key is refused')
+  const sent = await post('/setup/submit', { who, tx, signature: sign(fresh, payload) })
+  check(sent.status === 200, `submit setup: ${JSON.stringify(sent.body)}`)
+  // Horizon lags the RPC by a ledger or two.
+  await Bun.sleep(8000)
+  const made = (await (await fetch(`https://horizon-testnet.stellar.org/accounts/${who}`)).json()) as {
+    num_sponsored: number
+    balances: { asset_code?: string; asset_issuer?: string; balance: string }[]
+  }
+  check(
+    made.num_sponsored === 3 && made.balances.some((x) => x.asset_code === 'USDC' && x.asset_issuer === env.usdcIssuer),
+    `a new key with no XLM now has an account and a USDC trustline (${who}, sponsored ${made.num_sponsored})`,
+  )
+  check((await xlm(who)) === 0n, 'and it paid nothing')
+  check((await post('/setup/prepare', { who })).status === 400, 'an account that is set up is not set up twice')
+}
 const owed = async (who: string) => ((await (await app.request(`/owed/${who}`)).json()) as { owed: string }).owed
 const collected = async () => {
   for (let tries = 0; tries < 30 && ((await owed(A)) !== '0' || (await owed(B)) !== '0'); tries++) await Bun.sleep(2000)
 }
+const late = Keypair.random()
+const stale = env.usdcIssuer ? await post('/setup/prepare', { who: late.publicKey() }) : null
 const before = await xlm(A)
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
 check((await xlm(A)) === before - env.stake, 'opening cost the person exactly the stake and no fee')
+if (stale) {
+  const { tx, payload } = stale.body as { tx: string; payload: string }
+  const out = await post('/setup/submit', { who: late.publicKey(), tx, signature: sign(late, payload) })
+  check(
+    out.status === 400 && String(out.body.error).includes('out of date'),
+    'a setup overtaken by another call asks to be prepared again',
+  )
+}
 
 const forged = await post('/calls/prepare', { method: 'join', who: B, id })
 const wrong = sign(a, forged.body.payload as string)

@@ -4,6 +4,8 @@ export type Env = {
   rpcUrl: string
   contractId: string | null
   tokenId: string | null
+  /** The classic account behind the USDC asset. Without it account setup is off. */
+  usdcIssuer: string | null
   /** Pays the network fee for every call. Without it the chain routes are off. */
   feePayerSecret: string | null
   stake: bigint
@@ -31,6 +33,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     rpcUrl: source.STELLAR_RPC_URL || testnetRpc(network),
     contractId: source.KITE_CONTRACT_ID || null,
     tokenId: source.USDC_CONTRACT_ID || null,
+    usdcIssuer: source.USDC_ISSUER || null,
     feePayerSecret: source.FEE_PAYER_SECRET || null,
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
