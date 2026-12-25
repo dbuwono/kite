@@ -25,7 +25,7 @@ test('only the side on the clock may reply, and only in time', () => {
 })
 
 test('both stakes return once each side reached the goal', () => {
-  const match = reply(open({ repliesA: 2, repliesB: 1 }), 'b', 500, rule)
+  const match = reply(open({ turn: 'a', repliesA: 1, repliesB: 2 }), 'a', 500, rule)
   assert.equal(match.state, 'returned')
   assert.deepEqual(payout(match, rule), { a: rule.stake, b: rule.stake })
 })

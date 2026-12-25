@@ -4,6 +4,10 @@ export type Env = {
   rpcUrl: string
   contractId: string | null
   tokenId: string | null
+  /** The classic account behind the USDC asset. Without it account setup is off. */
+  usdcIssuer: string | null
+  /** Pays the network fee for every call. Without it the chain routes are off. */
+  feePayerSecret: string | null
   stake: bigint
   windowSeconds: number
   goal: number
@@ -15,15 +19,22 @@ const positive = (name: string, raw: string | undefined, fallback: number) => {
   return value
 }
 
+const testnetRpc = (network: string) => {
+  if (network !== 'testnet') throw new Error('STELLAR_RPC_URL must be set outside testnet')
+  return 'https://soroban-testnet.stellar.org'
+}
+
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env => {
   const network = source.STELLAR_NETWORK || 'testnet'
   if (network !== 'testnet' && network !== 'mainnet') throw new Error('STELLAR_NETWORK must be testnet or mainnet')
   return {
     port: positive('PORT', source.PORT, 8787),
     network,
-    rpcUrl: source.STELLAR_RPC_URL || 'https://soroban-testnet.stellar.org',
+    rpcUrl: source.STELLAR_RPC_URL || testnetRpc(network),
     contractId: source.KITE_CONTRACT_ID || null,
     tokenId: source.USDC_CONTRACT_ID || null,
+    usdcIssuer: source.USDC_ISSUER || null,
+    feePayerSecret: source.FEE_PAYER_SECRET || null,
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
     goal: positive('GOAL', source.GOAL, 10),

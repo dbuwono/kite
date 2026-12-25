@@ -1,0 +1,297 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+import {
+  Address,
+  Asset,
+  authorizeEntry,
+  Keypair,
+  nativeToScVal,
+  Networks,
+  Operation,
+  rpc,
+  scValToNative,
+  StrKey,
+  Transaction,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk'
+import type { Call, PrepareResponse, SetupResponse, SubmitResponse } from '@kite/sdk'
+
+import type { Env } from './env'
+
+export class BadCall extends Error {}
+
+/** About ten minutes of ledgers: long enough to approve on a phone, short enough that a leaked approval dies. */
+const APPROVAL_LEDGERS = 120
+/** Stroops per operation, well above the minimum so a busy network does not drop a reply near its deadline. */
+const INCLUSION_FEE = '10000'
+/** 20 XLM. The first call after a deploy pays weeks of storage rent; anything above this is not our call. */
+const MAX_RESOURCE_FEE = 200_000_000n
+const VALID_SECONDS = 30
+/** Long enough for a phone to sign and answer. Any call landing in between makes the setup stale. */
+const SETUP_SECONDS = 60
+
+export const isAccount = (value: unknown): value is string =>
+  typeof value === 'string' && StrKey.isValidEd25519PublicKey(value)
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+
+/** Narrows untrusted JSON to one of the calls the backend is willing to pay for. Nothing else reaches the chain. */
+export const parseCall = (body: unknown): Call => {
+  const b = (body ?? {}) as Record<string, unknown>
+  if (!isAccount(b.who)) throw new BadCall('who must be a Stellar account')
+  if (b.method === 'open') {
+    if (!isAccount(b.other) || b.other === b.who) throw new BadCall('other must be a different Stellar account')
+    return { method: 'open', who: b.who, other: b.other }
+  }
+  if (b.method !== 'join' && b.method !== 'reply' && b.method !== 'goodbye')
+    throw new BadCall('method must be open, join, reply or goodbye')
+  if (!isCount(b.id)) throw new BadCall('id must be a match number')
+  if (b.method !== 'reply') return { method: b.method, who: b.who, id: b.id }
+  if (!isCount(b.turn)) throw new BadCall('turn must be the number of replies already made')
+  return { method: 'reply', who: b.who, id: b.id, turn: b.turn }
+}
+
+const args = (call: Call): xdr.ScVal[] => {
+  const who = new Address(call.who).toScVal()
+  if (call.method === 'open') return [who, new Address(call.other).toScVal()]
+  const id = nativeToScVal(call.id, { type: 'u64' })
+  if (call.method === 'join') return [id]
+  return call.method === 'reply' ? [id, who, nativeToScVal(call.turn, { type: 'u32' })] : [id, who]
+}
+
+// The backend signs as the source account, and that signature approves any entry asking for the source account.
+// So an entry counts only when it names the person as a plain signer.
+export const mustBeApprovedBy = (entry: xdr.SorobanAuthorizationEntry, who: string) => {
+  const c = entry.credentials
+  const signer =
+    c.type === 'sorobanCredentialsAddress' ? c.address : c.type === 'sorobanCredentialsAddressV2' ? c.addressV2 : null
+  if (!signer || Address.fromScAddress(signer.address).toString() !== who)
+    throw new BadCall('the approval is not from the person making the call')
+}
+
+type Server = Pick<
+  rpc.Server,
+  'getAccount' | 'getLedgerEntries' | 'simulateTransaction' | 'sendTransaction' | 'getTransaction'
+>
+
+export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 })) => {
+  if (!env.contractId || !env.feePayerSecret) return null
+  const contractId = env.contractId
+  const payer = Keypair.fromSecret(env.feePayerSecret)
+  const passphrase = env.network === 'mainnet' ? Networks.PUBLIC : Networks.TESTNET
+  const usdc = env.usdcIssuer ? new Asset('USDC', env.usdcIssuer) : null
+  // A wrong issuer would hand every new person a trustline to someone else's token.
+  if (usdc && usdc.contractId(passphrase) !== env.tokenId)
+    throw new Error('USDC_ISSUER is not the issuer behind USDC_CONTRACT_ID')
+
+  // ponytail: one source account means one transaction at a time. Use a pool of accounts when traffic needs it.
+  let last: Promise<unknown> = Promise.resolve()
+  const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = last.then(job, job)
+    last = run.catch(() => null)
+    return run
+  }
+
+  const simulate = async (method: string, values: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) => {
+    const source = await server.getAccount(payer.publicKey())
+    const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args: values, auth }))
+      .setTimeout(VALID_SECONDS)
+      .build()
+    const sim = await server.simulateTransaction(tx)
+    if (!rpc.Api.isSimulationSuccess(sim)) throw new BadCall(`the contract refused: ${sim.error}`)
+    return { tx, sim }
+  }
+
+  const land = async (ready: Transaction): Promise<SubmitResponse> => {
+    // A request that throws may still have delivered the transaction, so it is watched like a sent one.
+    const hash = Buffer.from(ready.hash()).toString('hex')
+    const deliver = () =>
+      server.sendTransaction(ready).then(
+        (r) => r.status,
+        (error) => (console.error(error), 'PENDING' as const),
+      )
+    let status = await deliver()
+    for (let tries = 0; status === 'TRY_AGAIN_LATER' && tries < 3; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      status = await deliver()
+    }
+    if (status !== 'PENDING' && status !== 'DUPLICATE')
+      throw new Error(`the network did not take the transaction: ${status}`)
+    // Waits past the transaction's own expiry, so giving up here means it can no longer land.
+    const giveUp = (Number(ready.timeBounds!.maxTime) + 15) * 1000
+    while (Date.now() < giveUp) {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const done = await server.getTransaction(hash).catch(() => null)
+      if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
+      if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+        throw new Error(`transaction ${hash} ended as ${done.status}`)
+      const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
+      return { hash, result: typeof result === 'bigint' ? Number(result) : null }
+    }
+    throw new Error(`transaction ${hash} did not land`)
+  }
+
+  const send = (method: string, values: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) =>
+    oneAtATime(async () => {
+      const { tx, sim } = await simulate(method, values, auth)
+      if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE)
+        throw new Error(`refusing a resource fee of ${sim.minResourceFee}`)
+      const ready = rpc.assembleTransaction(tx, sim).build()
+      ready.sign(payer)
+      return land(ready)
+    })
+
+  const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
+
+  /** Which of the two things a person needs before they can hold USDC is still missing. */
+  const missing = async (who: string, asset: Asset) => {
+    const accountId = Keypair.fromPublicKey(who).xdrAccountId()
+    const keys = [
+      xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })),
+      xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: asset.toTrustLineXDRObject() })),
+    ]
+    const found = new Set((await server.getLedgerEntries(...keys)).entries.map((e) => e.key.toXDR('base64')))
+    const [account, trustline] = keys.map((key) => !found.has(key.toXDR('base64')))
+    return { account, trustline }
+  }
+
+  const account = (who: string) => new Address(who).toScVal()
+  const matchId = (id: number) => nativeToScVal(id, { type: 'u64' })
+
+  const owed = async (who: string) => {
+    const { sim } = await simulate('owed', [account(who)])
+    return scValToNative(sim.result!.retval) as bigint
+  }
+
+  const withdraw = async (who: string) => {
+    if ((await owed(who)) <= 0n) throw new BadCall('nothing is owed to this account')
+    return send('withdraw', [account(who)])
+  }
+
+  // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
+  const collect = (id: number) =>
+    void (async () => {
+      const { sim } = await simulate('get_match', [matchId(id)])
+      const match = scValToNative(sim.result!.retval) as { a: string; b: string }
+      // One person's payout failing must not stop the other's.
+      const payOut = async (who: string) => (await owed(who)) > 0n && send('withdraw', [account(who)])
+      for (const who of [match.a, match.b]) await payOut(who).catch(console.error)
+    })().catch(console.error)
+
+  return {
+    /** Works out what the person has to approve. Nothing is sent and nothing is paid here. */
+    prepare: async (call: Call): Promise<PrepareResponse> => {
+      const { sim } = await simulate(call.method, args(call))
+      const entry = sim.result?.auth?.[0]
+      if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
+      mustBeApprovedBy(entry, call.who)
+      const validUntil = sim.latestLedger + APPROVAL_LEDGERS
+      // The SDK only hands out the bytes to sign through its signing callback, so stop it there.
+      let payload: Uint8Array | null = null
+      await authorizeEntry(
+        entry,
+        async (_preimage, bytes) => {
+          payload = bytes
+          throw new Error('captured')
+        },
+        validUntil,
+        passphrase,
+      ).catch(() => null)
+      if (!payload) throw new Error('the approval payload could not be derived')
+      return { entry: entry.toXDR('base64'), validUntil, payload: Buffer.from(payload).toString('hex') }
+    },
+
+    /** Attaches the person's signature and sends the call. The backend is the source account, so it pays. */
+    submit: async (call: Call, entryXdr: string, validUntil: number, signatureHex: string) => {
+      let entry: xdr.SorobanAuthorizationEntry
+      try {
+        entry = xdr.SorobanAuthorizationEntry.fromXDR(entryXdr, 'base64')
+      } catch {
+        throw new BadCall('the approval cannot be read')
+      }
+      mustBeApprovedBy(entry, call.who)
+      const signature = async () => Buffer.from(signatureHex, 'hex')
+      const signed = await authorizeEntry(entry, signature, validUntil, passphrase, call.who).catch(() => {
+        throw new BadCall('the signature does not match the approval')
+      })
+      // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
+      const sent = await send(call.method, args(call), [signed])
+      if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
+      return sent
+    },
+
+    /** Anyone may settle a match whose clock ran out, so no approval is involved. */
+    claim: async (id: number) => {
+      const sent = await send('claim', [matchId(id)])
+      collect(id)
+      return sent
+    },
+
+    /** Sends `who` what the contract owes them. It can only go to `who`, so no approval. */
+    withdraw,
+
+    owed: async (who: string) => (await owed(who)).toString(),
+
+    /** Builds the one transaction that lets `who` hold USDC, with the backend lending both reserves. */
+    prepareSetup: async (who: string): Promise<SetupResponse> => {
+      if (!usdc) throw new BadCall('account setup is off: set USDC_ISSUER')
+      if (who === payer.publicKey()) throw new BadCall('the fee payer cannot be set up')
+      const done = (need: { account: boolean; trustline: boolean }) => !need.account && !need.trustline
+      if (done(await missing(who, usdc))) return { ready: true }
+      // Queued so the sequence number and the missing pieces are read after any call still in flight.
+      return oneAtATime(async () => {
+        const need = await missing(who, usdc)
+        if (done(need)) return { ready: true }
+        const source = await server.getAccount(payer.publicKey())
+        const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
+        tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
+        if (need.account) tx.addOperation(Operation.createAccount({ destination: who, startingBalance: '0' }))
+        if (need.trustline) tx.addOperation(Operation.changeTrust({ asset: usdc, source: who }))
+        const ready = tx
+          .addOperation(Operation.endSponsoringFutureReserves({ source: who }))
+          .setTimeout(SETUP_SECONDS)
+          .build()
+        // Handed out unsigned: with the backend's signature on it, the person could send it around the queue.
+        return {
+          ready: false,
+          tx: ready.toXDR(),
+          tag: tagFor(ready).toString('hex'),
+          payload: Buffer.from(ready.hash()).toString('hex'),
+        }
+      })
+    },
+
+    /** Sends a prepared setup once `who` has signed it. The tag proves the backend built the transaction. */
+    submitSetup: async (who: string, txXdr: string, tag: string, signatureHex: string) => {
+      let tx: Transaction
+      try {
+        tx = TransactionBuilder.fromXDR(txXdr, passphrase) as Transaction
+      } catch {
+        throw new BadCall('the setup cannot be read')
+      }
+      const first = tx instanceof Transaction ? tx.operations[0] : null
+      const ours = /^[0-9a-f]{64}$/.test(tag) && timingSafeEqual(Buffer.from(tag, 'hex'), tagFor(tx))
+      if (!ours || tx.signatures.length || first?.type !== 'beginSponsoringFutureReserves' || first.sponsoredId !== who)
+        throw new BadCall('this is not a setup the backend prepared for this account')
+      try {
+        tx.addSignature(who, Buffer.from(signatureHex, 'hex').toString('base64'))
+      } catch {
+        throw new BadCall('the signature does not match the setup')
+      }
+      return oneAtATime(async () => {
+        const source = await server.getAccount(payer.publicKey())
+        // Another call used the sequence number, or the time ran out. Sending would only be refused.
+        if (
+          BigInt(source.sequenceNumber()) + 1n !== BigInt(tx.sequence) ||
+          Number(tx.timeBounds!.maxTime) * 1000 < Date.now()
+        )
+          throw new BadCall('the setup is out of date: prepare it again')
+        tx.sign(payer)
+        return land(tx)
+      })
+    },
+  }
+}
+
+export type Chain = NonNullable<ReturnType<typeof createChain>>
