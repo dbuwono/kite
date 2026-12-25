@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
   actions: { flexDirection: 'row', gap: 10 },
   amount: { color: color.ink, flex: 1, fontFamily: font.number },
-  art: { height: 72, width: 136 },
+  art: { height: 57, width: 108 },
   cents: { color: color.muted, letterSpacing: 0 },
   pill: {
     alignItems: 'center',
