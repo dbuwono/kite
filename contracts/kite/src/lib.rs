@@ -18,6 +18,7 @@ pub enum Error {
     SamePerson = 7,
     BadConfig = 8,
     NotWaiting = 9,
+    StaleReply = 10,
 }
 
 #[contracttype]
@@ -75,6 +76,7 @@ enum Key {
     NextId,
     Match(u64),
     Record(Address),
+    Owed(Address),
 }
 
 // Roughly 30 and 60 days of 5-second ledgers: long enough that an open match cannot be archived mid-chat.
@@ -138,13 +140,17 @@ impl Kite {
     }
 
     /// The side on the clock replied. The clock restarts for the other side.
-    pub fn reply(env: Env, id: u64, who: Address) -> Result<(), Error> {
+    pub fn reply(env: Env, id: u64, who: Address, turn: u32) -> Result<(), Error> {
         who.require_auth();
         let mut m = load(&env, id)?;
         if m.state != State::Open {
             return Err(Error::NotOpen);
         }
         let is_a = side(&m, &who)?;
+        // An approval that never landed must not be usable on a later turn.
+        if turn != if is_a { m.replies_a } else { m.replies_b } {
+            return Err(Error::StaleReply);
+        }
         if is_a != m.turn_a {
             return Err(Error::NotYourTurn);
         }
@@ -215,6 +221,20 @@ impl Kite {
         Ok(())
     }
 
+    /// Pays out what a failed transfer left behind. Anyone may call it; the money only goes to `who`.
+    pub fn withdraw(env: Env, who: Address) {
+        let key = Key::Owed(who.clone());
+        let owed: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        env.storage().persistent().remove(&key);
+        if owed > 0 {
+            pay(&env, &config(&env), &who, owed);
+        }
+    }
+
+    pub fn owed(env: Env, who: Address) -> i128 {
+        env.storage().persistent().get(&Key::Owed(who)).unwrap_or(0)
+    }
+
     pub fn get_match(env: Env, id: u64) -> Result<Match, Error> {
         load(&env, id)
     }
@@ -258,8 +278,15 @@ fn take_stake(env: &Env, config: &Config, from: &Address) {
     token::Client::new(env, &config.token).transfer(from, &env.current_contract_address(), &config.stake);
 }
 
+// A recipient can make their own incoming transfer fail. That must never undo the other side's payout.
 fn pay(env: &Env, config: &Config, to: &Address, amount: i128) {
-    token::Client::new(env, &config.token).transfer(&env.current_contract_address(), to, &amount);
+    let sent = token::Client::new(env, &config.token).try_transfer(&env.current_contract_address(), to, &amount);
+    if !matches!(sent, Ok(Ok(()))) {
+        let key = Key::Owed(to.clone());
+        let owed: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        env.storage().persistent().set(&key, &(owed + amount));
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
 }
 
 fn bump(env: &Env, who: &Address, change: impl FnOnce(&mut Record)) {
