@@ -38,6 +38,7 @@ export function WalletFeatureYou() {
     >
       <WalletUiBalance
         amount={usdc(book.balance)}
+        each={usdc(RULE.stake)}
         matches={matchesLeft(book, RULE)}
         onAdd={notYet}
         onWithdraw={notYet}
