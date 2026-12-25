@@ -53,5 +53,5 @@ export type SetupResponse =
       payload: string
     }
 
-/** A 400 that says "prepare it again" means another call got in first: redo both steps. */
+/** A 400 that says "prepare it again" means another call got in first or a minute passed: redo both steps. */
 export type SetupSubmitRequest = { who: string; tx: string; tag: string; signature: string }

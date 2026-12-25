@@ -237,10 +237,12 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     prepareSetup: async (who: string): Promise<SetupResponse> => {
       if (!usdc) throw new BadCall('account setup is off: set USDC_ISSUER')
       if (who === payer.publicKey()) throw new BadCall('the fee payer cannot be set up')
+      const done = (need: { account: boolean; trustline: boolean }) => !need.account && !need.trustline
+      if (done(await missing(who, usdc))) return { ready: true }
       // Queued so the sequence number and the missing pieces are read after any call still in flight.
       return oneAtATime(async () => {
         const need = await missing(who, usdc)
-        if (!need.account && !need.trustline) return { ready: true }
+        if (done(need)) return { ready: true }
         const source = await server.getAccount(payer.publicKey())
         const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
         tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
