@@ -2,10 +2,10 @@ import { Address, Keypair, xdr } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
-import { createChain } from './chain'
+import { BadCall, createChain, mustBeApprovedBy } from './chain'
 import { loadEnv } from './env'
 
-const KITE = 'CALLGBKI2TN5QCFV7WFWS245OLLRVTWD6ONHP3UWSIDD54Z2VH5XJEZK'
+const KITE = 'CAUAKN2IWSPCS7KW5Y2P5UHTQEGMV5POW2YDCZPJYWQBFP7VAXDEZFHQ'
 const payer = Keypair.random()
 const [person, stranger] = [Keypair.random().publicKey(), Keypair.random().publicKey()]
 
@@ -57,4 +57,10 @@ test('an approval from someone other than the caller is refused', async () => {
 test('a signature that does not verify is refused before anything reaches the network', async () => {
   const out = await submit(joining(signedBy(person)))
   expect(out).toEqual({ status: 400, error: 'the signature does not match the approval', touched: [] })
+})
+
+test('the same rule holds for the approval the backend hands out', () => {
+  const read = (entry: string) => xdr.SorobanAuthorizationEntry.fromXDR(entry, 'base64')
+  expect(() => mustBeApprovedBy(read(joining(signedBy(person))), person)).not.toThrow()
+  expect(() => mustBeApprovedBy(read(joining(signedBy(stranger))), person)).toThrow(BadCall)
 })

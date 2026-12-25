@@ -65,7 +65,7 @@ export const mustBeApprovedBy = (entry: xdr.SorobanAuthorizationEntry, who: stri
 
 type Server = Pick<rpc.Server, 'getAccount' | 'simulateTransaction' | 'sendTransaction' | 'pollTransaction'>
 
-export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl)) => {
+export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 })) => {
   if (!env.contractId || !env.feePayerSecret) return null
   const contractId = env.contractId
   const payer = Keypair.fromSecret(env.feePayerSecret)
@@ -112,6 +112,19 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       return { hash: sent.hash, result: typeof result === 'bigint' ? Number(result) : null }
     })
 
+  const account = (who: string) => new Address(who).toScVal()
+  const matchId = (id: number) => nativeToScVal(id, { type: 'u64' })
+
+  // Closing a match only credits the payouts, so collect them for both people. Nothing owed is refused for free.
+  const collect = async (id: number) => {
+    const { sim } = await simulate('get_match', [matchId(id)])
+    const match = scValToNative(sim.result!.retval) as { a: string; b: string }
+    for (const who of [match.a, match.b])
+      await send('withdraw', [account(who)]).catch((error) => {
+        if (!(error instanceof BadCall)) console.error(error)
+      })
+  }
+
   return {
     /** Works out what the person has to approve. Nothing is sent and nothing is paid here. */
     prepare: async (call: Call): Promise<PrepareResponse> => {
@@ -149,14 +162,25 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         throw new BadCall('the signature does not match the approval')
       })
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
-      return send(call.method, args(call), [signed])
+      const sent = await send(call.method, args(call), [signed])
+      if (call.method === 'reply' || call.method === 'goodbye') await collect(call.id)
+      return sent
     },
 
     /** Anyone may settle a match whose clock ran out, so no approval is involved. */
-    claim: (id: number) => send('claim', [nativeToScVal(id, { type: 'u64' })]),
+    claim: async (id: number) => {
+      const sent = await send('claim', [matchId(id)])
+      await collect(id)
+      return sent
+    },
 
-    /** Pays out what could not be delivered earlier. It can only go to `who`, so no approval. */
-    withdraw: (who: string) => send('withdraw', [new Address(who).toScVal()]),
+    /** Sends `who` what the contract owes them. It can only go to `who`, so no approval. */
+    withdraw: (who: string) => send('withdraw', [account(who)]),
+
+    owed: async (who: string) => {
+      const { sim } = await simulate('owed', [account(who)])
+      return (scValToNative(sim.result!.retval) as bigint).toString()
+    },
   }
 }
 
