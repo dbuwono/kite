@@ -17,10 +17,8 @@ import { WalletUiEntry } from './ui/wallet-ui-entry'
 import { WalletUiProfile } from './ui/wallet-ui-profile'
 import { entryTitle, signed } from './util/history-copy'
 
-// Money cannot move until the app has a wallet, and the buttons say so. The address is a sample too, so it is never
-// copied: nobody should send money to it.
+// Money cannot move until the app has a wallet, and the buttons say so.
 const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample money.')
-const SAMPLE_ADDRESS = 'GBKQ…7XLT'
 
 const icons: Record<Entry['kind'], IconName> = {
   deposit: 'plus',
@@ -57,10 +55,8 @@ export function WalletFeatureYou() {
       </Text>
       <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
       <WalletUiCard
-        address={SAMPLE_ADDRESS}
         amount={formatUsdc(book.balance)}
         held={formatUsdc(held(book, RULE))}
-        onCopy={notYet}
         onDeposit={notYet}
         onWithdraw={notYet}
         openChats={openChats(book).length}

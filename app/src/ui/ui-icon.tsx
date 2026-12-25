@@ -2,7 +2,6 @@ import Svg, { Path } from 'react-native-svg'
 
 const line = {
   back: 'M15 5l-7 7 7 7',
-  copy: 'M12 8.5h5a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-3.5 3.5h-5A3.5 3.5 0 0 1 8.5 17v-5A3.5 3.5 0 0 1 12 8.5zM4.6 15.2A3.5 3.5 0 0 1 3.5 12.6V7A3.5 3.5 0 0 1 7 3.5h5.6a3.5 3.5 0 0 1 2.6 1.1',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
   down: 'M12 5v14M6 13l6 6 6-6',
