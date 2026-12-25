@@ -12,7 +12,7 @@ test('the match screen names the stake and the window of the rule it is given', 
   const terms = matchTerms(RULE, 'Lin')
   assert.match(terms, /2 USDC/)
   assert.match(terms, /48 hours/)
-  assert.match(terms, /Lin gets yours/)
+  assert.match(terms, /Lin gets your 2 USDC/)
 })
 
 test('one reply and one hour are singular', () => {
