@@ -48,24 +48,23 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
         Let go kindly
       </Text>
       <Text style={styles.detail}>{bothBack(RULE)}</Text>
-      <View accessibilityRole="radiogroup" style={styles.notes}>
-        {NOTES.map((text) => {
-          const chosen = text === note
-          return (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: chosen }}
-              key={text}
-              onPress={() => setNote(text)}
-            >
-              {({ pressed }) => (
-                <UiGlass interactive pressed={pressed} style={styles.note} tint={chosen ? color.ink : undefined}>
-                  <Text style={[styles.noteText, chosen && styles.noteTextChosen]}>{text}</Text>
-                </UiGlass>
-              )}
-            </Pressable>
-          )
-        })}
+      <View accessibilityRole="radiogroup">
+        <UiGlass style={styles.notes}>
+          {NOTES.map((text) => {
+            const chosen = text === note
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: chosen }}
+                key={text}
+                onPress={() => setNote(text)}
+                style={({ pressed }) => [styles.note, chosen && styles.noteChosen, pressed && styles.notePressed]}
+              >
+                <Text style={styles.noteText}>{text}</Text>
+              </Pressable>
+            )
+          })}
+        </UiGlass>
       </View>
       <UiButton label="Send goodbye" onPress={send} style={styles.send} title="Send goodbye" />
     </View>
@@ -75,17 +74,21 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
 const styles = StyleSheet.create({
   detail: { color: color.muted, fontFamily: font.body, fontSize: 17, marginTop: 4, textAlign: 'center' },
   kite: { position: 'absolute', right: -26, top: -8 },
+  // Every note has the line, so choosing one moves nothing.
   note: {
     alignItems: 'center',
+    borderColor: 'transparent',
     borderRadius: 26,
+    borderWidth: 2,
     justifyContent: 'center',
     minHeight: 52,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  noteChosen: { borderColor: color.ink },
+  notePressed: { opacity: 0.6 },
   noteText: { color: color.ink, fontFamily: font.bold, fontSize: 16, textAlign: 'center' },
-  noteTextChosen: { color: color.white },
-  notes: { gap: 10, marginTop: 20 },
+  notes: { borderRadius: 32, gap: 2, marginTop: 20, padding: 6 },
   portrait: { alignSelf: 'center' },
   send: { marginTop: 22 },
   sheet: { paddingHorizontal: 24, paddingTop: 36 },
