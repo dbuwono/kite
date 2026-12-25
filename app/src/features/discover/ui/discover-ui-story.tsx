@@ -9,12 +9,12 @@ export function DiscoverUiStory({ person }: { person: Person }) {
     <View style={styles.box}>
       <View style={styles.part}>
         <Text style={styles.ask}>About {person.name}</Text>
-        <Text style={styles.about}>{person.about}</Text>
+        <Text style={styles.text}>{person.about}</Text>
       </View>
       {person.answers.map(({ answer, ask }) => (
         <View key={ask} style={styles.part}>
           <Text style={styles.ask}>{ask}</Text>
-          <Text style={styles.answer}>{answer}</Text>
+          <Text style={styles.text}>{answer}</Text>
         </View>
       ))}
     </View>
@@ -22,9 +22,8 @@ export function DiscoverUiStory({ person }: { person: Person }) {
 }
 
 const styles = StyleSheet.create({
-  about: { color: color.ink, fontFamily: font.body, fontSize: 19, lineHeight: 27 },
-  answer: { color: color.ink, fontFamily: font.heavy, fontSize: 26, letterSpacing: -0.6, lineHeight: 31 },
   ask: { color: color.muted, fontFamily: font.bold, fontSize: 16 },
-  box: { gap: 28, paddingHorizontal: 24, paddingTop: 30 },
+  box: { gap: 24, paddingHorizontal: 24, paddingTop: 30 },
   part: { gap: 6 },
+  text: { color: color.ink, fontFamily: font.body, fontSize: 19, lineHeight: 27 },
 })
