@@ -1,0 +1,96 @@
+import { PrivyProvider, usePrivy } from '@privy-io/expo'
+import { useCreateWallet, useSignRawHash } from '@privy-io/expo/extended-chains'
+import { createContext, use, useEffect, useState, type ReactNode } from 'react'
+
+import { api, Refused } from '@/features/chain/api'
+
+type Store = {
+  /** False while the saved session is still being read. */
+  ready: boolean
+  signedIn: boolean
+  /** Your Stellar account, once it can hold USDC. Null before that. */
+  address: string | null
+  /** Why the account could not be made ready, in words that can be shown. */
+  problem: string | null
+  /** Signs 32 bytes, given and returned as hex. */
+  sign: (payload: string) => Promise<string>
+  logout: () => Promise<void>
+}
+
+const AccountContext = createContext<Store | null>(null)
+
+type Linked = { type?: string; chain_type?: string; address?: string }
+
+const stellarOf = (user: { linked_accounts?: unknown[] } | null) =>
+  ((user?.linked_accounts ?? []) as Linked[]).find((a) => a.type === 'wallet' && a.chain_type === 'stellar')?.address
+
+function Account({ children }: { children: ReactNode }) {
+  const { isReady, logout, user } = usePrivy()
+  const { createWallet } = useCreateWallet()
+  const { signRawHash } = useSignRawHash()
+  // Kept with the person it belongs to, so nothing of the last person shows after a change of account.
+  const [made, setMade] = useState<{ userId: string; address?: string; problem?: string } | null>(null)
+  const userId = user?.id
+  const mine = made && made.userId === userId ? made : null
+  const address = mine?.address ?? null
+  const problem = mine?.problem ?? null
+
+  useEffect(() => {
+    if (!user) return
+    const userId = user.id
+    let live = true
+    const prepare = async () => {
+      const who = stellarOf(user) ?? (await createWallet({ chainType: 'stellar' })).wallet.address
+      // Another call can get in between the two steps, and then the backend asks for both again.
+      for (let tries = 0; tries < 3; tries++) {
+        const setup = await api.setupPrepare(who)
+        if (setup.ready) return who
+        const { signature } = await signRawHash({ address: who, chainType: 'stellar', hash: `0x${setup.payload}` })
+        const sent = api.setupSubmit({ who, tx: setup.tx, tag: setup.tag, signature: signature.slice(2) })
+        if (await sent.then(() => true).catch((e) => (e instanceof Refused ? false : Promise.reject(e)))) return who
+      }
+      throw new Error('your account could not be set up, try again')
+    }
+    prepare().then(
+      (who) => live && setMade({ userId, address: who }),
+      (e) => live && setMade({ userId, problem: e instanceof Error ? e.message : String(e) }),
+    )
+    return () => {
+      live = false
+    }
+    // Only a different person starts this again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+
+  const store: Store = {
+    ready: isReady,
+    signedIn: !!user,
+    address,
+    problem,
+    sign: async (payload) => {
+      if (!address) throw new Error('not signed in')
+      const { signature } = await signRawHash({ address, chainType: 'stellar', hash: `0x${payload}` })
+      return signature.slice(2)
+    },
+    logout: async () => void (await logout()),
+  }
+  return <AccountContext value={store}>{children}</AccountContext>
+}
+
+/** Who you are on the chain: a Privy sign-in and the Stellar wallet that comes with it. */
+export function AccountProvider({ children }: { children: ReactNode }) {
+  return (
+    <PrivyProvider
+      appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? ''}
+      clientId={process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? ''}
+    >
+      <Account>{children}</Account>
+    </PrivyProvider>
+  )
+}
+
+export function useAccount() {
+  const store = use(AccountContext)
+  if (!store) throw new Error('useAccount needs an AccountProvider above it')
+  return store
+}

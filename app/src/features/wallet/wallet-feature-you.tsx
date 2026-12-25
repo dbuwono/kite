@@ -31,7 +31,7 @@ export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blind, book, setBlind } = useMatches()
+  const { blind, book, deposit, setBlind } = useMatches()
 
   const open = (personId: string) =>
     router.push({
@@ -49,7 +49,7 @@ export function WalletFeatureYou() {
         You
       </Text>
       <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
-      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={notYet} onWithdraw={notYet} />
+      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={deposit} onWithdraw={notYet} />
       <WalletUiBlind on={blind} onChange={setBlind} />
       {book.history.length ? (
         <View style={styles.history}>
