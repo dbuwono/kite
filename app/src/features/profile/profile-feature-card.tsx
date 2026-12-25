@@ -15,7 +15,6 @@ import {
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
@@ -23,7 +22,7 @@ import { UiGlass } from '@/ui/ui-glass'
 import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
 import { ProfileUiField } from './ui/profile-ui-field'
-import { ADULT, missing, tooYoung, type Draft } from './util/profile'
+import { ADULT, missing, tooYoung, type Draft, type Part } from './util/profile'
 
 const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
@@ -41,6 +40,7 @@ export function ProfileFeatureCard() {
       : { name: '', age: '', bio: '', photo: null },
   )
   const [writing, setWriting] = useState(false)
+  const [active, setActive] = useState<Part | null>(null)
   const name = useRef<ComponentRef<typeof TextInput>>(null)
   const age = useRef<ComponentRef<typeof TextInput>>(null)
   const bio = useRef<ComponentRef<typeof TextInput>>(null)
@@ -60,6 +60,13 @@ export function ProfileFeatureCard() {
 
   const { photo } = draft
   const change = (part: Partial<Draft>) => setDraft((current) => ({ ...current, ...part }))
+  const field = (part: Part) => ({
+    dim: !!active && active !== part,
+    onBlur: () => setActive((current) => (current === part ? null : current)),
+    onFocus: () => setActive(part),
+    onPhoto: !!draft.photo,
+    writing: active === part,
+  })
   const next = missing(draft)
   const young = tooYoung(draft.age)
   const size = nameSize(draft.name)
@@ -115,16 +122,7 @@ export function ProfileFeatureCard() {
               source={{ uri: photo }}
               style={StyleSheet.absoluteFill}
             />
-            <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
-              <Defs>
-                <LinearGradient id="cardShade" x1="0" x2="0" y1="0" y2="1">
-                  <Stop offset="0.4" stopColor={color.ink} stopOpacity={0} />
-                  <Stop offset="0.7" stopColor={color.ink} stopOpacity={0.6} />
-                  <Stop offset="1" stopColor={color.ink} stopOpacity={0.92} />
-                </LinearGradient>
-              </Defs>
-              <Rect fill="url(#cardShade)" height="100%" width="100%" />
-            </Svg>
+            <View pointerEvents="none" style={styles.shade} />
             <Pressable
               accessibilityLabel="Change photo"
               accessibilityRole="button"
@@ -175,10 +173,10 @@ export function ProfileFeatureCard() {
               autoCapitalize="words"
               autoCorrect={false}
               input={name}
+              {...field('name')}
               label="Your first name"
               maxLength={20}
               onChangeText={(text) => change({ name: text })}
-              onPhoto={!!photo}
               onSubmitEditing={() => age.current?.focus()}
               placeholder="Name"
               returnKeyType="next"
@@ -190,11 +188,11 @@ export function ProfileFeatureCard() {
             <View style={styles.ageBox}>
               <ProfileUiField
                 input={age}
+                {...field('age')}
                 keyboardType="number-pad"
                 label="Your age"
                 maxLength={3}
                 onChangeText={(text) => change({ age: text.replace(/\D/g, '') })}
-                onPhoto={!!photo}
                 placeholder="Age"
                 text={styles.age}
                 value={draft.age}
@@ -203,11 +201,11 @@ export function ProfileFeatureCard() {
           </View>
           <ProfileUiField
             input={bio}
+            {...field('bio')}
             label="One line about you"
             maxLength={80}
             multiline
             onChangeText={(text) => change({ bio: text })}
-            onPhoto={!!photo}
             placeholder="One line about you"
             returnKeyType="done"
             submitBehavior="blurAndSubmit"
@@ -273,5 +271,10 @@ const styles = StyleSheet.create({
   nameRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 },
   person: { marginBottom: -34 },
   screen: { backgroundColor: color.ground, flex: 1 },
+  // Not an SVG, which keeps its old height when the card grows back.
+  shade: {
+    ...StyleSheet.absoluteFill,
+    backgroundImage: 'linear-gradient(rgba(20,20,20,0) 40%, rgba(20,20,20,0.6) 70%, rgba(20,20,20,0.92) 100%)',
+  },
   young: { color: color.redShade, fontFamily: font.bold, fontSize: 16, marginTop: 12, textAlign: 'center' },
 })
