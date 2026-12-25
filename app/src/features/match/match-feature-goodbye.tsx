@@ -1,12 +1,12 @@
 import { canSayGoodbye } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
-import { UiDialog } from '@/ui/ui-dialog'
 import { UiGlass } from '@/ui/ui-glass'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -18,8 +18,9 @@ import { bothBack } from './util/match-copy'
 
 const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
 
-/** Asks which last words to send, over the chat it ends. */
+/** Asks which last words to send, in a sheet over the chat it ends. The sheet is as tall as this. */
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
+  const insets = useSafeAreaInsets()
   const router = useRouter()
   const toast = useToast()
   const { book, goodbye, now } = useMatches()
@@ -28,7 +29,6 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const chat = chatWith(book, personId)
   if (!person || !chat || !canSayGoodbye(chat.match, YOU, now)) return <Redirect href="/chats" />
 
-  const close = () => router.back()
   const send = () => {
     router.dismissTo('/chats')
     goodbye(personId, note)
@@ -36,15 +36,8 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   }
 
   return (
-    <UiDialog
-      footer={
-        <>
-          <UiButton height={54} label="Send goodbye" onPress={send} title="Send goodbye" />
-          <UiButton height={54} label="Keep chatting" onPress={close} title="Keep chatting" tone="plain" />
-        </>
-      }
-      onClose={close}
-    >
+    // The iOS sheet already keeps clear of the bottom of the screen.
+    <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 0 : insets.bottom + 20 }]}>
       <View style={styles.portrait}>
         <UiAvatar focus={person.focus} size={84} source={person.photo} />
         <View style={styles.kite}>
@@ -74,7 +67,8 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
           )
         })}
       </View>
-    </UiDialog>
+      <UiButton label="Send goodbye" onPress={send} style={styles.send} title="Send goodbye" />
+    </View>
   )
 }
 
@@ -93,6 +87,8 @@ const styles = StyleSheet.create({
   noteTextChosen: { color: color.white },
   notes: { gap: 10, marginTop: 20 },
   portrait: { alignSelf: 'center' },
+  send: { marginTop: 22 },
+  sheet: { paddingHorizontal: 24, paddingTop: 36 },
   title: {
     color: color.ink,
     fontFamily: font.heavy,

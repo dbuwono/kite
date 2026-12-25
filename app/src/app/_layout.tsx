@@ -3,6 +3,7 @@ import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesq
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold'
 import { MonaSans_700Bold } from '@expo-google-fonts/mona-sans/700Bold'
 import { useFonts } from 'expo-font'
+import { isLiquidGlassAvailable } from 'expo-glass-effect'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -39,9 +40,12 @@ export default function RootLayout() {
             <Stack.Screen
               name="goodbye/[id]"
               options={{
-                animation: 'fade',
-                contentStyle: { backgroundColor: 'transparent' },
-                presentation: 'transparentModal',
+                // See-through, so iOS shows its own glass sheet.
+                contentStyle: { backgroundColor: isLiquidGlassAvailable() ? 'transparent' : color.ground },
+                presentation: 'formSheet',
+                sheetAllowedDetents: 'fitToContents',
+                sheetCornerRadius: isLiquidGlassAvailable() ? undefined : 32,
+                sheetGrabberVisible: true,
               }}
             />
           </Stack>
