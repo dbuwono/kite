@@ -11,7 +11,7 @@ import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
-import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { UiTextButton } from '@/ui/ui-text-button'
 
 import { ChatUiProgress } from './ui/chat-ui-progress'
 
@@ -56,7 +56,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
           {person.name}
         </Text>
         {live ? (
-          <UiQuietButton
+          <UiTextButton
             label={`Say goodbye to ${person.name}`}
             onPress={() => router.push({ pathname: '/goodbye/[id]', params: { id: personId } })}
             title="Goodbye"
