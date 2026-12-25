@@ -7,10 +7,8 @@ import { UiIcon, type IconName } from '@/ui/ui-icon'
 
 type Props = {
   amount: string
-  held: string
   onDeposit: () => void
   onWithdraw: () => void
-  openChats: number
 }
 
 // Room for the number beside the picture, and how wide a digit is next to its height.
@@ -21,31 +19,24 @@ const CENTS = 0.62
 
 const sizeOf = (text: string) => Math.min(56, Math.floor(ROOM / (text.length * DIGIT)))
 
-/** Your wallet, right on the page: what you can use now, what your open chats hold, and the two ways to move it. */
-export function WalletUiCard({ amount, held, onDeposit, onWithdraw, openChats }: Props) {
+/** Your wallet, right on the page: what you can use now and the two ways to move it. */
+export function WalletUiCard({ amount, onDeposit, onWithdraw }: Props) {
   const dollars = `$${amount}`
   const size = sizeOf(dollars)
   const [whole, cents] = dollars.split('.')
   return (
     <View style={styles.wallet}>
       <View style={styles.top}>
-        <View style={styles.money}>
-          <Text
-            accessibilityLabel={`${dollars} available`}
-            maxFontSizeMultiplier={1}
-            numberOfLines={1}
-            // The dollar sign is taller than the digits, so the line leaves room for it.
-            style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.3) }]}
-          >
-            {whole}
-            <Text style={[styles.cents, { fontSize: size * CENTS }]}>.{cents}</Text>
-          </Text>
-          {openChats ? (
-            <Text style={styles.held}>
-              ${held} held in {openChats} open {openChats === 1 ? 'chat' : 'chats'}
-            </Text>
-          ) : null}
-        </View>
+        <Text
+          accessibilityLabel={`${dollars} available`}
+          maxFontSizeMultiplier={1}
+          numberOfLines={1}
+          // The dollar sign is taller than the digits, so the line leaves room for it.
+          style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.3) }]}
+        >
+          {whole}
+          <Text style={[styles.cents, { fontSize: size * CENTS }]}>.{cents}</Text>
+        </Text>
         <Image
           accessible={false}
           contentFit="contain"
@@ -84,11 +75,9 @@ const styles = StyleSheet.create({
   action: { flex: 1 },
   actionText: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
   actions: { flexDirection: 'row', gap: 10 },
-  amount: { color: color.ink, fontFamily: font.number },
+  amount: { color: color.ink, flex: 1, fontFamily: font.number },
   art: { height: 72, width: 136 },
   cents: { color: color.muted, letterSpacing: 0 },
-  held: { color: color.muted, fontFamily: font.body, fontSize: 16, lineHeight: 21 },
-  money: { flex: 1 },
   pill: {
     alignItems: 'center',
     borderRadius: 26,

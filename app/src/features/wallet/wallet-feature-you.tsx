@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { chatWith, held, openChats, RULE, type Entry } from '@/features/match/util/match-book'
+import { chatWith, type Entry } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import type { IconName } from '@/ui/ui-icon'
@@ -49,13 +49,7 @@ export function WalletFeatureYou() {
         You
       </Text>
       <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
-      <WalletUiCard
-        amount={formatUsdc(book.balance)}
-        held={formatUsdc(held(book, RULE))}
-        onDeposit={notYet}
-        onWithdraw={notYet}
-        openChats={openChats(book).length}
-      />
+      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={notYet} onWithdraw={notYet} />
       <WalletUiBlind on={blind} onChange={setBlind} />
       {book.history.length ? (
         <View style={styles.history}>
