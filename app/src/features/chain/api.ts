@@ -16,11 +16,18 @@ const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787'
 /** The backend understood the request and said no. Its words are safe to show. */
 export class Refused extends Error {}
 
+// A call that sends a transaction waits for it to land, so this is long; without it a dead backend hangs the app.
+const PATIENCE_MS = 90_000
+
 const ask = async <T>(path: string, body?: unknown): Promise<T> => {
-  const res = await fetch(
-    `${BASE}${path}`,
-    body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) },
-  )
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), PATIENCE_MS)
+  const res = await fetch(`${BASE}${path}`, {
+    signal: stop.signal,
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+  })
+    .catch(() => Promise.reject(new Error('Kite could not be reached, check your connection')))
+    .finally(() => clearTimeout(timer))
   const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
   if (res.ok && answer) return answer
   const words = answer?.error ?? `the backend answered ${res.status}`
@@ -36,6 +43,7 @@ export const api = {
   prepare: (call: Call) => ask<PrepareResponse>('/calls/prepare', call),
   submit: (body: SubmitRequest) => ask<SubmitResponse>('/calls/submit', body),
   claim: (id: number) => ask<SubmitResponse>('/calls/claim', { id }),
+  withdraw: (who: string) => ask<SubmitResponse>('/calls/withdraw', { who }),
   houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
   faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
   nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),

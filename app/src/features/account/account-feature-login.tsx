@@ -13,7 +13,7 @@ import { useAccount } from './account-provider'
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function AccountFeatureLogin() {
-  const { logout, problem, signedIn } = useAccount()
+  const { logout, problem, retry, signedIn } = useAccount()
   const { loginWithCode, sendCode } = useLoginWithEmail()
   const google = useLoginWithOAuth()
   const [email, setEmail] = useState('')
@@ -32,7 +32,16 @@ export function AccountFeatureLogin() {
 
   if (signedIn)
     return (
-      <UiScreen footer={problem ? <UiQuietButton onPress={logout} title="Start again" /> : null}>
+      <UiScreen
+        footer={
+          problem ? (
+            <View style={styles.actions}>
+              <UiButton label="Try again" onPress={retry} title="Try again" />
+              <UiQuietButton onPress={logout} title="Use another account" />
+            </View>
+          ) : null
+        }
+      >
         <View style={styles.body}>
           <UiKite size={72} />
           <Text style={[screenTitle, styles.title]}>{problem ? 'That did not work' : 'Getting your wallet ready'}</Text>

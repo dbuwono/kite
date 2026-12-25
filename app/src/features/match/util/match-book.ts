@@ -103,3 +103,21 @@ export const outcome = (match: Match, personId: string, rule: Rule): Entry | nul
   if (match.state === 'ended') return { kind: 'goodbye', amount, personId }
   return match.state === 'forfeited' && amount > 0n ? { kind: 'wentQuiet', amount, personId } : null
 }
+
+/** Puts what the chain says about one match into the book, with the answers and money that follow from it. */
+export const advance = (book: Book, personId: string, next: Match, lines: string[]): Book => {
+  const chat = chatWith(book, personId)
+  if (!chat) return book
+  const before = chat.match
+  // Reads can arrive out of order; an older one must not replay answers or money.
+  if (before.state !== 'open' || next.repliesA + next.repliesB < before.repliesA + before.repliesB) return book
+  // Each reply the sample person made on the chain shows as their next line.
+  const said = Array.from({ length: next.repliesA - before.repliesA }, (_, i) => lines[before.repliesA + i] ?? '👋')
+  const messages = [...chat.messages, ...said.map((text) => ({ from: 'a' as const, text }))]
+  const closed = next.state !== 'open' ? outcome(next, personId, RULE) : null
+  return {
+    ...book,
+    chats: book.chats.map((c) => (c.personId === personId ? { ...c, match: next, messages } : c)),
+    history: closed ? [closed, ...book.history] : book.history,
+  }
+}

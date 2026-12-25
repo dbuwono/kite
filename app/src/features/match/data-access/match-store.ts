@@ -2,7 +2,8 @@ import { File, Paths } from 'expo-file-system'
 
 import type { Chat, Entry } from '../util/match-book'
 
-type Saved = { chats: Chat[]; history: Entry[] }
+/** `pending` is a match the stake may already be in, before its chat exists. */
+type Saved = { chats: Chat[]; history: Entry[]; pending?: { personId: string; id: number } | null }
 
 // One file per account, so signing in as someone else never shows the last person's chats.
 const saved = (address: string) => new File(Paths.document, `matches-${address}.json`)
