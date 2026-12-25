@@ -69,6 +69,41 @@ export const mustBeApprovedBy = (entry: xdr.SorobanAuthorizationEntry, who: stri
     throw new BadCall('the approval is not from the person making the call')
 }
 
+/** What one approval is allowed to cover: this call, these arguments, and only these calls beneath it. */
+export const invocation = (
+  contract: string,
+  method: string,
+  values: xdr.ScVal[],
+  beneath: xdr.SorobanAuthorizedInvocation[] = [],
+) =>
+  new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(contract).toScAddress(),
+        functionName: method,
+        args: values,
+      }),
+    ),
+    subInvocations: beneath,
+  })
+
+// The backend signs these itself, so it cannot take the network's word for what it is signing.
+export const mustBeExactly = (entry: xdr.SorobanAuthorizationEntry, expected: xdr.SorobanAuthorizedInvocation) => {
+  if (entry.rootInvocation.toXDR('base64') !== expected.toXDR('base64'))
+    throw new BadCall('the approval asks for something other than the call')
+}
+
+type Turn = { a: string; state: string; turn: 'a' | 'b'; deadline: number }
+/** What the house owes a match right now: an answer, a settlement, or nothing. */
+export const houseMove = (match: Turn, house: string, now: number) => {
+  if (match.a !== house || (match.state !== 'open' && match.state !== 'waiting')) return null
+  if (now > match.deadline) return 'claim'
+  return match.state === 'open' && match.turn === 'a' ? 'reply' : null
+}
+
+const MOST_WAITING = 20
+const MOST_GIFTS = 50
+
 type Server = Pick<
   rpc.Server,
   'getAccount' | 'getLedgerEntries' | 'simulateTransaction' | 'sendTransaction' | 'getTransaction'
@@ -201,26 +236,61 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
 
   // The house plays the sample people and hands out test money. It signs its own approvals here.
   const house = env.houseSecret ? Keypair.fromSecret(env.houseSecret) : null
+  // Anyone can make the house put in a stake, so it may only ever hold test money.
+  if (house && env.network !== 'testnet') throw new Error('HOUSE_SECRET is for testnet only')
   // As the source account its stake could be spent by an approval that names nobody, so it must not be the fee payer.
   if (house?.publicKey() === payer.publicKey()) throw new Error('HOUSE_SECRET must not be the fee payer')
-  const asHouse = async (method: string, values: xdr.ScVal[], contract = contractId) => {
+  const asHouse = async (
+    method: string,
+    values: xdr.ScVal[],
+    contract = contractId,
+    beneath: xdr.SorobanAuthorizedInvocation[] = [],
+  ) => {
     if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
     const { sim } = await simulate(method, values, undefined, contract)
     const entry = sim.result?.auth?.[0]
     if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
     mustBeApprovedBy(entry, house.publicKey())
+    mustBeExactly(entry, invocation(contract, method, values, beneath))
     const signed = await authorizeEntry(entry, house, sim.latestLedger + APPROVAL_LEDGERS, passphrase)
     return send(method, values, [signed], contract)
   }
-  // ponytail: kept in memory, so a restart forgets who is waiting. Move to storage with the first database.
-  const waiting = new Map<string, number>()
 
-  /** The sample person answers when the clock is on them. Anyone may ask; it does nothing otherwise. */
-  const nudge = async (id: number) => {
+  /** Does what the house owes this match, if anything. Anyone may ask. */
+  const move = async (id: number) => {
     const m = await match(id)
-    if (!house || m.a !== house.publicKey() || m.state !== 'open' || m.turn !== 'a') return null
-    return asHouse('reply', [matchId(id), account(m.a), nativeToScVal(m.repliesA, { type: 'u32' })])
+    const todo = house && houseMove(m, house.publicKey(), Math.floor(Date.now() / 1000))
+    if (!todo) return null
+    const sent =
+      todo === 'claim'
+        ? await send('claim', [matchId(id)])
+        : await asHouse('reply', [matchId(id), account(m.a), nativeToScVal(m.repliesA, { type: 'u32' })])
+    collect(id)
+    return sent
   }
+
+  // ponytail: reads every match that is not closed, one call each. Keep a list of the house's own once there are many.
+  const closed = new Set<number>()
+  let waitingNow = 0
+  /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
+  const sweep = async () => {
+    if (!house) return
+    let waiting = 0
+    for (let id = 0; ; id++) {
+      if (closed.has(id)) continue
+      const m = await match(id).catch((e) => (e instanceof BadCall ? null : Promise.reject(e)))
+      if (!m) break
+      if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
+      else if (m.a === house.publicKey()) {
+        if (m.state === 'waiting') waiting++
+        await move(id).catch(console.error)
+      }
+    }
+    waitingNow = waiting
+  }
+  // ponytail: kept in memory, so a restart forgets. Move to storage with the first database.
+  const waiting = new Map<string, number>()
+  const gifted = new Set<string>()
 
   // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
   const collect = (id: number) =>
@@ -271,7 +341,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
       const sent = await send(call.method, args(call), [signed])
       if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
-      if (call.method === 'reply') nudge(call.id).catch(console.error)
+      if (call.method === 'reply') move(call.id).catch(console.error)
       return sent
     },
 
@@ -304,29 +374,45 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     /** A sample person likes `who` back and puts in the first stake. `who` joins like any other match. */
     houseOpen: async (who: string) => {
       if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
-      if (who === house.publicKey()) throw new BadCall('who must be someone else')
+      if (who === house.publicKey() || who === payer.publicKey()) throw new BadCall('who must be someone else')
+      const { token, stake } = await rule()
+      if ((await balance(who)) < stake) throw new BadCall('this account cannot cover a stake yet')
       const before = waiting.get(who)
-      if (before !== undefined && (await match(before)).state === 'waiting')
-        throw new BadCall('a sample person is already waiting for this account')
-      const sent = await asHouse('open', [account(house.publicKey()), account(who)])
+      if (before !== undefined) {
+        // A match nobody joined in time is settled here, so the person can be liked again.
+        await move(before).catch(() => null)
+        if ((await match(before)).state === 'waiting')
+          throw new BadCall('a sample person is already waiting for this account')
+      }
+      if (waitingNow >= MOST_WAITING) throw new BadCall('the sample people are busy, try again later')
+      waitingNow++
+      const me = account(house.publicKey())
+      const stakeIn = invocation(token, 'transfer', [me, account(contractId), nativeToScVal(stake, { type: 'i128' })])
+      const sent = await asHouse('open', [me, account(who)], contractId, [stakeIn])
       if (sent.result !== null) waiting.set(who, sent.result)
       return sent
     },
 
-    nudge: async (id: number) => (await nudge(id)) ?? { hash: null, result: null },
+    nudge: async (id: number) => (await move(id)) ?? { hash: null, result: null },
+    sweep,
 
-    /** Test money for a new person. Never on mainnet, and never to an account that already has enough to play. */
+    /** Test money for a new person: once per account, and only so many in all. */
     faucet: async (who: string) => {
-      if (env.network !== 'testnet') throw new BadCall('test money exists only on testnet')
       if (!house) throw new BadCall('test money is off: set HOUSE_SECRET')
-      const { token, stake } = await rule()
-      const amount = stake * 5n
-      if ((await balance(who)) >= amount) throw new BadCall('this account already has test money')
-      return asHouse(
-        'transfer',
-        [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })],
-        token,
-      )
+      if (gifted.has(who)) throw new BadCall('this account already has test money')
+      if (gifted.size >= MOST_GIFTS) throw new BadCall('the test money has run out for now')
+      // Marked before sending, so calls made at the same moment cannot each be paid.
+      gifted.add(who)
+      try {
+        const { token, stake } = await rule()
+        const amount = stake * 5n
+        if ((await balance(who)) >= amount) throw new BadCall('this account already has test money')
+        const values = [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })]
+        return await asHouse('transfer', values, token)
+      } catch (error) {
+        if (!(error instanceof BadCall && error.message.includes('already'))) gifted.delete(who)
+        throw error
+      }
     },
 
     /** Builds the one transaction that lets `who` hold USDC, with the backend lending both reserves. */

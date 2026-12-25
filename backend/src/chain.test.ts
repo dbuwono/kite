@@ -2,7 +2,7 @@ import { Account, Address, Keypair, Networks, Transaction, TransactionBuilder, x
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
-import { BadCall, createChain, mustBeApprovedBy } from './chain'
+import { BadCall, createChain, houseMove, invocation, mustBeApprovedBy, mustBeExactly } from './chain'
 import { loadEnv } from './env'
 
 const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
@@ -182,4 +182,43 @@ test('without a house the sample people and test money are refused before anythi
     expect(res.status).toBe(400)
   }
   expect(touched).toEqual([])
+})
+
+test('the house runs on testnet only', () => {
+  const env = loadEnv({
+    STELLAR_NETWORK: 'mainnet',
+    STELLAR_RPC_URL: 'https://rpc.example',
+    KITE_CONTRACT_ID: KITE,
+    FEE_PAYER_SECRET: payer.secret(),
+    HOUSE_SECRET: Keypair.random().secret(),
+  })
+  expect(() => createChain(env)).toThrow('testnet only')
+})
+
+test('the house signs only the exact call it asked for', () => {
+  const amount = xdr.ScVal.scvU32(5)
+  const to = (who: string) => new Address(who).toScVal()
+  const asked = invocation(USDC, 'transfer', [to(person), amount])
+  const entry = (root: xdr.SorobanAuthorizedInvocation) =>
+    new xdr.SorobanAuthorizationEntry({ credentials: signedBy(person), rootInvocation: root })
+  expect(() => mustBeExactly(entry(asked), asked)).not.toThrow()
+  const others = [
+    invocation(USDC, 'transfer', [to(stranger), amount]),
+    invocation(USDC, 'transfer', [to(person), xdr.ScVal.scvU32(500)]),
+    invocation(USDC, 'approve', [to(person), amount]),
+    invocation(KITE, 'transfer', [to(person), amount]),
+    invocation(USDC, 'transfer', [to(person), amount], [invocation(USDC, 'transfer', [to(stranger), amount])]),
+  ]
+  for (const other of others) expect(() => mustBeExactly(entry(other), asked)).toThrow(BadCall)
+})
+
+test('the house answers on its turn, settles what ran out, and leaves the rest alone', () => {
+  const m = { a: person, state: 'open', turn: 'a' as const, deadline: 100 }
+  expect(houseMove(m, person, 100)).toBe('reply')
+  expect(houseMove({ ...m, turn: 'b' }, person, 100)).toBe(null)
+  expect(houseMove({ ...m, turn: 'b' }, person, 101)).toBe('claim')
+  expect(houseMove({ ...m, state: 'waiting' }, person, 50)).toBe(null)
+  expect(houseMove({ ...m, state: 'waiting' }, person, 101)).toBe('claim')
+  expect(houseMove({ ...m, state: 'ended' }, person, 101)).toBe(null)
+  expect(houseMove(m, stranger, 100)).toBe(null)
 })
