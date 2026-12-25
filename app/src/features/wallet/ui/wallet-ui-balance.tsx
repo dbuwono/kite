@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { Image } from 'expo-image'
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 
 import { color, font } from '@/ui/theme'
 import { UiGlassButton } from '@/ui/ui-glass-button'
@@ -13,9 +14,15 @@ const sizeOf = (amount: string) => Math.min(132, Math.floor(ROOM / (amount.lengt
 
 /** The money you can use now, what it buys, and the two ways to move it. */
 export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }: Props) {
+  const { width } = useWindowDimensions()
   const size = sizeOf(amount)
   return (
     <View style={styles.box}>
+      <Image
+        accessible={false}
+        source={require('@/assets/images/wallet.webp') as number}
+        style={[styles.art, { marginBottom: width * -0.045, width }]}
+      />
       <Text accessibilityRole="header" style={styles.label}>
         Ready to use
       </Text>
@@ -52,10 +59,12 @@ const styles = StyleSheet.create({
     // The tight spacing also trims the last digit, so give it room.
     paddingRight: 6,
   },
-  box: { alignItems: 'center', paddingTop: 12 },
+  // Runs from edge to edge. Its top is empty, so it reaches up to the clock.
+  art: { aspectRatio: 2, marginTop: -20 },
+  box: { alignItems: 'center' },
   label: { color: color.muted, fontFamily: font.bold, fontSize: 19, letterSpacing: -0.2 },
   line: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 24, textAlign: 'center' },
   long: { marginBottom: 8, marginTop: 10 },
-  money: { alignItems: 'baseline', flexDirection: 'row', gap: 2, marginBottom: -4 },
+  money: { alignItems: 'baseline', flexDirection: 'row', gap: 2, marginBottom: -12 },
   unit: { color: color.ink, fontFamily: font.heavy, letterSpacing: -1 },
 })
