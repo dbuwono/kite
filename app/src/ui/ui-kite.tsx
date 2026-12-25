@@ -26,9 +26,9 @@ export function UiKite({ size, tail = true }: { size: number; tail?: boolean }) 
   )
 }
 
-export function UiMiniKite({ tint }: { tint: string }) {
+export function UiMiniKite({ height = 40, tint }: { height?: number; tint: string }) {
   return (
-    <Svg height={40} style={{ flexShrink: 1 }} viewBox="0 0 19 40" width={19}>
+    <Svg height={height} style={{ flexShrink: 1 }} viewBox="0 0 19 40" width={(height * 19) / 40}>
       <Path d="M9.5 1L18 9.5L9.5 24L1 9.5Z" fill={tint} />
       <Path d="M9.5 24C9.5 30 14 29 12 34C11 37 7 36 6 39" fill="none" stroke={tint} strokeWidth={1.8} />
     </Svg>

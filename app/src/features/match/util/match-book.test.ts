@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  cameBack,
   chatWith,
   held,
   join,
@@ -26,6 +27,18 @@ test('joining moves one stake from the balance into the match', () => {
 test('the balance pays for whole matches only', () => {
   assert.equal(matchesLeft(start, RULE), 4)
   assert.equal(matchesLeft({ ...start, balance: 39_999_999n }, RULE), 1)
+})
+
+test('what came back counts your own stakes and both stakes from a chat that went quiet', () => {
+  const record = { goodbyes: 1, keptGoing: 2, vanished: 0 }
+  const joined = join({ ...start, record }, 'lin', NOW, RULE)
+  assert.equal(usdc(cameBack(joined, RULE)), '6')
+  const quiet = (turn: 'a' | 'b'): Book => ({
+    ...joined,
+    chats: joined.chats.map((chat) => ({ ...chat, match: { ...chat.match, state: 'forfeited', turn } })),
+  })
+  assert.equal(usdc(cameBack(quiet('a'), RULE)), '10')
+  assert.equal(usdc(cameBack(quiet('b'), RULE)), '6')
 })
 
 test('joining twice, or without enough money, changes nothing', () => {

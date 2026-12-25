@@ -30,6 +30,17 @@ export const openChats = (book: Book) => book.chats.filter((chat) => chat.match.
 
 export const held = (book: Book, rule: Rule) => rule.stake * BigInt(openChats(book).length)
 
+/** The chats that ended with both stakes going to you, because the other person went quiet. */
+export const wonChats = (book: Book) =>
+  book.chats.filter(({ match }) => match.state === 'forfeited' && match.turn !== YOU)
+
+/** Everything your matches have paid back to you so far. */
+export const cameBack = (book: Book, rule: Rule) =>
+  wonChats(book).reduce(
+    (sum, { match }) => sum + payout(match, rule)[YOU],
+    rule.stake * BigInt(book.record.keptGoing + book.record.goodbyes),
+  )
+
 /** How many more matches your balance pays for. */
 export const matchesLeft = (book: Book, rule: Rule) => Number(book.balance / rule.stake)
 

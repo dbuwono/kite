@@ -5,7 +5,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { matchesLeft, openChats, RULE, usdc, YOU } from '@/features/match/util/match-book'
+import { cameBack, held, matchesLeft, openChats, RULE, usdc, wonChats, YOU } from '@/features/match/util/match-book'
 import { timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -21,12 +21,7 @@ import { WalletUiRow } from './ui/wallet-ui-row'
 // Money cannot move until the app has a wallet, and the buttons say so.
 const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample money.')
 
-const VIEWS = [
-  { key: 'air', title: 'In the air' },
-  { key: 'back', title: 'Came back' },
-] as const
-
-type ViewKey = (typeof VIEWS)[number]['key']
+type ViewKey = 'air' | 'back'
 
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
@@ -48,7 +43,14 @@ export function WalletFeatureYou() {
         onWithdraw={notYet}
       />
       <View style={styles.tabs}>
-        <UiSegments<ViewKey> onChange={setView} options={[...VIEWS]} value={view} />
+        <UiSegments<ViewKey>
+          onChange={setView}
+          options={[
+            { key: 'air', title: 'In the air', value: usdc(held(book, RULE)) },
+            { key: 'back', title: 'Came back', value: usdc(cameBack(book, RULE)) },
+          ]}
+          value={view}
+        />
       </View>
       {view === 'air' ? <InTheAir /> : <CameBack />}
     </ScrollView>
@@ -92,23 +94,21 @@ function CameBack() {
   const yours = `Your ${usdc(RULE.stake)} came back each time`
   return (
     <>
-      {book.chats
-        .filter(({ match }) => match.state === 'forfeited' && match.turn !== YOU)
-        .map(({ match, personId }) => {
-          const person = personOf(personId)
-          return person ? (
-            <WalletUiRow
-              amount={`+${usdc(payout(match, RULE)[YOU])}`}
-              highlight
-              key={personId}
-              note="Went quiet, so you got both"
-              onPress={() => router.push({ pathname: '/vanished/[id]', params: { id: personId } })}
-              title={person.name}
-            >
-              <UiAvatar focus={person.focus} size={56} source={person.photo} />
-            </WalletUiRow>
-          ) : null
-        })}
+      {wonChats(book).map(({ match, personId }) => {
+        const person = personOf(personId)
+        return person ? (
+          <WalletUiRow
+            amount={`+${usdc(payout(match, RULE)[YOU])}`}
+            highlight
+            key={personId}
+            note="Went quiet, so you got both"
+            onPress={() => router.push({ pathname: '/vanished/[id]', params: { id: personId } })}
+            title={person.name}
+          >
+            <UiAvatar focus={person.focus} size={56} source={person.photo} />
+          </WalletUiRow>
+        ) : null
+      })}
       <WalletUiRow amount={stakes(keptGoing)} note={yours} title={`${keptGoing} kept going`}>
         <UiMiniKite tint={color.red} />
       </WalletUiRow>
@@ -129,5 +129,5 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 14, paddingTop: 44 },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 24, letterSpacing: -0.5 },
   screen: { backgroundColor: color.ground, flex: 1 },
-  tabs: { paddingBottom: 8, paddingTop: 28 },
+  tabs: { paddingBottom: 8, paddingTop: 32 },
 })
