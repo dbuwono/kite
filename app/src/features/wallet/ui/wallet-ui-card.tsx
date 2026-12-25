@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   addressText: { color: color.white, fontFamily: font.number, fontSize: 14, letterSpacing: -0.2 },
   // The dollar sign is taller than the digits, so the line leaves room for it.
   amount: { color: color.white, fontFamily: font.number, lineHeight: 76 },
-  art: { height: 98, position: 'absolute', right: -8, top: 8, width: 186 },
+  art: { height: 72, position: 'absolute', right: -2, top: 22, width: 136 },
   card: { backgroundColor: color.ink, borderRadius: 32, gap: 16, overflow: 'hidden', padding: 18 },
   held: {
     alignItems: 'center',
