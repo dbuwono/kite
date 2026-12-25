@@ -59,11 +59,15 @@ export const join = (book: Book, personId: string, now: number, rule: Rule): Boo
   return { ...book, balance: book.balance - rule.stake, chats: [{ personId, match, messages: [] }, ...book.chats] }
 }
 
+/** You can both write whenever the chat is open. Only the reply the clock waits for counts, see `send`. */
+export const canWrite = (match: Match, now: number) => match.state === 'open' && now <= match.deadline
+
+/** The first message of a turn is the reply: it counts and hands over the clock. Any other message is only a message. */
 export const send = (book: Book, personId: string, side: Side, text: string, now: number, rule: Rule): Book => {
   const chat = chatWith(book, personId)
   const words = text.trim()
-  if (!chat || !words || !canReply(chat.match, side, now)) return book
-  const match = reply(chat.match, side, now, rule)
+  if (!chat || !words || !canWrite(chat.match, now)) return book
+  const match = canReply(chat.match, side, now) ? reply(chat.match, side, now, rule) : chat.match
   const next = withChat(book, { ...chat, match, messages: [...chat.messages, { from: side, text: words }] })
   if (match.state !== 'returned') return next
   return {

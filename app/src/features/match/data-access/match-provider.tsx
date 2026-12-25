@@ -51,7 +51,10 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const answer = (personId: string) => {
     setNow(seconds())
     setBook((current) => {
-      const line = personOf(personId)?.lines[chatWith(current, personId)?.match.repliesA ?? 0]
+      const match = chatWith(current, personId)?.match
+      // One answer per turn, however many messages you sent.
+      if (match?.turn !== 'a') return current
+      const line = personOf(personId)?.lines[match.repliesA]
       return line ? send(current, personId, 'a', line, seconds(), RULE) : current
     })
   }

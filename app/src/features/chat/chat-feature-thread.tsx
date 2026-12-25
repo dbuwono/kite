@@ -1,11 +1,11 @@
-import { canReply, payout } from '@kite/sdk'
+import { payout } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
 import { useRef, useState, type ComponentRef } from 'react'
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { chatWith, repliesToGo, RULE, usdc, YOU } from '@/features/match/util/match-book'
+import { canWrite, chatWith, repliesToGo, RULE, usdc, YOU } from '@/features/match/util/match-book'
 import { repliesLine, timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -27,11 +27,12 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
 
   const { match, messages } = chat
   const live = match.state === 'open'
-  const yourTurn = canReply(match, YOU, now)
+  const open = canWrite(match, now)
+  const yourTurn = open && match.turn === YOU
   const back = `${usdc(payout(match, RULE)[YOU])} USDC came back to you`
 
   const send = () => {
-    if (!yourTurn || !draft.trim()) return
+    if (!open || !draft.trim()) return
     say(personId, draft)
     setDraft('')
   }
@@ -101,19 +102,19 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
           </View>
           <View style={styles.field}>
             <TextInput
-              accessibilityLabel={`Reply to ${person.name}`}
-              editable={yourTurn}
+              accessibilityLabel={`Message to ${person.name}`}
+              editable={open}
               maxFontSizeMultiplier={1.4}
               onChangeText={setDraft}
               onSubmitEditing={send}
-              placeholder={yourTurn ? `Reply to ${person.name}` : `Waiting for ${person.name}`}
+              placeholder={yourTurn ? `Reply to ${person.name}` : `Message ${person.name}`}
               placeholderTextColor={color.muted}
               returnKeyType="send"
               style={styles.input}
               submitBehavior="submit"
               value={draft}
             />
-            <UiButton disabled={!yourTurn || !draft.trim()} height={46} label="Send" onPress={send} style={styles.send}>
+            <UiButton disabled={!open || !draft.trim()} height={46} label="Send" onPress={send} style={styles.send}>
               <UiIcon color={color.white} name="up" />
             </UiButton>
           </View>

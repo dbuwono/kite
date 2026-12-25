@@ -48,9 +48,19 @@ test('joining twice, or without enough money, changes nothing', () => {
   assert.equal(join(poor, 'lin', NOW, RULE), poor)
 })
 
-test('a message out of turn, blank, or too late is not sent', () => {
+test('more messages in one turn are sent but only the first one counts', () => {
+  const first = send(join(start, 'lin', NOW, RULE), 'lin', 'b', 'Hi', NOW, RULE)
+  let book = first
+  for (let i = 0; i < RULE.goal * 2; i++) book = send(book, 'lin', 'b', 'And', NOW + 60, RULE)
+  const chat = chatWith(book, 'lin')!
+  assert.equal(chat.messages.length, 1 + RULE.goal * 2)
+  // Same count, same turn and same clock as after the first message.
+  assert.deepEqual(chat.match, chatWith(first, 'lin')!.match)
+  assert.equal(book.balance, first.balance)
+})
+
+test('a message that is blank or too late is not sent', () => {
   const book = join(start, 'lin', NOW, RULE)
-  assert.equal(send(book, 'lin', 'a', 'Hi', NOW, RULE), book)
   assert.equal(send(book, 'lin', 'b', '   ', NOW, RULE), book)
   assert.equal(send(book, 'lin', 'b', 'Hi', NOW + RULE.window + 1, RULE), book)
 })
