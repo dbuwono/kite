@@ -1,0 +1,35 @@
+import { createContext, use, useState, type ReactNode } from 'react'
+
+import type { Draft, Profile } from '../util/profile'
+import { photoUri, readProfile, writeProfile } from './profile-store'
+
+type Store = {
+  /** Null until you have made your card. */
+  profile: Profile | null
+  save: (draft: Draft & { photo: string }) => void
+}
+
+const ProfileContext = createContext<Store | null>(null)
+
+/** Your own profile. It lives on this phone only, until there is a server to share it. */
+export function ProfileProvider({ children }: { children: ReactNode }) {
+  const [profile, setProfile] = useState(readProfile)
+  const store: Store = { profile, save: (draft) => setProfile(writeProfile(draft, profile)) }
+  return <ProfileContext value={store}>{children}</ProfileContext>
+}
+
+export function useProfile() {
+  const store = use(ProfileContext)
+  if (!store) throw new Error('useProfile needs a ProfileProvider above it')
+  return store
+}
+
+// Nobody has marked where your face is, so show most of the photo, a little above its middle.
+const FACE = { focus: { x: 0.5, y: 0.42 }, zoom: 1.2 }
+
+/** You, on the screens that only open once your card is made. */
+export function useMe() {
+  const { profile } = useProfile()
+  if (!profile) throw new Error('useMe needs a finished profile')
+  return { age: profile.age, face: { ...FACE, source: { uri: photoUri(profile.photo) } }, name: profile.name }
+}

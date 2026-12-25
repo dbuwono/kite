@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
-import { you, type Person } from '@/features/people/people'
+import type { Person } from '@/features/people/people'
+import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -21,6 +22,7 @@ type Props = { blur: number; detail: string; person: Person; progress: number; t
  * opens, and again when tapped.
  */
 export function ChatUiProgress({ blur, detail, person, progress, title }: Props) {
+  const me = useMe()
   const [open, setOpen] = useState(true)
   const [width, setWidth] = useState(0)
 
@@ -42,7 +44,7 @@ export function ChatUiProgress({ blur, detail, person, progress, title }: Props)
       onPress={() => setOpen(!open)}
       style={styles.row}
     >
-      <UiAvatar focus={you.focus} size={FACE} source={you.photo} />
+      <UiAvatar {...me.face} size={FACE} />
       <UiAvatar blur={blur} focus={person.focus} size={FACE} source={person.photo} />
       {width ? (
         <>

@@ -14,6 +14,8 @@ export const color = {
   redShade: '#9E2130',
   /** Red so light that it can lie behind ink. */
   blush: '#FDE8EA',
+  /** A shape on blush. */
+  blushDeep: '#F8CBD0',
   gold: '#FFE27A',
   /** Money that came in. */
   green: '#157A3C',

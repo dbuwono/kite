@@ -11,6 +11,7 @@ import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { MatchProvider } from '@/features/match/data-access/match-provider'
+import { ProfileProvider, useProfile } from '@/features/profile/data-access/profile-provider'
 import { color } from '@/ui/theme'
 import { UiToastProvider } from '@/ui/ui-toast'
 
@@ -32,25 +33,41 @@ export default function RootLayout() {
   if (!ready) return null
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <MatchProvider>
-        <UiToastProvider>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
-            <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
-            <Stack.Screen
-              name="goodbye/[id]"
-              options={{
-                // See-through, so iOS shows its own glass sheet.
-                contentStyle: { backgroundColor: isLiquidGlassAvailable() ? 'transparent' : color.ground },
-                presentation: 'formSheet',
-                sheetAllowedDetents: 'fitToContents',
-                sheetCornerRadius: isLiquidGlassAvailable() ? undefined : 32,
-                sheetGrabberVisible: true,
-              }}
-            />
-          </Stack>
-        </UiToastProvider>
-      </MatchProvider>
+      <ProfileProvider>
+        <MatchProvider>
+          <UiToastProvider>
+            <StatusBar style="dark" />
+            <Screens />
+          </UiToastProvider>
+        </MatchProvider>
+      </ProfileProvider>
     </GestureHandlerRootView>
+  )
+}
+
+/** Your own card comes first. Everything else opens once it is made. */
+function Screens() {
+  const { profile } = useProfile()
+  return (
+    <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
+      <Stack.Protected guard={!!profile}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="vanished/[id]" />
+        <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
+        <Stack.Screen
+          name="goodbye/[id]"
+          options={{
+            // See-through, so iOS shows its own glass sheet.
+            contentStyle: { backgroundColor: isLiquidGlassAvailable() ? 'transparent' : color.ground },
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetCornerRadius: isLiquidGlassAvailable() ? undefined : 32,
+            sheetGrabberVisible: true,
+          }}
+        />
+      </Stack.Protected>
+      <Stack.Screen name="card" />
+    </Stack>
   )
 }

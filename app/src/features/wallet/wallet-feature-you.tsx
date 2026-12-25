@@ -55,7 +55,7 @@ export function WalletFeatureYou() {
       <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
         You
       </Text>
-      <WalletUiProfile record={book.record} />
+      <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
       <WalletUiCard
         address={SAMPLE_ADDRESS}
         amount={formatUsdc(book.balance)}

@@ -13,7 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
-import { deck, you } from '@/features/people/people'
+import { deck } from '@/features/people/people'
+import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -32,6 +33,7 @@ export function DiscoverFeature() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
+  const me = useMe()
   const { blurOf, book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
@@ -83,7 +85,7 @@ export function DiscoverFeature() {
             <Text maxFontSizeMultiplier={1.2} style={styles.balance}>
               ${usdc(book.balance)}
             </Text>
-            <UiAvatar focus={you.focus} size={46} source={you.photo} />
+            <UiAvatar {...me.face} size={46} />
           </Pressable>
         </View>
 

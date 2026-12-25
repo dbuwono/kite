@@ -26,10 +26,3 @@ const byId = new Map(samplePeople.map((person) => [person.id, person]))
 export const personOf = (id: string) => byId.get(id)
 
 export const deck = deckOrder.map((id) => byId.get(id)!)
-
-export const you = {
-  name: 'Alex',
-  age: 27,
-  photo: require('@/assets/photos/alex.jpg') as number,
-  focus: { x: 0.51, y: 0.34 },
-}

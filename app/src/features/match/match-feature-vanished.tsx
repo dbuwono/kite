@@ -2,7 +2,8 @@ import { payout } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
 
-import { personOf, you } from '@/features/people/people'
+import { personOf } from '@/features/people/people'
+import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
@@ -15,6 +16,7 @@ import { chatWith, RULE, usdc, YOU } from './util/match-book'
 /** The other person went silent, so both stakes are yours. */
 export function MatchFeatureVanished({ personId }: { personId: string }) {
   const router = useRouter()
+  const me = useMe()
   const { blurOf, book } = useMatches()
   const person = personOf(personId)
   const chat = chatWith(book, personId)
@@ -30,7 +32,7 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
       }
     >
       <UiPhotoPair
-        left={{ alt: 'You', focus: you.focus, source: you.photo }}
+        left={{ alt: 'You', ...me.face }}
         right={{ alt: person.name, blur: blurOf(personId), dim: true, focus: person.focus, source: person.photo }}
       />
       <Text accessibilityRole="header" style={styles.title}>

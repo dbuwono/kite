@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { personOf, you } from '@/features/people/people'
+import { personOf } from '@/features/people/people'
+import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
@@ -24,6 +25,7 @@ const KITE_CENTER = 200
 
 export function MatchFeatureMatched({ personId }: { personId: string }) {
   const router = useRouter()
+  const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
   const { blurOf, book, joinMatch } = useMatches()
@@ -33,7 +35,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
 
   const enough = book.balance >= RULE.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
-  const right = { alt: 'You', focus: you.focus, source: you.photo }
+  const right = { alt: 'You', ...me.face }
   const label = `Put in ${usdc(RULE.stake)} USDC`
 
   return (
