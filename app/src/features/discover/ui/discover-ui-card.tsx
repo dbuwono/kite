@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react'
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
   interpolate,
@@ -24,6 +24,7 @@ import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
 
 import { DiscoverUiHint } from './discover-ui-hint'
+import { DiscoverUiStory } from './discover-ui-story'
 
 export type Choice = 'like' | 'pass'
 
@@ -31,8 +32,10 @@ type Props = {
   /** How far the front card is on its way out, 0 to 1. The front card writes it, the one behind follows it. */
   away: SharedValue<number>
   front: boolean
-  /** Shows how to swipe, until the first one. */
-  hint: boolean
+  /** The height of the card, which the photo fills before you scroll. */
+  height: number
+  /** Leans the card each way once, to show that it moves. */
+  nudge: boolean
   onChoose: (choice: Choice) => void
   person: Person
 }
@@ -41,20 +44,23 @@ type Props = {
 const FAR = 110
 const FAST = 800
 const NUDGE = 56
+// How much of the photo stays in view above the story.
+const PEEK = 120
 
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
-/** One person. Throw the card right to like them, left to pass. */
-export function DiscoverUiCard({ away, front, hint, onChoose, person }: Props) {
+/** One person. Throw the card right to like them, left to pass, or scroll up to read more. */
+export function DiscoverUiCard({ away, front, height, nudge, onChoose, person }: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
   const x = useSharedValue(0)
   const y = useSharedValue(0)
-  const nudge = front && hint && !still
+  const leaning = front && nudge && !still
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
 
   // Lean each way once, so people see that the card moves and what each side means.
   useEffect(() => {
-    if (!nudge) return
+    if (!leaning) return
     const lean = { duration: 420, easing: Easing.inOut(Easing.quad) }
     x.set(
       withDelay(
@@ -62,7 +68,7 @@ export function DiscoverUiCard({ away, front, hint, onChoose, person }: Props) {
         withSequence(withTiming(NUDGE, lean), withTiming(-NUDGE, { ...lean, duration: 620 }), withSpring(0, settle)),
       ),
     )
-  }, [nudge, x])
+  }, [leaning, x])
 
   useAnimatedReaction(
     () => Math.min(1, Math.abs(x.get()) / FAR),
@@ -75,6 +81,8 @@ export function DiscoverUiCard({ away, front, hint, onChoose, person }: Props) {
   const pan = usePanGesture({
     activeOffsetX: [-10, 10],
     enabled: front,
+    // Up and down belongs to the story.
+    failOffsetY: [-14, 14],
     onUpdate: (event) => {
       'worklet'
       x.set(event.translationX)
@@ -124,42 +132,61 @@ export function DiscoverUiCard({ away, front, hint, onChoose, person }: Props) {
         ]}
         accessibilityElementsHidden={!front}
         accessibilityHint="Swipe right to like, left to pass"
-        accessibilityLabel={`${person.name}, ${person.age}. ${person.distance}. ${person.bio} Replies to ${person.replyRate}`}
+        accessibilityLabel={`${person.name}, ${person.age}. ${person.distance}. ${person.bio} Replies to ${person.replyRate}. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
         accessible
         importantForAccessibility={front ? 'yes' : 'no-hide-descendants'}
         onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
         style={[styles.card, place]}
       >
-        <UiPhoto alt="" focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
-        <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
-          <Defs>
-            <LinearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
-              <Stop offset="0.45" stopColor={color.ink} stopOpacity={0} />
-              <Stop offset="1" stopColor={color.ink} stopOpacity={0.9} />
-            </LinearGradient>
-          </Defs>
-          <Rect fill="url(#shade)" height="100%" width="100%" />
-        </Svg>
-        <View style={[styles.chip, styles.rate]}>
-          <UiKite size={20} />
-          <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
-        </View>
-        <View style={styles.about}>
-          <View style={styles.chip}>
-            <UiIcon color={color.white} name="pin" size={16} />
-            <Text style={styles.chipText}>{person.distance}</Text>
+        <ScrollView
+          bounces={false}
+          overScrollMode="never"
+          ref={scroll}
+          scrollEnabled={front}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ height }}>
+            <UiPhoto alt="" focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
+            <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
+              <Defs>
+                <LinearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
+                  <Stop offset="0.45" stopColor={color.ink} stopOpacity={0} />
+                  <Stop offset="0.68" stopColor={color.ink} stopOpacity={0.6} />
+                  <Stop offset="1" stopColor={color.ink} stopOpacity={0.92} />
+                </LinearGradient>
+              </Defs>
+              <Rect fill="url(#shade)" height="100%" width="100%" />
+            </Svg>
+            <View style={[styles.chip, styles.rate]}>
+              <UiKite size={20} />
+              <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
+            </View>
+            <View style={styles.about}>
+              <View style={styles.chip}>
+                <UiIcon color={color.white} name="pin" size={16} />
+                <Text style={styles.chipText}>{person.distance}</Text>
+              </View>
+              <View style={styles.nameRow}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.name}>
+                  {person.name}
+                </Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.age}>
+                  {person.age}
+                </Text>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => scroll.current?.scrollTo({ animated: !still, y: height - PEEK })}
+                  style={styles.more}
+                >
+                  <UiIcon color={color.white} name="up" size={22} />
+                </Pressable>
+              </View>
+              <Text style={styles.bio}>{person.bio}</Text>
+              <DiscoverUiHint />
+            </View>
           </View>
-          <View style={styles.nameRow}>
-            <Text maxFontSizeMultiplier={1.2} style={styles.name}>
-              {person.name}
-            </Text>
-            <Text maxFontSizeMultiplier={1.2} style={styles.age}>
-              {person.age}
-            </Text>
-          </View>
-          <Text style={styles.bio}>{person.bio}</Text>
-          {hint ? <DiscoverUiHint /> : null}
-        </View>
+          <DiscoverUiStory person={person} />
+        </ScrollView>
         <Stamp side={1} x={x}>
           <UiIcon color={color.white} name="heart" size={56} />
         </Stamp>
@@ -190,7 +217,16 @@ const styles = StyleSheet.create({
   about: { bottom: 26, left: 24, position: 'absolute', right: 24 },
   age: { color: color.white, fontFamily: font.heavy, fontSize: 26, marginTop: 10 },
   bio: { color: color.white, fontFamily: font.body, fontSize: 17, lineHeight: 23 },
-  card: { borderRadius: 40, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 },
+  card: {
+    backgroundColor: color.panel,
+    borderRadius: 40,
+    bottom: 0,
+    left: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
   chip: {
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -202,6 +238,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
   },
   chipText: { color: color.white, fontFamily: font.bold, fontSize: 15 },
+  more: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(20,20,20,0.55)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    marginLeft: 'auto',
+    marginTop: 20,
+    width: 44,
+  },
   name: { color: color.white, fontFamily: font.heavy, fontSize: 68, letterSpacing: -2, lineHeight: 80 },
   nameRow: { flexDirection: 'row', gap: 8 },
   rate: { left: 18, position: 'absolute', top: 18 },

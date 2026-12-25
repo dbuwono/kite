@@ -22,6 +22,7 @@ export function DiscoverFeature() {
   const { book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
+  const [height, setHeight] = useState(0)
 
   const unmatched = deck.filter((person) => !chatWith(book, person.id))
   const waiting = unmatched.filter((person) => !passed.includes(person.id))
@@ -57,14 +58,15 @@ export function DiscoverFeature() {
       </View>
 
       {person ? (
-        <View style={styles.stack}>
+        <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)} style={styles.stack}>
           {[next, person].map((shown) =>
-            shown ? (
+            shown && height ? (
               <DiscoverUiCard
                 away={away}
                 front={shown === person}
-                hint={!swiped && shown === person}
+                height={height}
                 key={shown.id}
+                nudge={!swiped && shown === person}
                 onChoose={choose}
                 person={shown}
               />
