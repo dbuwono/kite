@@ -18,7 +18,7 @@ export function ChatUiRow({ blur, chat, hours, last, onPress, person }: Props) {
   const back = usdc(payout(chat.match, RULE)[YOU])
   const status = open
     ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${hours} hours left`
-    : `${back} USDC came back`
+    : `$${back} came back`
   return (
     <Pressable
       accessibilityLabel={`${person.name}. ${line}. ${status}`}
@@ -37,7 +37,7 @@ export function ChatUiRow({ blur, chat, hours, last, onPress, person }: Props) {
       </View>
       <View style={styles.side}>
         <Text maxFontSizeMultiplier={1.4} style={[styles.amount, yourTurn && styles.amountTurn]}>
-          {open ? `${hours}h` : `+${back}`}
+          {open ? `${hours}h` : `+$${back}`}
         </Text>
         {yourTurn ? <View style={styles.dot} /> : null}
       </View>

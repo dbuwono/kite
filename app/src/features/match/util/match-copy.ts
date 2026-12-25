@@ -8,11 +8,11 @@ const windowHours = (rule: Rule) => Math.round(rule.window / 3600)
 export const matchTerms = (rule: Rule, name: string) =>
   `You both put in $${usdc(rule.stake)}. Reply within\n${windowHours(rule)} hours or ${name} gets yours.`
 
-export const bothBack = (rule: Rule) => `You both get ${usdc(rule.stake)} USDC back.`
+export const bothBack = (rule: Rule) => `You both get $${usdc(rule.stake)} back.`
 
 export const repliesLine = (match: Match, rule: Rule) => {
   const left = repliesToGo(match, rule)
-  return `${left} more ${left === 1 ? 'reply' : 'replies'} and you both get ${usdc(rule.stake)} USDC back`
+  return `${left} more ${left === 1 ? 'reply' : 'replies'} and you both get $${usdc(rule.stake)} back`
 }
 
 export const timeLeft = (match: Match, now: number) => {

@@ -1,6 +1,6 @@
 import { payout } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 
 import { personOf } from '@/features/people/people'
 import { useMe } from '@/features/profile/data-access/profile-provider'
@@ -38,22 +38,25 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         {person.name} went quiet
       </Text>
-      <View style={styles.amount}>
-        <Text style={styles.number}>+{usdc(payout(chat.match, RULE)[YOU])}</Text>
-        <Text style={styles.unit}>USDC</Text>
-      </View>
+      <Text style={styles.number}>+${usdc(payout(chat.match, RULE)[YOU])}</Text>
       <Text style={styles.detail}>
-        Your {usdc(RULE.stake)} came back,{'\n'}plus the {usdc(RULE.stake)} {person.name} left behind.
+        Your ${usdc(RULE.stake)} came back,{'\n'}plus the ${usdc(RULE.stake)} {person.name} left behind.
       </Text>
     </UiScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  amount: { alignItems: 'baseline', flexDirection: 'row', gap: 8, justifyContent: 'center' },
   close: { width: 46 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 25, textAlign: 'center' },
-  number: { color: color.ink, fontFamily: font.number, fontSize: 72, letterSpacing: -2, lineHeight: 88 },
+  number: {
+    color: color.ink,
+    fontFamily: font.number,
+    fontSize: 72,
+    letterSpacing: -2,
+    lineHeight: 88,
+    textAlign: 'center',
+  },
   title: {
     color: color.ink,
     fontFamily: font.heavy,
@@ -62,5 +65,4 @@ const styles = StyleSheet.create({
     marginTop: 26,
     textAlign: 'center',
   },
-  unit: { color: color.ink, fontFamily: font.number, fontSize: 31, letterSpacing: -0.6 },
 })

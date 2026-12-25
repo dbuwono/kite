@@ -16,7 +16,7 @@ test('the match screen names the stake and the window of the rule it is given', 
 })
 
 test('one reply and one hour are singular', () => {
-  assert.equal(repliesLine(match, RULE), '1 more reply and you both get 2 USDC back')
+  assert.equal(repliesLine(match, RULE), '1 more reply and you both get $2 back')
   assert.equal(timeLeft(match, 3600), '1 hour left')
   assert.equal(timeLeft(match, 0), '2 hours left')
 })

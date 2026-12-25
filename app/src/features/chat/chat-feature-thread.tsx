@@ -30,7 +30,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   const open = canWrite(match, now)
   const yourTurn = open && match.turn === YOU
   const progress = 1 - repliesToGo(match, RULE) / (RULE.goal * 2)
-  const back = `${usdc(payout(match, RULE)[YOU])} USDC came back to you`
+  const back = `$${usdc(payout(match, RULE)[YOU])} came back to you`
 
   const send = () => {
     if (!open || !draft.trim()) return
