@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { chatWith, held, join, repliesToGo, RULE, sayGoodbye, send, usdc, type Book } from './match-book.ts'
+import {
+  chatWith,
+  held,
+  join,
+  matchesLeft,
+  repliesToGo,
+  RULE,
+  sayGoodbye,
+  send,
+  usdc,
+  type Book,
+} from './match-book.ts'
 
 const start: Book = { balance: 80_000_000n, chats: [], record: { goodbyes: 0, keptGoing: 0, vanished: 0 } }
 const NOW = 1_000_000
@@ -10,6 +21,11 @@ test('joining moves one stake from the balance into the match', () => {
   const book = join(start, 'lin', NOW, RULE)
   assert.equal(usdc(book.balance), '6')
   assert.equal(usdc(held(book, RULE)), '2')
+})
+
+test('the balance pays for whole matches only', () => {
+  assert.equal(matchesLeft(start, RULE), 4)
+  assert.equal(matchesLeft({ ...start, balance: 39_999_999n }, RULE), 1)
 })
 
 test('joining twice, or without enough money, changes nothing', () => {

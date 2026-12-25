@@ -1,124 +1,133 @@
 import { payout } from '@kite/sdk'
 import { useRouter } from 'expo-router'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { held, openChats, RULE, usdc, YOU } from '@/features/match/util/match-book'
+import { matchesLeft, openChats, RULE, usdc, YOU } from '@/features/match/util/match-book'
+import { timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
-import { UiButton } from '@/ui/ui-button'
 import { UiMiniKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { UiSegments } from '@/ui/ui-segments'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
-import { WalletUiHeldKites } from './ui/wallet-ui-held-kites'
+import { WalletUiBalance } from './ui/wallet-ui-balance'
+import { WalletUiRow } from './ui/wallet-ui-row'
 
 // Money cannot move until the app has a wallet, and the buttons say so.
 const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample money.')
 
+const VIEWS = [
+  { key: 'air', title: 'In the air' },
+  { key: 'back', title: 'Came back' },
+] as const
+
+type ViewKey = (typeof VIEWS)[number]['key']
+
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
-  const router = useRouter()
-  const { book, now } = useMatches()
-  const { goodbyes, keptGoing, vanished } = book.record
-  const inTheAir = held(book, RULE)
-  const wentQuiet = book.chats.filter((chat) => chat.match.state === 'forfeited' && chat.match.turn !== YOU)
+  const { book } = useMatches()
+  const [view, setView] = useState<ViewKey>('air')
 
   return (
     <ScrollView
       alwaysBounceVertical={false}
-      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 12, paddingTop: insets.top + 4 }]}
+      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 4 }]}
       showsVerticalScrollIndicator={false}
       style={styles.screen}
     >
-      <View style={styles.balance}>
-        <Text accessibilityLabel={`${usdc(book.balance)} USDC`} maxFontSizeMultiplier={1.1} style={styles.amount}>
-          {usdc(book.balance)}
-        </Text>
-        <View style={styles.balanceText}>
-          <Text style={styles.unit}>USDC</Text>
-          <Text style={styles.air}>{inTheAir ? `${usdc(inTheAir)} more in the air` : 'Nothing in the air'}</Text>
-        </View>
+      <WalletUiBalance
+        amount={usdc(book.balance)}
+        matches={matchesLeft(book, RULE)}
+        onAdd={notYet}
+        onWithdraw={notYet}
+      />
+      <View style={styles.tabs}>
+        <UiSegments<ViewKey> onChange={setView} options={[...VIEWS]} value={view} />
       </View>
-      <View style={styles.actions}>
-        <UiButton height={50} label="Add USDC" onPress={notYet} title="Add" />
-        <UiButton height={50} label="Withdraw USDC" onPress={notYet} title="Withdraw" tone="plain" />
-      </View>
-
-      <WalletUiHeldKites chats={openChats(book)} now={now} />
-
-      <View style={styles.sheet}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {vanished
-            ? `You went quiet ${vanished === 1 ? 'once' : `${vanished} times`}`
-            : 'You never leave anyone hanging'}
-        </Text>
-        <View style={styles.kites}>
-          {Array.from({ length: keptGoing + goodbyes }, (_, i) => (
-            <UiMiniKite key={i} tint={i < keptGoing ? color.red : color.ink} />
-          ))}
-        </View>
-        <View style={styles.legend}>
-          <Text style={[styles.count, { color: color.red }]}>{keptGoing} kept going</Text>
-          <Text style={[styles.count, { color: color.ink }]}>
-            {goodbyes} {goodbyes === 1 ? 'goodbye' : 'goodbyes'}
-          </Text>
-        </View>
-        {wentQuiet.map((chat) => {
-          const person = personOf(chat.personId)
-          if (!person) return null
-          return (
-            <Pressable
-              accessibilityRole="button"
-              key={person.id}
-              onPress={() => router.push({ pathname: '/vanished/[id]', params: { id: person.id } })}
-              style={({ pressed }) => [styles.quiet, pressed && styles.quietPressed]}
-            >
-              <UiAvatar focus={person.focus} size={46} source={person.photo} />
-              <Text style={styles.quietText}>{person.name} went quiet</Text>
-              <Text style={styles.quietAmount}>+{usdc(payout(chat.match, RULE)[YOU])}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
+      {view === 'air' ? <InTheAir /> : <CameBack />}
     </ScrollView>
   )
 }
 
+function InTheAir() {
+  const router = useRouter()
+  const { book, now } = useMatches()
+  const chats = openChats(book)
+  if (!chats.length) {
+    return (
+      <View style={styles.empty}>
+        <Text style={styles.emptyTitle}>Nothing in the air</Text>
+        <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
+      </View>
+    )
+  }
+  return chats.map(({ match, personId }, index) => {
+    const person = personOf(personId)
+    return person ? (
+      <WalletUiRow
+        amount={usdc(RULE.stake)}
+        key={personId}
+        last={index === chats.length - 1}
+        note={timeLeft(match, now)}
+        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: personId } })}
+        title={person.name}
+      >
+        <UiAvatar focus={person.focus} size={56} source={person.photo} />
+      </WalletUiRow>
+    ) : null
+  })
+}
+
+function CameBack() {
+  const router = useRouter()
+  const { book } = useMatches()
+  const { goodbyes, keptGoing } = book.record
+  const stakes = (count: number) => `+${usdc(RULE.stake * BigInt(count))}`
+  const yours = `Your ${usdc(RULE.stake)} came back each time`
+  return (
+    <>
+      {book.chats
+        .filter(({ match }) => match.state === 'forfeited' && match.turn !== YOU)
+        .map(({ match, personId }) => {
+          const person = personOf(personId)
+          return person ? (
+            <WalletUiRow
+              amount={`+${usdc(payout(match, RULE)[YOU])}`}
+              highlight
+              key={personId}
+              note="Went quiet, so you got both"
+              onPress={() => router.push({ pathname: '/vanished/[id]', params: { id: personId } })}
+              title={person.name}
+            >
+              <UiAvatar focus={person.focus} size={56} source={person.photo} />
+            </WalletUiRow>
+          ) : null
+        })}
+      <WalletUiRow amount={stakes(keptGoing)} note={yours} title={`${keptGoing} kept going`}>
+        <UiMiniKite tint={color.red} />
+      </WalletUiRow>
+      <WalletUiRow
+        amount={stakes(goodbyes)}
+        last
+        note={yours}
+        title={`${goodbyes} ${goodbyes === 1 ? 'goodbye' : 'goodbyes'}`}
+      >
+        <UiMiniKite tint={color.ink} />
+      </WalletUiRow>
+    </>
+  )
+}
+
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 20 },
-  air: { color: color.muted, fontFamily: font.body, fontSize: 17 },
-  amount: { color: color.ink, fontFamily: font.heavy, fontSize: 116, letterSpacing: -4, lineHeight: 128 },
-  balance: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
-  balanceText: { flex: 1 },
-  body: { flexGrow: 1, justifyContent: 'space-between' },
-  count: { fontFamily: font.bold, fontSize: 15 },
-  heading: { color: color.ink, fontFamily: font.heavy, fontSize: 21, letterSpacing: -0.5, textAlign: 'center' },
-  kites: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
-  legend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  quiet: {
-    alignItems: 'center',
-    backgroundColor: color.gold,
-    borderRadius: 29,
-    flexDirection: 'row',
-    gap: 11,
-    marginTop: 14,
-    padding: 6,
-    paddingRight: 18,
-  },
-  quietAmount: { color: color.ink, fontFamily: font.heavy, fontSize: 21 },
-  quietPressed: { opacity: 0.8 },
-  quietText: { color: color.ink, flex: 1, fontFamily: font.bold, fontSize: 17 },
+  body: { flexGrow: 1, paddingHorizontal: 20 },
+  empty: { alignItems: 'center', gap: 14, paddingTop: 44 },
+  emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 24, letterSpacing: -0.5 },
   screen: { backgroundColor: color.ground, flex: 1 },
-  sheet: {
-    backgroundColor: color.panel,
-    borderRadius: 36,
-    marginHorizontal: 8,
-    paddingBottom: 18,
-    paddingHorizontal: 18,
-    paddingTop: 48,
-  },
-  unit: { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -0.8, lineHeight: 36 },
+  tabs: { paddingBottom: 8, paddingTop: 28 },
 })

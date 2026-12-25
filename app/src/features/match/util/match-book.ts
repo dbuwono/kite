@@ -30,6 +30,9 @@ export const openChats = (book: Book) => book.chats.filter((chat) => chat.match.
 
 export const held = (book: Book, rule: Rule) => rule.stake * BigInt(openChats(book).length)
 
+/** How many more matches your balance pays for. */
+export const matchesLeft = (book: Book, rule: Rule) => Number(book.balance / rule.stake)
+
 const withChat = (book: Book, next: Chat): Book => ({
   ...book,
   chats: book.chats.map((chat) => (chat.personId === next.personId ? next : chat)),

@@ -1,6 +1,4 @@
-import { useId } from 'react'
-import type { ImageSourcePropType } from 'react-native'
-import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path, Polygon } from 'react-native-svg'
+import Svg, { Circle, Path } from 'react-native-svg'
 
 import { color } from './theme'
 
@@ -33,40 +31,6 @@ export function UiMiniKite({ tint }: { tint: string }) {
     <Svg height={40} style={{ flexShrink: 1 }} viewBox="0 0 19 40" width={19}>
       <Path d="M9.5 1L18 9.5L9.5 24L1 9.5Z" fill={tint} />
       <Path d="M9.5 24C9.5 30 14 29 12 34C11 37 7 36 6 39" fill="none" stroke={tint} strokeWidth={1.8} />
-    </Svg>
-  )
-}
-
-/** A photo cut to the shape of a kite, with a red frame. `focus` is the face, as a share of the photo. */
-export function UiPhotoKite({
-  focus,
-  source,
-  width,
-}: {
-  focus: { x: number; y: number }
-  source: ImageSourcePropType
-  width: number
-}) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const photoWidth = 190
-  const photoHeight = (photoWidth * 4) / 3
-  return (
-    <Svg height={width * 1.36} viewBox="0 0 100 136" width={width}>
-      <Defs>
-        <ClipPath id={id}>
-          <Polygon points="50,8 93,49 50,126 7,49" />
-        </ClipPath>
-      </Defs>
-      <Polygon fill={color.red} points="50,0 100,49 50,136 0,49" />
-      <SvgImage
-        clipPath={`url(#${id})`}
-        height={photoHeight}
-        href={source}
-        preserveAspectRatio="xMidYMid slice"
-        width={photoWidth}
-        x={50 - photoWidth * focus.x}
-        y={56 - photoHeight * focus.y}
-      />
     </Svg>
   )
 }
