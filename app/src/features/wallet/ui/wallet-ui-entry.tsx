@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
   amount: { color: color.ink, fontFamily: font.number, fontSize: 18, letterSpacing: -0.3 },
   came: { color: color.green },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
-  line: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12, minHeight: 46 },
+  line: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12, minHeight: 52 },
   pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 14 },
   title: { color: color.ink, flex: 1, fontFamily: font.body, fontSize: 17 },
