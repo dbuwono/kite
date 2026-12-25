@@ -10,6 +10,8 @@ export type Env = {
   feePayerSecret: string | null
   /** Plays the sample people and hands out test money. Without it those routes are off. */
   houseSecret: string | null
+  /** A stand-in for a person's wallet, so the app can be driven by a script. Testnet only. */
+  testAccountSecret: string | null
   stake: bigint
   windowSeconds: number
   goal: number
@@ -38,6 +40,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     usdcIssuer: source.USDC_ISSUER || null,
     feePayerSecret: source.FEE_PAYER_SECRET || null,
     houseSecret: source.HOUSE_SECRET || null,
+    testAccountSecret: source.TEST_ACCOUNT_SECRET || null,
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
     goal: positive('GOAL', source.GOAL, 10),

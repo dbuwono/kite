@@ -46,5 +46,7 @@ export const api = {
   withdraw: (who: string) => ask<SubmitResponse>('/calls/withdraw', { who }),
   houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
   faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
+  testAccount: () => ask<{ address: string }>('/test/account'),
+  testSign: (payload: string) => ask<{ signature: string }>('/test/sign', { payload }),
   nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),
 }
