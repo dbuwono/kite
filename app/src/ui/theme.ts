@@ -23,3 +23,6 @@ export const font = {
   /** Amounts and times that stand on their own. Numbers inside a sentence keep the font of the sentence. */
   number: 'MonaSans_700Bold',
 }
+
+/** The name at the top of a tab. */
+export const screenTitle = { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -0.8 }

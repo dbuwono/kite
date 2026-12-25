@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
 import { deck, you } from '@/features/people/people'
-import { color, font } from '@/ui/theme'
+import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
@@ -71,7 +71,7 @@ export function DiscoverFeature() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.brand}>
+          <Text accessibilityRole="header" style={screenTitle}>
             Kite
           </Text>
           <Pressable
@@ -126,7 +126,6 @@ const styles = StyleSheet.create({
   // Keeps the clock readable while the photo scrolls under it.
   cover: { backgroundColor: color.ground, left: 0, position: 'absolute', right: 0, top: 0 },
   balance: { color: color.ink, fontFamily: font.number, fontSize: 21, letterSpacing: -0.4 },
-  brand: { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -0.8 },
   empty: { alignItems: 'center', flex: 1, gap: 22, justifyContent: 'center', padding: 32 },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 28, letterSpacing: -0.6, textAlign: 'center' },
   header: {
