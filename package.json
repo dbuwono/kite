@@ -9,5 +9,8 @@
   "scripts": {
     "check": "npm run ci --workspaces && npm run contracts",
     "contracts": "cargo test --manifest-path contracts/Cargo.toml"
+  },
+  "overrides": {
+    "domutils": "^4.1.1"
   }
 }

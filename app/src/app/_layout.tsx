@@ -1,5 +1,34 @@
+import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium'
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold'
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold'
+import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
+import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
+
+import { MatchProvider } from '@/features/match/data-access/match-provider'
+import { color } from '@/ui/theme'
+
+SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />
+  const [loaded, error] = useFonts({
+    BricolageGrotesque_500Medium,
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+  })
+  const ready = loaded || !!error
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync()
+  }, [ready])
+
+  if (!ready) return null
+  return (
+    <MatchProvider>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }} />
+    </MatchProvider>
+  )
 }

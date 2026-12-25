@@ -17,7 +17,7 @@ This is a scaffold. What exists and what does not:
 | `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on testnet as `CAP55NWJ3QDHNNHYLP557L2CWL2Q5VKY3SUL572TG6V6UV5X3P2ZJWNP`. No match has been played on it yet. |
 | `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                     |
 | `backend`        | A Bun + Hono service with `/health` and `/config`. It does not talk to the chain yet.                                                                                    |
-| `app`            | An Expo app with one screen that states the rule. No sign-in, no wallet, no payments.                                                                                    |
+| `app`            | An Expo app with the whole flow on sample people and sample money: discover, match, chat, goodbye, balance. No sign-in, no wallet, no payments.                          |
 
 ## Layout
 
