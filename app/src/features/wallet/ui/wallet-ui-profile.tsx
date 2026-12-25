@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   next: { borderLeftColor: color.panelPressed, borderLeftWidth: 1, paddingLeft: 12 },
   pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 16 },
-  text: { flex: 1, gap: 4 },
+  text: { flex: 1, gap: 10 },
 })
