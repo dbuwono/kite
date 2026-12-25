@@ -23,6 +23,8 @@ import { UiIcon } from '@/ui/ui-icon'
 import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
 
+import { DiscoverUiHint } from './discover-ui-hint'
+
 export type Choice = 'like' | 'pass'
 
 type Props = {
@@ -156,21 +158,7 @@ export function DiscoverUiCard({ away, front, hint, onChoose, person }: Props) {
             </Text>
           </View>
           <Text style={styles.bio}>{person.bio}</Text>
-          {hint ? (
-            <View style={styles.hint}>
-              <View style={styles.hintSide}>
-                <UiIcon color={color.white} name="back" size={20} />
-                <Text style={styles.hintText}>Pass</Text>
-              </View>
-              <Text style={styles.hintText}>Swipe</Text>
-              <View style={styles.hintSide}>
-                <Text style={styles.hintText}>Like</Text>
-                <View style={styles.flip}>
-                  <UiIcon color={color.white} name="back" size={20} />
-                </View>
-              </View>
-            </View>
-          ) : null}
+          {hint ? <DiscoverUiHint /> : null}
         </View>
         <Stamp side={1} x={x}>
           <UiIcon color={color.white} name="heart" size={56} />
@@ -214,19 +202,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
   },
   chipText: { color: color.white, fontFamily: font.bold, fontSize: 15 },
-  flip: { transform: [{ scaleX: -1 }] },
-  hint: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 24,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 18,
-    minHeight: 48,
-    paddingHorizontal: 16,
-  },
-  hintSide: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  hintText: { color: color.white, fontFamily: font.bold, fontSize: 17 },
   name: { color: color.white, fontFamily: font.heavy, fontSize: 68, letterSpacing: -2, lineHeight: 80 },
   nameRow: { flexDirection: 'row', gap: 8 },
   rate: { left: 18, position: 'absolute', top: 18 },
