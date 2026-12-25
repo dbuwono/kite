@@ -60,6 +60,31 @@ if (env.usdcIssuer) {
   )
   check((await xlm(who)) === 0n, 'and it paid nothing')
   check((await post('/setup/prepare', { who })).body.ready === true, 'an account that is set up is not set up twice')
+
+  if (env.houseSecret) {
+    const get = async (path: string) => (await (await app.request(path)).json()) as Record<string, unknown>
+    check((await get(`/accounts/${who}`)).ready === true, 'the new account reads as ready')
+    check((await post('/house/faucet', { who })).status === 200, 'the house sends test money')
+    const funded = (await get(`/accounts/${who}`)).balance
+    check(funded === (env.stake * 5n).toString(), `the balance reads five stakes (${funded})`)
+    check((await post('/house/faucet', { who })).status === 400, 'no second helping of test money')
+    const liked = (await post('/house/open', { who })).body.result as number
+    check(Number.isInteger(liked), `a sample person opened match ${liked}`)
+    check((await post('/house/open', { who })).status === 400, 'one sample person waits at a time')
+    await act(fresh, { method: 'join', who, id: liked })
+    await act(fresh, { method: 'reply', who, id: liked, turn: 0 })
+    let answered = false
+    for (let tries = 0; tries < 20 && !answered; tries++) {
+      await Bun.sleep(2000)
+      const m = await get(`/matches/${liked}`)
+      answered = m.repliesA === 1 && m.turn === 'b'
+    }
+    check(answered, 'the sample person answered without being asked')
+    check((await post('/house/nudge', { id: liked })).body.hash === null, 'a nudge out of turn does nothing')
+    await act(fresh, { method: 'goodbye', who, id: liked })
+    for (let tries = 0; tries < 30 && (await get(`/accounts/${who}`)).owed !== '0'; tries++) await Bun.sleep(2000)
+    check((await get(`/accounts/${who}`)).balance === funded, 'after a goodbye the stake is back in the balance')
+  }
 }
 const owed = async (who: string) => ((await (await app.request(`/owed/${who}`)).json()) as { owed: string }).owed
 const collected = async () => {

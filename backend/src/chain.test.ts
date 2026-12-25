@@ -166,3 +166,20 @@ test('an issuer that is not the one behind the token stops the backend from star
   expect(() => createChain(loadEnv({ ...base, USDC_CONTRACT_ID: USDC, USDC_ISSUER: stranger }))).toThrow('USDC_ISSUER')
   expect(() => createChain(loadEnv({ ...base, USDC_ISSUER: ISSUER }))).toThrow('USDC_ISSUER')
 })
+
+test('the house may not be the fee payer', () => {
+  const env = loadEnv({ KITE_CONTRACT_ID: KITE, FEE_PAYER_SECRET: payer.secret(), HOUSE_SECRET: payer.secret() })
+  expect(() => createChain(env)).toThrow('HOUSE_SECRET')
+})
+
+test('without a house the sample people and test money are refused before anything reaches the network', async () => {
+  const touched: string[] = []
+  const none = new Proxy({}, { get: (_, name) => () => (touched.push(String(name)), Promise.reject(new Error())) })
+  const env = loadEnv({ KITE_CONTRACT_ID: KITE, FEE_PAYER_SECRET: payer.secret() })
+  const app = createApp(env, createChain(env, none as never))
+  for (const step of ['open', 'faucet']) {
+    const res = await app.request(`/house/${step}`, { method: 'POST', body: JSON.stringify({ who: person }) })
+    expect(res.status).toBe(400)
+  }
+  expect(touched).toEqual([])
+})
