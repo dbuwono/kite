@@ -27,6 +27,8 @@ import { ADULT, missing, tooYoung, type Draft, type Part } from './util/profile'
 const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
 const nameSize = (name: string) => Math.min(60, Math.floor(430 / Math.max(name.length, 1)))
+// Puts the age on the same line as the name, whose letters sit in the middle of a box 76 high.
+const ageDrop = (size: number) => 13.8 + size * 0.33
 
 /** Your own card, which you fill in where people will read it. The first time you must finish it to go on. */
 export function ProfileFeatureCard() {
@@ -179,7 +181,7 @@ export function ProfileFeatureCard() {
               textContentType="givenName"
               value={draft.name}
             />
-            <View style={styles.ageBox}>
+            <View style={{ marginTop: ageDrop(size) }}>
               <ProfileUiField
                 input={age}
                 {...field('age')}
@@ -241,7 +243,6 @@ const styles = StyleSheet.create({
   add: { ...StyleSheet.absoluteFill, alignItems: 'center', bottom: 130, gap: 14, justifyContent: 'center' },
   addText: { color: color.ink, fontFamily: font.bold, fontSize: 20 },
   age: { fontFamily: font.heavy, fontSize: 26, minWidth: 30 },
-  ageBox: { marginTop: 7 },
   bio: { fontFamily: font.body, fontSize: 18, lineHeight: 24, paddingVertical: 8 },
   camera: { alignItems: 'center', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
   card: { borderRadius: 40, flex: 1, marginHorizontal: 20, marginTop: 6, overflow: 'hidden' },
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
   finishReady: { color: color.white },
   finishText: { color: color.muted, fontFamily: font.bold, fontSize: 19, letterSpacing: -0.2 },
   gap: { height: 14 },
-  name: { fontFamily: font.heavy, height: 76 },
+  name: { fontFamily: font.heavy, height: 76, paddingTop: 2 },
   nameRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 },
   plus: { alignItems: 'center', borderRadius: 30, height: 60, justifyContent: 'center', width: 60 },
   screen: { backgroundColor: color.ground, flex: 1 },
