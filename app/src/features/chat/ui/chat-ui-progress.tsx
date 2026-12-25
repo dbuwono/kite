@@ -14,13 +14,13 @@ const SAG = 26
 // Long enough to read both lines.
 const STAY_MS = 5000
 
-type Props = { detail: string; person: Person; progress: number; title: string }
+type Props = { blur: number; detail: string; person: Person; progress: number; title: string }
 
 /**
  * The string between you two. The kite travels along it as you both reply. It says where you stand when the chat
  * opens, and again when tapped.
  */
-export function ChatUiProgress({ detail, person, progress, title }: Props) {
+export function ChatUiProgress({ blur, detail, person, progress, title }: Props) {
   const [open, setOpen] = useState(true)
   const [width, setWidth] = useState(0)
 
@@ -43,7 +43,7 @@ export function ChatUiProgress({ detail, person, progress, title }: Props) {
       style={styles.row}
     >
       <UiAvatar focus={you.focus} size={FACE} source={you.photo} />
-      <UiAvatar focus={person.focus} size={FACE} source={person.photo} />
+      <UiAvatar blur={blur} focus={person.focus} size={FACE} source={person.photo} />
       {width ? (
         <>
           <Svg height={FACE} pointerEvents="none" style={styles.string} width={width}>

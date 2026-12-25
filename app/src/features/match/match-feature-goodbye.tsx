@@ -23,7 +23,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const toast = useToast()
-  const { book, goodbye, now } = useMatches()
+  const { blurOf, book, goodbye, now } = useMatches()
   const [note, setNote] = useState(NOTES[0])
   const person = personOf(personId)
   const chat = chatWith(book, personId)
@@ -39,7 +39,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
     // The iOS sheet already keeps clear of the bottom of the screen.
     <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 0 : insets.bottom + 20 }]}>
       <View style={styles.portrait}>
-        <UiAvatar focus={person.focus} size={84} source={person.photo} />
+        <UiAvatar blur={blurOf(personId)} focus={person.focus} size={84} source={person.photo} />
         <View style={styles.kite}>
           <UiKite size={42} />
         </View>

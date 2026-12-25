@@ -3,16 +3,22 @@ import { StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewSt
 
 import { color } from './theme'
 
+// At its strongest you can tell that there is a person, and not who.
+const BLUR = 45
+
 type Focus = { x: number; y: number }
 
 /** A round crop centred on the face. */
 export function UiAvatar({
+  blur = 0,
   dim,
   focus,
   size,
   source,
   zoom = 2,
 }: {
+  /** 0 is sharp, 1 hides who it is. */
+  blur?: number
   dim?: boolean
   focus: Focus
   size: number
@@ -24,6 +30,7 @@ export function UiAvatar({
   return (
     <View style={{ borderRadius: size / 2, height: size, opacity: dim ? 0.5 : 1, overflow: 'hidden', width: size }}>
       <Image
+        blurRadius={blur * BLUR}
         source={source as number}
         style={{
           height,
@@ -40,12 +47,14 @@ export function UiAvatar({
 /** Fills its box. The photo is drawn a little larger so the film border at its edge never shows. */
 export function UiPhoto({
   alt,
+  blur = 0,
   dim,
   focus,
   source,
   style,
 }: {
   alt: string
+  blur?: number
   dim?: boolean
   focus: Focus
   source: ImageSourcePropType
@@ -55,6 +64,7 @@ export function UiPhoto({
     <View style={[styles.box, style]}>
       <Image
         accessibilityLabel={alt}
+        blurRadius={blur * BLUR}
         contentFit="cover"
         contentPosition={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}
         source={source as number}

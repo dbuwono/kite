@@ -12,7 +12,16 @@ export const color = {
   redPressed: '#C5323D',
   /** Red for small text. */
   redShade: '#9E2130',
+  /** Red so light that it can lie behind ink. */
+  blush: '#FDE8EA',
   gold: '#FFE27A',
+  /** Money that came in. */
+  green: '#157A3C',
+  mint: '#E4F4E9',
+  /** Text and surfaces on ink. */
+  onInkMuted: '#C9C9C4',
+  inkRaised: 'rgba(255,255,255,0.12)',
+  inkLine: 'rgba(255,255,255,0.2)',
   white: '#FFFFFF',
 }
 

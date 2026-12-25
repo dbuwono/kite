@@ -21,7 +21,7 @@ export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { book, now } = useMatches()
+  const { blurOf, book, now } = useMatches()
   const rows = [...book.chats]
     .sort((x, y) => rank(x) - rank(y))
     .flatMap((chat) => {
@@ -44,6 +44,7 @@ export function ChatFeatureList() {
       {rows.length ? (
         rows.map(({ chat, person }, index) => (
           <ChatUiRow
+            blur={blurOf(person.id)}
             chat={chat}
             hours={hoursLeft(chat.match, now)}
             key={person.id}

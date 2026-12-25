@@ -15,7 +15,7 @@ import { chatWith, RULE, usdc, YOU } from './util/match-book'
 /** The other person went silent, so both stakes are yours. */
 export function MatchFeatureVanished({ personId }: { personId: string }) {
   const router = useRouter()
-  const { book } = useMatches()
+  const { blurOf, book } = useMatches()
   const person = personOf(personId)
   const chat = chatWith(book, personId)
   if (!person || !chat || chat.match.state !== 'forfeited' || chat.match.turn === YOU) return <Redirect href="/chats" />
@@ -31,7 +31,7 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
     >
       <UiPhotoPair
         left={{ alt: 'You', focus: you.focus, source: you.photo }}
-        right={{ alt: person.name, dim: true, focus: person.focus, source: person.photo }}
+        right={{ alt: person.name, blur: blurOf(personId), dim: true, focus: person.focus, source: person.photo }}
       />
       <Text accessibilityRole="header" style={styles.title}>
         {person.name} went quiet

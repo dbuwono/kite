@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 
 import { personOf } from '@/features/people/people'
 
-import { chatWith, join, RULE, sayGoodbye, send, YOU, type Book } from '../util/match-book'
+import { chatWith, hiddenShare, join, RULE, sayGoodbye, send, YOU, type Book } from '../util/match-book'
 
 const seconds = () => Math.floor(Date.now() / 1000)
 
@@ -26,10 +26,21 @@ const sampleBook = (now: number): Book => ({
       messages: [{ from: 'b', text: 'Still up for Thursday?' }],
     },
   ],
+  history: [
+    { kind: 'held', amount: -20_000_000n, personId: 'maya' },
+    { kind: 'wentQuiet', amount: 40_000_000n, personId: 'sam' },
+    { kind: 'held', amount: -20_000_000n, personId: 'sam' },
+    { kind: 'deposit', amount: 80_000_000n },
+  ],
   record: { goodbyes: 3, keptGoing: 12, vanished: 0 },
 })
 
 type Store = {
+  /** Photos of other people start blurred and clear with every reply. */
+  blind: boolean
+  setBlind: (blind: boolean) => void
+  /** How blurred this person's photo is now, 0 to 1. */
+  blurOf: (personId: string) => number
   book: Book
   now: number
   joinMatch: (personId: string) => void
@@ -40,6 +51,7 @@ type Store = {
 const MatchContext = createContext<Store | null>(null)
 
 export function MatchProvider({ children }: { children: ReactNode }) {
+  const [blind, setBlind] = useState(false)
   const [now, setNow] = useState(seconds)
   const [book, setBook] = useState(() => sampleBook(seconds()))
 
@@ -60,6 +72,9 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   }
 
   const store: Store = {
+    blind,
+    setBlind,
+    blurOf: (personId) => (blind ? hiddenShare(chatWith(book, personId)?.match, RULE) : 0),
     book,
     now,
     joinMatch: (personId) => {

@@ -5,15 +5,22 @@ import { color } from './theme'
 import { UiKite } from './ui-kite'
 import { UiPhoto } from './ui-photo'
 
-type Photo = { alt: string; focus: { x: number; y: number }; source: ImageSourcePropType; dim?: boolean }
+type Photo = { alt: string; blur?: number; focus: { x: number; y: number }; source: ImageSourcePropType; dim?: boolean }
 
 /** Two tilted portraits joined by the kite. */
 export function UiPhotoPair({ left, right }: { left: Photo; right: Photo }) {
   return (
     <View style={styles.pair}>
-      <UiPhoto alt={left.alt} focus={left.focus} source={left.source} style={[styles.photo, styles.left]} />
+      <UiPhoto
+        alt={left.alt}
+        blur={left.blur}
+        focus={left.focus}
+        source={left.source}
+        style={[styles.photo, styles.left]}
+      />
       <UiPhoto
         alt={right.alt}
+        blur={right.blur}
         dim={right.dim}
         focus={right.focus}
         source={right.source}

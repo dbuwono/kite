@@ -30,6 +30,7 @@ export type Choice = 'like' | 'pass'
 type Props = {
   /** How far the front card is on its way out, 0 to 1. The front card writes it, the one behind follows it. */
   away: SharedValue<number>
+  blur: number
   front: boolean
   /** Leans the card each way once, to show that it moves. */
   nudge: boolean
@@ -46,7 +47,7 @@ const NUDGE = 56
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
 /** One person. Throw the card right to like them, left to pass. */
-export function DiscoverUiCard({ away, front, nudge, onChoose, onMore, person }: Props) {
+export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, person }: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
   const x = useSharedValue(0)
@@ -133,7 +134,7 @@ export function DiscoverUiCard({ away, front, nudge, onChoose, onMore, person }:
         onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
         style={[styles.card, place]}
       >
-        <UiPhoto alt="" focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
+        <UiPhoto alt="" blur={blur} focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
         <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
           <Defs>
             <LinearGradient id="shade" x1="0" x2="0" y1="0" y2="1">

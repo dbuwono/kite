@@ -26,13 +26,13 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { book, joinMatch } = useMatches()
+  const { blurOf, book, joinMatch } = useMatches()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
   const enough = book.balance >= RULE.stake
-  const left = { alt: person.name, focus: person.focus, source: person.photo }
+  const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', focus: you.focus, source: you.photo }
   const label = `Put in ${usdc(RULE.stake)} USDC`
 

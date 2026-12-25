@@ -19,7 +19,7 @@ import { UiPhoto } from '@/ui/ui-photo'
 
 import { AT } from './match-ui-timing'
 
-type Photo = { alt: string; focus: { x: number; y: number }; source: ImageSourcePropType }
+type Photo = { alt: string; blur?: number; focus: { x: number; y: number }; source: ImageSourcePropType }
 
 const AWAY = 420
 
@@ -90,7 +90,7 @@ function Side({ bump, drift, enter, photo, side }: SideProps) {
   }))
   return (
     <Animated.View style={[styles.photo, side < 0 ? styles.left : styles.right, style]}>
-      <UiPhoto alt={photo.alt} focus={photo.focus} source={photo.source} style={styles.fill} />
+      <UiPhoto alt={photo.alt} blur={photo.blur} focus={photo.focus} source={photo.source} style={styles.fill} />
     </Animated.View>
   )
 }

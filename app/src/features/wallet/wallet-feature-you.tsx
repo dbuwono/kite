@@ -1,134 +1,104 @@
-import { payout } from '@kite/sdk'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Path } from 'react-native-svg'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { cameBack, held, matchesLeft, openChats, RULE, usdc, wonChats, YOU } from '@/features/match/util/match-book'
-import { timeLeft } from '@/features/match/util/match-copy'
+import { chatWith, held, openChats, RULE, usdc, type Entry } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
-import { color, font } from '@/ui/theme'
-import { UiMiniKite } from '@/ui/ui-kite'
-import { UiAvatar } from '@/ui/ui-photo'
-import { UiQuietButton } from '@/ui/ui-quiet-button'
-import { UiTabs } from '@/ui/ui-tabs'
+import { color, font, screenTitle } from '@/ui/theme'
+import type { IconName } from '@/ui/ui-icon'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
-import { WalletUiBalance } from './ui/wallet-ui-balance'
-import { WalletUiRow } from './ui/wallet-ui-row'
+import { WalletUiBlind } from './ui/wallet-ui-blind'
+import { WalletUiCard } from './ui/wallet-ui-card'
+import { WalletUiEntry } from './ui/wallet-ui-entry'
+import { WalletUiProfile } from './ui/wallet-ui-profile'
+import { entryTitle, signed } from './util/history-copy'
 
-// Money cannot move until the app has a wallet, and the buttons say so.
+// Money cannot move until the app has a wallet, and the buttons say so. The address is a sample too, so it is never
+// copied: nobody should send money to it.
 const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample money.')
+const SAMPLE_ADDRESS = 'GBKQ…7XLT'
 
-type ViewKey = 'air' | 'back'
+const icons: Record<Entry['kind'], IconName> = {
+  deposit: 'plus',
+  goodbye: 'down',
+  held: 'heart',
+  keptGoing: 'down',
+  wentQuiet: 'down',
+}
 
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
-  const { book } = useMatches()
-  const [view, setView] = useState<ViewKey>('air')
+  const router = useRouter()
+  const { blind, book, setBlind } = useMatches()
+
+  const open = (personId: string) =>
+    router.push({
+      pathname: chatWith(book, personId)?.match.state === 'forfeited' ? '/vanished/[id]' : '/chat/[id]',
+      params: { id: personId },
+    })
 
   return (
     <ScrollView
-      alwaysBounceVertical={false}
-      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 4 }]}
+      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
       showsVerticalScrollIndicator={false}
       style={styles.screen}
     >
-      <WalletUiBalance
+      <Svg height={150} pointerEvents="none" style={styles.ribbon} viewBox="0 0 240 150" width={240}>
+        <Path d="M0 74C44 34 96 34 150 58L110 74C70 56 34 58 0 74Z" fill={color.blush} opacity={0.6} />
+        <Path d="M84 82C124 40 160 14 204 0H240V92C196 54 146 50 84 82Z" fill={color.blush} />
+      </Svg>
+      <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
+        You
+      </Text>
+      <WalletUiProfile record={book.record} />
+      <WalletUiCard
+        address={SAMPLE_ADDRESS}
         amount={usdc(book.balance)}
-        each={usdc(RULE.stake)}
-        matches={matchesLeft(book, RULE)}
+        held={usdc(held(book, RULE))}
+        onCopy={notYet}
         onDeposit={notYet}
         onWithdraw={notYet}
+        openChats={openChats(book).length}
       />
-      <View style={styles.tabs}>
-        <UiTabs<ViewKey>
-          onChange={setView}
-          options={[
-            { key: 'air', title: 'In the air', value: usdc(held(book, RULE)) },
-            { key: 'back', title: 'Came back', value: usdc(cameBack(book, RULE)) },
-          ]}
-          value={view}
-        />
-      </View>
-      {view === 'air' ? <InTheAir /> : <CameBack />}
+      <WalletUiBlind on={blind} onChange={setBlind} />
+      {book.history.length ? (
+        <View style={styles.history}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            History
+          </Text>
+          {book.history.map((entry, index) => {
+            const personId = entry.kind === 'deposit' ? undefined : entry.personId
+            const name = (personId && personOf(personId)?.name) || 'someone'
+            const holding = !!personId && chatWith(book, personId)?.match.state === 'open'
+            return (
+              <WalletUiEntry
+                amount={signed(entry.amount)}
+                came={entry.amount > 0n}
+                icon={icons[entry.kind]}
+                // New ones come in at the top, so count from the end.
+                key={book.history.length - index}
+                last={index === book.history.length - 1}
+                onPress={personId ? () => open(personId) : undefined}
+                title={entryTitle(entry, name, holding)}
+              />
+            )
+          })}
+        </View>
+      ) : null}
     </ScrollView>
   )
 }
 
-function InTheAir() {
-  const router = useRouter()
-  const { book, now } = useMatches()
-  const chats = openChats(book)
-  if (!chats.length) {
-    return (
-      <View style={styles.empty}>
-        <Text style={styles.emptyTitle}>Nothing in the air</Text>
-        <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
-      </View>
-    )
-  }
-  return chats.map(({ match, personId }, index) => {
-    const person = personOf(personId)
-    return person ? (
-      <WalletUiRow
-        amount={usdc(RULE.stake)}
-        key={personId}
-        last={index === chats.length - 1}
-        note={timeLeft(match, now)}
-        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: personId } })}
-        title={person.name}
-      >
-        <UiAvatar focus={person.focus} size={56} source={person.photo} />
-      </WalletUiRow>
-    ) : null
-  })
-}
-
-function CameBack() {
-  const router = useRouter()
-  const { book } = useMatches()
-  const { goodbyes, keptGoing } = book.record
-  const stakes = (count: number) => `+${usdc(RULE.stake * BigInt(count))}`
-  const yours = `Your ${usdc(RULE.stake)} came back each time`
-  return (
-    <>
-      {wonChats(book).map(({ match, personId }) => {
-        const person = personOf(personId)
-        return person ? (
-          <WalletUiRow
-            amount={`+${usdc(payout(match, RULE)[YOU])}`}
-            highlight
-            key={personId}
-            note="Went quiet, so you got both"
-            onPress={() => router.push({ pathname: '/vanished/[id]', params: { id: personId } })}
-            title={person.name}
-          >
-            <UiAvatar focus={person.focus} size={56} source={person.photo} />
-          </WalletUiRow>
-        ) : null
-      })}
-      <WalletUiRow amount={stakes(keptGoing)} note={yours} title={`${keptGoing} kept going`}>
-        <UiMiniKite tint={color.red} />
-      </WalletUiRow>
-      <WalletUiRow
-        amount={stakes(goodbyes)}
-        last
-        note={yours}
-        title={`${goodbyes} ${goodbyes === 1 ? 'goodbye' : 'goodbyes'}`}
-      >
-        <UiMiniKite tint={color.ink} />
-      </WalletUiRow>
-    </>
-  )
-}
-
 const styles = StyleSheet.create({
-  body: { flexGrow: 1, paddingHorizontal: 20 },
-  empty: { alignItems: 'center', gap: 14, paddingTop: 44 },
-  emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 24, letterSpacing: -0.5 },
+  body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
+  heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, marginBottom: 6 },
+  history: { marginTop: 8 },
+  ribbon: { position: 'absolute', right: 0, top: 0 },
   screen: { backgroundColor: color.ground, flex: 1 },
-  tabs: { paddingBottom: 8, paddingTop: 32 },
+  // As tall as the title of Chats.
+  title: { lineHeight: 46, marginBottom: -8 },
 })

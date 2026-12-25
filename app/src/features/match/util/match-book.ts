@@ -10,10 +10,17 @@ export type Message = { from: Side; text: string }
 
 export type Chat = { personId: string; match: Match; messages: Message[] }
 
+/** One time your money moved. `held` and `deposit` say it all; the other three are the ways a stake comes back. */
+export type Entry =
+  | { kind: 'deposit'; amount: bigint }
+  | { kind: 'held' | 'keptGoing' | 'goodbye' | 'wentQuiet'; amount: bigint; personId: string }
+
 /** Everything the screens show: your money, your chats and your record. */
 export type Book = {
   balance: bigint
   chats: Chat[]
+  /** Newest first. Money that left your balance is below zero. */
+  history: Entry[]
   record: { goodbyes: number; keptGoing: number; vanished: number }
 }
 
@@ -30,19 +37,9 @@ export const openChats = (book: Book) => book.chats.filter((chat) => chat.match.
 
 export const held = (book: Book, rule: Rule) => rule.stake * BigInt(openChats(book).length)
 
-/** The chats that ended with both stakes going to you, because the other person went quiet. */
-export const wonChats = (book: Book) =>
-  book.chats.filter(({ match }) => match.state === 'forfeited' && match.turn !== YOU)
-
-/** Everything your matches have paid back to you so far. */
-export const cameBack = (book: Book, rule: Rule) =>
-  wonChats(book).reduce(
-    (sum, { match }) => sum + payout(match, rule)[YOU],
-    rule.stake * BigInt(book.record.keptGoing + book.record.goodbyes),
-  )
-
-/** How many more matches your balance pays for. */
-export const matchesLeft = (book: Book, rule: Rule) => Number(book.balance / rule.stake)
+/** How much of a photo is still hidden in blind mode: all of it before the first reply, none after the last. */
+export const hiddenShare = (match: Match | undefined, rule: Rule) =>
+  match ? repliesToGo(match, rule) / (rule.goal * 2) : 1
 
 const withChat = (book: Book, next: Chat): Book => ({
   ...book,
@@ -56,7 +53,12 @@ export const canJoin = (book: Book, personId: string, rule: Rule) =>
 export const join = (book: Book, personId: string, now: number, rule: Rule): Book => {
   if (!canJoin(book, personId, rule)) return book
   const match: Match = { state: 'open', turn: YOU, deadline: now + rule.window, repliesA: 0, repliesB: 0 }
-  return { ...book, balance: book.balance - rule.stake, chats: [{ personId, match, messages: [] }, ...book.chats] }
+  return {
+    ...book,
+    balance: book.balance - rule.stake,
+    chats: [{ personId, match, messages: [] }, ...book.chats],
+    history: [{ kind: 'held', amount: -rule.stake, personId }, ...book.history],
+  }
 }
 
 /** You can both write whenever the chat is open. Only the reply the clock waits for counts, see `send`. */
@@ -70,9 +72,11 @@ export const send = (book: Book, personId: string, side: Side, text: string, now
   const match = canReply(chat.match, side, now) ? reply(chat.match, side, now, rule) : chat.match
   const next = withChat(book, { ...chat, match, messages: [...chat.messages, { from: side, text: words }] })
   if (match.state !== 'returned') return next
+  const amount = payout(match, rule)[YOU]
   return {
     ...next,
-    balance: next.balance + payout(match, rule)[YOU],
+    balance: next.balance + amount,
+    history: [{ kind: 'keptGoing', amount, personId }, ...next.history],
     record: { ...next.record, keptGoing: next.record.keptGoing + 1 },
   }
 }
@@ -82,9 +86,11 @@ export const sayGoodbye = (book: Book, personId: string, text: string, now: numb
   if (!chat || !canSayGoodbye(chat.match, YOU, now)) return book
   const match: Match = { ...chat.match, state: 'ended' }
   const next = withChat(book, { ...chat, match, messages: [...chat.messages, { from: YOU, text }] })
+  const amount = payout(match, rule)[YOU]
   return {
     ...next,
-    balance: next.balance + payout(match, rule)[YOU],
+    balance: next.balance + amount,
+    history: [{ kind: 'goodbye', amount, personId }, ...next.history],
     record: { ...next.record, goodbyes: next.record.goodbyes + 1 },
   }
 }

@@ -32,7 +32,7 @@ export function DiscoverFeature() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { book } = useMatches()
+  const { blurOf, book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
   const [page, setPage] = useState(0)
@@ -94,6 +94,7 @@ export function DiscoverFeature() {
                 shown && page ? (
                   <DiscoverUiCard
                     away={away}
+                    blur={blurOf(shown.id)}
                     front={shown === person}
                     key={shown.id}
                     nudge={!swiped && shown === person}

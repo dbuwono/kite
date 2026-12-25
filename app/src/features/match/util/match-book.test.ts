@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  cameBack,
   chatWith,
   held,
+  hiddenShare,
   join,
-  matchesLeft,
   repliesToGo,
   RULE,
   sayGoodbye,
@@ -15,8 +14,10 @@ import {
   type Book,
 } from './match-book.ts'
 
-const start: Book = { balance: 80_000_000n, chats: [], record: { goodbyes: 0, keptGoing: 0, vanished: 0 } }
+const start: Book = { balance: 80_000_000n, chats: [], history: [], record: { goodbyes: 0, keptGoing: 0, vanished: 0 } }
 const NOW = 1_000_000
+const kinds = (book: Book) => book.history.map(({ kind }) => kind)
+const moved = (book: Book) => book.history.reduce((sum, { amount }) => sum + amount, 0n)
 
 test('joining moves one stake from the balance into the match', () => {
   const book = join(start, 'lin', NOW, RULE)
@@ -24,21 +25,12 @@ test('joining moves one stake from the balance into the match', () => {
   assert.equal(usdc(held(book, RULE)), '2')
 })
 
-test('the balance pays for whole matches only', () => {
-  assert.equal(matchesLeft(start, RULE), 4)
-  assert.equal(matchesLeft({ ...start, balance: 39_999_999n }, RULE), 1)
-})
-
-test('what came back counts your own stakes and both stakes from a chat that went quiet', () => {
-  const record = { goodbyes: 1, keptGoing: 2, vanished: 0 }
-  const joined = join({ ...start, record }, 'lin', NOW, RULE)
-  assert.equal(usdc(cameBack(joined, RULE)), '6')
-  const quiet = (turn: 'a' | 'b'): Book => ({
-    ...joined,
-    chats: joined.chats.map((chat) => ({ ...chat, match: { ...chat.match, state: 'forfeited', turn } })),
-  })
-  assert.equal(usdc(cameBack(quiet('a'), RULE)), '10')
-  assert.equal(usdc(cameBack(quiet('b'), RULE)), '6')
+test('blind mode hides all of a photo at first and clears a little with every reply', () => {
+  assert.equal(hiddenShare(undefined, RULE), 1)
+  let book = join(start, 'lin', NOW, RULE)
+  assert.equal(hiddenShare(chatWith(book, 'lin')!.match, RULE), 1)
+  book = send(book, 'lin', 'b', 'Hi', NOW, RULE)
+  assert.equal(hiddenShare(chatWith(book, 'lin')!.match, RULE), 0.95)
 })
 
 test('joining twice, or without enough money, changes nothing', () => {
@@ -76,6 +68,9 @@ test('ten replies each return the stake once and count as kept going', () => {
   assert.equal(repliesToGo(chat.match, RULE), 0)
   assert.equal(book.balance, start.balance)
   assert.equal(book.record.keptGoing, 1)
+  assert.equal(hiddenShare(chat.match, RULE), 0)
+  assert.deepEqual(kinds(book), ['keptGoing', 'held'])
+  assert.equal(moved(book), book.balance - start.balance)
   assert.equal(send(book, 'lin', 'b', 'More', NOW, RULE), book)
 })
 
@@ -83,5 +78,7 @@ test('a goodbye returns the stake once', () => {
   const book = sayGoodbye(join(start, 'lin', NOW, RULE), 'lin', 'Take care!', NOW, RULE)
   assert.equal(book.balance, start.balance)
   assert.equal(book.record.goodbyes, 1)
+  assert.deepEqual(kinds(book), ['goodbye', 'held'])
+  assert.equal(moved(book), book.balance - start.balance)
   assert.equal(sayGoodbye(book, 'lin', 'Again', NOW, RULE), book)
 })

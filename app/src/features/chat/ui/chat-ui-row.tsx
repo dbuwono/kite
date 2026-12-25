@@ -8,10 +8,10 @@ import { UiAvatar } from '@/ui/ui-photo'
 
 import { preview } from '../util/preview'
 
-type Props = { chat: Chat; hours: number; last: boolean; onPress: () => void; person: Person }
+type Props = { blur: number; chat: Chat; hours: number; last: boolean; onPress: () => void; person: Person }
 
 /** One chat. Open ones show the hours left, red while the clock is on you; closed ones show what came back. */
-export function ChatUiRow({ chat, hours, last, onPress, person }: Props) {
+export function ChatUiRow({ blur, chat, hours, last, onPress, person }: Props) {
   const open = chat.match.state === 'open'
   const yourTurn = open && chat.match.turn === YOU
   const line = preview(chat, person.name)
@@ -26,7 +26,7 @@ export function ChatUiRow({ chat, hours, last, onPress, person }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, !last && styles.divider, pressed && styles.pressed]}
     >
-      <UiAvatar focus={person.focus} size={56} source={person.photo} />
+      <UiAvatar blur={blur} focus={person.focus} size={56} source={person.photo} />
       <View style={styles.text}>
         <Text numberOfLines={1} style={styles.name}>
           {person.name}

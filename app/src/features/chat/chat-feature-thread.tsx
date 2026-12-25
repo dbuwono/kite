@@ -18,7 +18,7 @@ import { ChatUiProgress } from './ui/chat-ui-progress'
 export function ChatFeatureThread({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { book, now, say } = useMatches()
+  const { blurOf, book, now, say } = useMatches()
   const [draft, setDraft] = useState('')
   const thread = useRef<ComponentRef<typeof ScrollView>>(null)
   const person = personOf(personId)
@@ -70,13 +70,20 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
 
       {live ? (
         <ChatUiProgress
+          blur={blurOf(personId)}
           detail={repliesLine(match, RULE)}
           person={person}
           progress={progress}
           title={`${match.turn === YOU ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(match, now)}`}
         />
       ) : (
-        <ChatUiProgress detail="The chat is closed" person={person} progress={progress} title={back} />
+        <ChatUiProgress
+          blur={blurOf(personId)}
+          detail="The chat is closed"
+          person={person}
+          progress={progress}
+          title={back}
+        />
       )}
 
       <ScrollView
