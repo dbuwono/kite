@@ -1,61 +1,41 @@
 import { payout } from '@kite/sdk'
 import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { hoursLeft, openChats, RULE, usdc, YOU, type Chat } from '@/features/match/util/match-book'
+import { hoursLeft, openChats, RULE, YOU, type Chat } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
-import { UiAvatar } from '@/ui/ui-photo'
+import { UiKite } from '@/ui/ui-kite'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
-import { preview } from './util/preview'
+import { ChatUiCard } from './ui/chat-ui-card'
+import { ChatUiEndedRow } from './ui/chat-ui-ended-row'
+
+const theyVanished = ({ match }: Chat) => match.state === 'forfeited' && match.turn !== YOU
 
 export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
+  const tabBar = useTabBarInset()
   const router = useRouter()
   const { book, now } = useMatches()
-  const active = openChats(book)
+  // Whoever is waiting for you comes first.
+  const active = openChats(book).sort((x, y) => Number(y.match.turn === YOU) - Number(x.match.turn === YOU))
   const ended = book.chats.filter((chat) => chat.match.state !== 'open')
 
-  const open = (chat: Chat) => {
-    const vanished = chat.match.state === 'forfeited' && chat.match.turn !== YOU
-    router.push({ pathname: vanished ? '/vanished/[id]' : '/chat/[id]', params: { id: chat.personId } })
-  }
-
-  const row = (chat: Chat) => {
-    const person = personOf(chat.personId)
-    if (!person) return null
-    const live = chat.match.state === 'open'
-    const yourTurn = live && chat.match.turn === YOU
-    const side = live ? `${hoursLeft(chat.match, now)}h left` : `${usdc(payout(chat.match, RULE)[YOU])} USDC back`
-    return (
-      <Pressable
-        accessibilityLabel={`${person.name}. ${preview(chat, person.name)}. ${yourTurn ? 'Your turn. ' : ''}${side}`}
-        accessibilityRole="button"
-        key={person.id}
-        onPress={() => open(chat)}
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-      >
-        <UiAvatar dim={!live} focus={person.focus} size={56} source={person.photo} />
-        <View style={styles.rowText}>
-          <Text style={styles.name}>{person.name}</Text>
-          <Text numberOfLines={1} style={[styles.preview, yourTurn && styles.previewTurn]}>
-            {preview(chat, person.name)}
-          </Text>
-        </View>
-        <View style={styles.side}>
-          {yourTurn ? <Text style={styles.badge}>Your turn</Text> : null}
-          <Text style={styles.time}>{side}</Text>
-        </View>
-      </Pressable>
-    )
-  }
+  const open = (chat: Chat) =>
+    router.push({ pathname: theyVanished(chat) ? '/vanished/[id]' : '/chat/[id]', params: { id: chat.personId } })
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+    <ScrollView
+      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
+      showsVerticalScrollIndicator={false}
+      style={styles.screen}
+    >
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>
           Chats
@@ -70,42 +50,76 @@ export function ChatFeatureList() {
           <UiIcon color={color.ink} name="plus" />
         </UiButton>
       </View>
-      <ScrollView contentContainerStyle={styles.sheetBody} style={styles.sheet}>
-        <Text style={styles.section}>Active</Text>
-        {active.length ? active.map(row) : <Text style={styles.none}>Nobody in the air right now.</Text>}
-        {ended.length ? <Text style={[styles.section, styles.sectionNext]}>Ended</Text> : null}
-        {ended.map(row)}
-      </ScrollView>
-    </View>
+
+      {active.length ? (
+        <View style={styles.cards}>
+          {active.map((chat) => {
+            const person = personOf(chat.personId)
+            return person ? (
+              <ChatUiCard
+                chat={chat}
+                hours={hoursLeft(chat.match, now)}
+                key={person.id}
+                onPress={() => open(chat)}
+                person={person}
+              />
+            ) : null
+          })}
+        </View>
+      ) : (
+        <View style={styles.empty}>
+          <UiKite size={84} />
+          <Text style={styles.emptyTitle}>Nobody in the air</Text>
+          <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
+        </View>
+      )}
+
+      {ended.length ? (
+        <View style={styles.ended}>
+          <Text accessibilityRole="header" style={styles.section}>
+            Ended
+          </Text>
+          {ended.map((chat) => {
+            const person = personOf(chat.personId)
+            return person ? (
+              <ChatUiEndedRow
+                amount={payout(chat.match, RULE)[YOU]}
+                chat={chat}
+                key={person.id}
+                onPress={() => open(chat)}
+                person={person}
+                won={theyVanished(chat)}
+              />
+            ) : null
+          })}
+        </View>
+      ) : null}
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
   add: { width: 46 },
-  badge: {
-    backgroundColor: color.red,
-    borderRadius: 11,
-    color: color.white,
-    fontFamily: font.bold,
-    fontSize: 13,
-    overflow: 'hidden',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+  body: { flexGrow: 1 },
+  cards: { gap: 10, paddingHorizontal: 12 },
+  empty: {
+    alignItems: 'center',
+    backgroundColor: color.panel,
+    borderRadius: 34,
+    gap: 14,
+    marginHorizontal: 12,
+    padding: 28,
   },
-  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
-  name: { color: color.ink, fontFamily: font.bold, fontSize: 18 },
-  none: { color: color.muted, fontFamily: font.body, fontSize: 16, paddingHorizontal: 8, paddingVertical: 14 },
-  preview: { color: color.muted, fontFamily: font.body, fontSize: 16 },
-  previewTurn: { color: color.ink, fontFamily: font.bold },
-  row: { alignItems: 'center', borderRadius: 24, flexDirection: 'row', gap: 13, padding: 8 },
-  rowPressed: { backgroundColor: color.panelPressed },
-  rowText: { flex: 1, gap: 1 },
+  emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 24, letterSpacing: -0.5 },
+  ended: { paddingHorizontal: 20, paddingTop: 30 },
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: 18,
+    paddingHorizontal: 20,
+  },
   screen: { backgroundColor: color.ground, flex: 1 },
-  section: { color: color.muted, fontFamily: font.bold, fontSize: 15, paddingBottom: 6, paddingHorizontal: 8 },
-  sectionNext: { paddingTop: 18 },
-  sheet: { backgroundColor: color.panel, borderRadius: 36, flex: 1, marginHorizontal: 8, marginTop: 18 },
-  sheetBody: { paddingHorizontal: 10, paddingVertical: 22 },
-  side: { alignItems: 'flex-end', gap: 4 },
-  time: { color: color.muted, fontFamily: font.body, fontSize: 14 },
+  section: { color: color.ink, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.5, paddingBottom: 6 },
   title: { color: color.ink, fontFamily: font.heavy, fontSize: 40, letterSpacing: -1.2 },
 })

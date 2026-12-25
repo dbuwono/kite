@@ -12,9 +12,12 @@ import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar, UiPhoto } from '@/ui/ui-photo'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 export function DiscoverFeature() {
   const insets = useSafeAreaInsets()
+  const tabBar = useTabBarInset()
   const router = useRouter()
   const { book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
@@ -31,7 +34,7 @@ export function DiscoverFeature() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.screen, { paddingBottom: tabBar, paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.brand}>
           Kite
@@ -111,9 +114,7 @@ export function DiscoverFeature() {
         <View style={styles.empty}>
           <UiKite size={120} />
           <Text style={styles.emptyTitle}>That was everyone nearby</Text>
-          {unmatched.length ? (
-            <UiButton label="See them again" onPress={() => setPassed([])} title="See them again" />
-          ) : null}
+          {unmatched.length ? <UiQuietButton onPress={() => setPassed([])} title="See them again" /> : null}
         </View>
       )}
     </View>
@@ -162,6 +163,6 @@ const styles = StyleSheet.create({
   pass: { width: 74 },
   rate: { left: 18, position: 'absolute', top: 18 },
   screen: { backgroundColor: color.ground, flex: 1 },
-  stack: { flex: 1, marginBottom: 16, marginHorizontal: 20 },
+  stack: { flex: 1, marginBottom: 14, marginHorizontal: 20 },
   you: { flexDirection: 'row', gap: 10 },
 })

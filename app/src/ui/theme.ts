@@ -8,7 +8,6 @@ export const color = {
   panelShade: '#D3D3CE',
   ink: '#141414',
   muted: '#62625E',
-  idle: '#8C8C87',
   red: '#DB3D48',
   redShade: '#9E2130',
   gold: '#FFE27A',

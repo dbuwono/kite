@@ -9,7 +9,7 @@ import { color, font } from '@/ui/theme'
 import { UiPhotoKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
 
-const HEIGHT = 300
+const HEIGHT = 282
 const WIDTH = 116
 const TALL = WIDTH * 1.36
 const HAND = 60

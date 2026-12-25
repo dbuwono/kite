@@ -10,6 +10,7 @@ import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiMiniKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
+import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { WalletUiHeldKites } from './ui/wallet-ui-held-kites'
 
@@ -18,6 +19,7 @@ const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample m
 
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
+  const tabBar = useTabBarInset()
   const router = useRouter()
   const { book, now } = useMatches()
   const { goodbyes, keptGoing, vanished } = book.record
@@ -27,7 +29,7 @@ export function WalletFeatureYou() {
   return (
     <ScrollView
       alwaysBounceVertical={false}
-      contentContainerStyle={[styles.body, { paddingTop: insets.top + 4 }]}
+      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 12, paddingTop: insets.top + 4 }]}
       showsVerticalScrollIndicator={false}
       style={styles.screen}
     >
@@ -91,7 +93,7 @@ const styles = StyleSheet.create({
   amount: { color: color.ink, fontFamily: font.heavy, fontSize: 116, letterSpacing: -4, lineHeight: 128 },
   balance: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
   balanceText: { flex: 1 },
-  body: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: 12 },
+  body: { flexGrow: 1, justifyContent: 'space-between' },
   count: { fontFamily: font.bold, fontSize: 15 },
   heading: { color: color.ink, fontFamily: font.heavy, fontSize: 21, letterSpacing: -0.5, textAlign: 'center' },
   kites: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },

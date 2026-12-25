@@ -1,55 +1,39 @@
-import { Tabs } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
+import { NativeTabs } from 'expo-router/native-tabs'
+import { Platform } from 'react-native'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { openChats, YOU } from '@/features/match/util/match-book'
-import { color } from '@/ui/theme'
-import { UiIcon, type IconName } from '@/ui/ui-icon'
+import { color, font } from '@/ui/theme'
 
-const icon = (name: IconName, dot = false) =>
-  function TabIcon({ focused }: { focused: boolean }) {
-    return (
-      <View>
-        <UiIcon color={focused ? color.ink : color.idle} name={name} size={27} />
-        {dot ? <View style={styles.dot} /> : null}
-      </View>
-    )
-  }
+// On iOS the bar floats over the page, so each screen keeps its own distance with `useTabBarInset`.
+const manualInsets = Platform.OS === 'ios'
 
 export default function TabsLayout() {
   const { book } = useMatches()
-  const yourTurn = openChats(book).some((chat) => chat.match.turn === YOU)
+  const yourTurn = openChats(book).filter((chat) => chat.match.turn === YOU).length
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: color.ground },
-        tabBarShowLabel: false,
-        tabBarStyle: styles.bar,
-      }}
+    <NativeTabs
+      badgeBackgroundColor={color.red}
+      labelStyle={{ fontFamily: font.bold }}
+      minimizeBehavior="never"
+      tintColor={color.red}
     >
-      <Tabs.Screen name="index" options={{ tabBarAccessibilityLabel: 'Discover', tabBarIcon: icon('home') }} />
-      <Tabs.Screen
-        name="chats"
-        options={{
-          tabBarAccessibilityLabel: yourTurn ? 'Chats, your turn to reply' : 'Chats',
-          tabBarIcon: icon('chat', yourTurn),
-        }}
-      />
-      <Tabs.Screen name="you" options={{ tabBarAccessibilityLabel: 'You', tabBarIcon: icon('user') }} />
-    </Tabs>
+      <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="index">
+        <NativeTabs.Trigger.Icon md="home" sf={{ default: 'house', selected: 'house.fill' }} />
+        <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="chats">
+        <NativeTabs.Trigger.Icon
+          md="chat"
+          sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }}
+        />
+        <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
+        {yourTurn ? <NativeTabs.Trigger.Badge>{String(yourTurn)}</NativeTabs.Trigger.Badge> : null}
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="you">
+        <NativeTabs.Trigger.Icon md="person" sf={{ default: 'person', selected: 'person.fill' }} />
+        <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   )
 }
-
-const styles = StyleSheet.create({
-  bar: { backgroundColor: color.ground, borderTopWidth: 0, elevation: 0, paddingTop: 6 },
-  dot: {
-    backgroundColor: color.red,
-    borderRadius: 5,
-    height: 10,
-    position: 'absolute',
-    right: -5,
-    top: -3,
-    width: 10,
-  },
-})
