@@ -42,7 +42,7 @@ export function UiTabs<Key extends string>({ onChange, options, value }: Props<K
             </Text>
             {total ? (
               <Text maxFontSizeMultiplier={1.2} style={[styles.total, selected && styles.selected]}>
-                {total}
+                ({total})
               </Text>
             ) : null}
           </Pressable>
