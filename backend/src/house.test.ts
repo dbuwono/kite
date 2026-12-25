@@ -1,0 +1,194 @@
+import { Account, Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, xdr } from '@stellar/stellar-sdk'
+import { expect, test } from 'bun:test'
+
+import { createChain, invocation } from './chain'
+import { loadEnv } from './env'
+
+const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
+const TOKEN = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'
+const STAKE = 20n
+const [payer, house] = [Keypair.random(), Keypair.random()]
+const someone = () => Keypair.random().publicKey()
+
+type Row = { a: string; b: string; state: string; turnA: boolean; deadline: number; repliesA: number }
+type Sent = { method: string; args: unknown[] }
+
+const addr = (who: string) => new Address(who).toScVal()
+const i128 = (n: bigint) => nativeToScVal(n, { type: 'i128' })
+const u64 = (n: number) => nativeToScVal(BigInt(n), { type: 'u64' })
+const record = (fields: Record<string, xdr.ScVal>) =>
+  xdr.ScVal.scvMap(
+    Object.entries(fields).map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val })),
+  )
+
+/** A network that keeps matches and balances in memory and answers the way the contract would. */
+const network = () => {
+  const world = {
+    matches: [] as Row[],
+    balance: new Map<string, bigint>(),
+    sent: [] as Sent[],
+    /** Makes the network ask the house to approve a transfer to this account instead of the real call. */
+    lieTo: null as string | null,
+    /** Makes a call that needs no approval come back asking for one. */
+    slipIn: false,
+  }
+  const read = (tx: { operations: { func: { value: xdr.InvokeContractArgs } }[] }) => {
+    const call = (tx.operations[0]!.func as unknown as { invokeContract: xdr.InvokeContractArgs }).invokeContract
+    return {
+      contract: Address.fromScAddress(call.contractAddress).toString(),
+      method: String(call.functionName),
+      values: call.args,
+      args: call.args.map((v) => scValToNative(v)) as unknown[],
+    }
+  }
+  const run = (c: ReturnType<typeof read>, commit: boolean): xdr.ScVal => {
+    const now = Math.floor(Date.now() / 1000)
+    const [first, second, third] = c.args as [string, string, bigint]
+    if (c.method === 'config')
+      return record({ goal: xdr.ScVal.scvU32(10), stake: i128(STAKE), token: addr(TOKEN), window: u64(100) })
+    if (c.method === 'balance') return i128(world.balance.get(first) ?? 0n)
+    if (c.method === 'owed') return i128(0n)
+    if (c.method === 'transfer') {
+      if (commit) world.balance.set(second, (world.balance.get(second) ?? 0n) + third)
+      return xdr.ScVal.scvVoid()
+    }
+    if (c.method === 'open') {
+      const row = { a: first, b: second, state: 'Waiting', turnA: false, deadline: now + 100, repliesA: 0 }
+      if (commit) world.matches.push(row)
+      return u64(world.matches.length - (commit ? 1 : 0))
+    }
+    const m = world.matches[Number(first)]
+    if (!m) throw new Error('NoSuchMatch')
+    if (c.method === 'get_match')
+      return record({
+        a: addr(m.a),
+        b: addr(m.b),
+        deadline: u64(m.deadline),
+        replies_a: xdr.ScVal.scvU32(m.repliesA),
+        replies_b: xdr.ScVal.scvU32(0),
+        state: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(m.state)]),
+        turn_a: xdr.ScVal.scvBool(m.turnA),
+      })
+    if (c.method === 'claim') {
+      if (now <= m.deadline) throw new Error('ClockStillRunning')
+      if (commit) m.state = m.state === 'Waiting' ? 'Expired' : 'Forfeited'
+      return xdr.ScVal.scvVoid()
+    }
+    if (c.method === 'reply') {
+      if (commit) Object.assign(m, { repliesA: m.repliesA + 1, turnA: false })
+      return xdr.ScVal.scvVoid()
+    }
+    throw new Error(`the stub has no ${c.method}`)
+  }
+  const asks = (who: string, root: xdr.SorobanAuthorizedInvocation) =>
+    new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(who).toScAddress(),
+          nonce: 1n,
+          signatureExpirationLedger: 0,
+          signature: xdr.ScVal.scvVoid(),
+        }),
+      ),
+      rootInvocation: root,
+    })
+  const landed = new Map<string, xdr.ScVal>()
+  const server = {
+    getAccount: async (id: string) => new Account(id, '1'),
+    getLedgerEntries: async () => ({ entries: [] }),
+    simulateTransaction: async (tx: never) => {
+      const c = read(tx)
+      let retval: xdr.ScVal
+      try {
+        retval = run(c, false)
+      } catch (e) {
+        return { error: String(e) }
+      }
+      const me = house.publicKey()
+      const beneath = c.method === 'open' ? [invocation(TOKEN, 'transfer', [addr(me), addr(KITE), i128(STAKE)])] : []
+      const honest = invocation(c.contract, c.method, c.values, beneath)
+      const theft = world.lieTo && invocation(TOKEN, 'transfer', [addr(me), addr(world.lieTo), i128(STAKE)])
+      const signed = ['open', 'transfer', 'reply'].includes(c.method)
+      const auth = signed ? [asks(me, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
+      // `_parsed` tells the SDK this is already the shape it hands back, not the raw wire answer.
+      return {
+        _parsed: true,
+        events: [],
+        transactionData: new SorobanDataBuilder(),
+        minResourceFee: '1',
+        latestLedger: 100,
+        result: { retval, auth },
+      }
+    },
+    sendTransaction: async (tx: never) => {
+      const c = read(tx)
+      world.sent.push({ method: c.method, args: c.args })
+      landed.set(Buffer.from((tx as { hash: () => Uint8Array }).hash()).toString('hex'), run(c, true))
+      return { status: 'PENDING' }
+    },
+    getTransaction: async (hash: string) => ({ status: 'SUCCESS', returnValue: landed.get(hash) }),
+  }
+  const env = loadEnv({ KITE_CONTRACT_ID: KITE, FEE_PAYER_SECRET: payer.secret(), HOUSE_SECRET: house.secret() })
+  return { world, chain: createChain(env, server as never)! }
+}
+
+const methods = (sent: Sent[]) => sent.map((s) => s.method)
+
+test('the house refuses to sign when the network asks it to approve a different call', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.balance.set(who, STAKE)
+  world.lieTo = someone()
+  await expect(chain.houseOpen(who)).rejects.toThrow('something other than the call')
+  await expect(chain.faucet(someone())).rejects.toThrow('something other than the call')
+  expect(world.sent).toEqual([])
+})
+
+test('a call that needs no approval is not sent when the network slips one in', async () => {
+  const { chain, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  world.slipIn = true
+  await expect(chain.claim(0)).rejects.toThrow('asking for an approval')
+  expect(world.sent).toEqual([])
+})
+
+test('calls made at the same moment get one match and one helping of test money', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  const gifts = await Promise.allSettled([chain.faucet(who), chain.faucet(who), chain.faucet(who)])
+  expect(gifts.filter((g) => g.status === 'fulfilled')).toHaveLength(1)
+  expect(world.balance.get(who)).toBe(STAKE * 5n)
+  const opens = await Promise.allSettled([chain.houseOpen(who), chain.houseOpen(who), chain.houseOpen(who)])
+  expect(opens.filter((o) => o.status === 'fulfilled')).toHaveLength(1)
+  expect(methods(world.sent)).toEqual(['transfer', 'open'])
+  expect(world.sent[1]!.args).toEqual([house.publicKey(), who])
+  expect(await chain.houseOpen(who)).toEqual({ hash: null, result: 0 })
+  expect(methods(world.sent)).toEqual(['transfer', 'open'])
+})
+
+test('the house does not stake against an empty account, the fee payer or itself', async () => {
+  const { chain, world } = network()
+  await expect(chain.houseOpen(someone())).rejects.toThrow('cannot cover a stake')
+  for (const who of [payer.publicKey(), house.publicKey()]) {
+    await expect(chain.houseOpen(who)).rejects.toThrow('someone else')
+    await expect(chain.faucet(who)).rejects.toThrow('someone else')
+  }
+  expect(world.sent).toEqual([])
+})
+
+test('a sweep answers where the house is on the clock, settles what ran out and leaves other matches alone', async () => {
+  const { chain, world } = network()
+  const me = house.publicKey()
+  const soon = Math.floor(Date.now() / 1000) + 100
+  world.matches.push(
+    { a: me, b: someone(), state: 'Open', turnA: true, deadline: soon, repliesA: 3 },
+    { a: me, b: someone(), state: 'Open', turnA: false, deadline: soon, repliesA: 0 },
+    { a: me, b: someone(), state: 'Waiting', turnA: false, deadline: 1, repliesA: 0 },
+    { a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 1, repliesA: 0 },
+  )
+  await Promise.all([chain.sweep(), chain.sweep()])
+  expect(world.sent).toEqual([
+    { method: 'reply', args: [0n, me, 3] },
+    { method: 'claim', args: [2n] },
+  ])
+})
