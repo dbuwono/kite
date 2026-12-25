@@ -121,13 +121,13 @@ function Account({ children }: { children: ReactNode }) {
 
 /** Who you are on the chain: a Privy sign-in and the Stellar wallet that comes with it. */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  if (STAND_IN) return <StandIn>{children}</StandIn>
   return (
     <PrivyProvider
       appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? ''}
       clientId={process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? ''}
     >
-      <Account>{children}</Account>
+      {/* The sign-in screen uses Privy's hooks either way, so the provider stays. */}
+      {STAND_IN ? <StandIn>{children}</StandIn> : <Account>{children}</Account>}
     </PrivyProvider>
   )
 }
