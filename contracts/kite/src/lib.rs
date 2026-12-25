@@ -19,6 +19,7 @@ pub enum Error {
     BadConfig = 8,
     NotWaiting = 9,
     StaleReply = 10,
+    NothingOwed = 11,
 }
 
 #[contracttype]
@@ -168,8 +169,8 @@ impl Kite {
 
         if m.replies_a >= config.goal && m.replies_b >= config.goal {
             m.state = State::Returned;
-            pay(&env, &config, &m.a, config.stake);
-            pay(&env, &config, &m.b, config.stake);
+            pay(&env, &m.a, config.stake);
+            pay(&env, &m.b, config.stake);
             bump(&env, &m.a, |r| r.kept_going += 1);
             bump(&env, &m.b, |r| r.kept_going += 1);
         }
@@ -190,8 +191,8 @@ impl Kite {
         }
         let config = config(&env);
         m.state = State::Ended;
-        pay(&env, &config, &m.a, config.stake);
-        pay(&env, &config, &m.b, config.stake);
+        pay(&env, &m.a, config.stake);
+        pay(&env, &m.b, config.stake);
         bump(&env, &who, |r| r.goodbyes += 1);
         save(&env, id, &m);
         Ok(())
@@ -207,12 +208,12 @@ impl Kite {
         match m.state {
             State::Waiting => {
                 m.state = State::Expired;
-                pay(&env, &config, &m.a, config.stake);
+                pay(&env, &m.a, config.stake);
             }
             State::Open => {
                 m.state = State::Forfeited;
                 let (silent, waiting) = if m.turn_a { (&m.a, &m.b) } else { (&m.b, &m.a) };
-                pay(&env, &config, waiting, config.stake * 2);
+                pay(&env, waiting, config.stake * 2);
                 bump(&env, silent, |r| r.vanished += 1);
             }
             _ => return Err(Error::NotOpen),
@@ -221,14 +222,16 @@ impl Kite {
         Ok(())
     }
 
-    /// Pays out what a failed transfer left behind. Anyone may call it; the money only goes to `who`.
-    pub fn withdraw(env: Env, who: Address) {
+    /// Sends `who` what the contract owes them. Anyone may call it; the money only goes to `who`.
+    pub fn withdraw(env: Env, who: Address) -> Result<i128, Error> {
         let key = Key::Owed(who.clone());
         let owed: i128 = env.storage().persistent().get(&key).unwrap_or(0);
-        env.storage().persistent().remove(&key);
-        if owed > 0 {
-            pay(&env, &config(&env), &who, owed);
+        if owed <= 0 {
+            return Err(Error::NothingOwed);
         }
+        env.storage().persistent().remove(&key);
+        token::Client::new(&env, &config(&env).token).transfer(&env.current_contract_address(), &who, &owed);
+        Ok(owed)
     }
 
     pub fn owed(env: Env, who: Address) -> i128 {
@@ -278,15 +281,12 @@ fn take_stake(env: &Env, config: &Config, from: &Address) {
     token::Client::new(env, &config.token).transfer(from, &env.current_contract_address(), &config.stake);
 }
 
-// A recipient can make their own incoming transfer fail. That must never undo the other side's payout.
-fn pay(env: &Env, config: &Config, to: &Address, amount: i128) {
-    let sent = token::Client::new(env, &config.token).try_transfer(&env.current_contract_address(), to, &amount);
-    if !matches!(sent, Ok(Ok(()))) {
-        let key = Key::Owed(to.clone());
-        let owed: i128 = env.storage().persistent().get(&key).unwrap_or(0);
-        env.storage().persistent().set(&key, &(owed + amount));
-        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
-    }
+// Closing a match never sends money: a recipient who makes their own transfer fail would undo the other payout.
+fn pay(env: &Env, to: &Address, amount: i128) {
+    let key = Key::Owed(to.clone());
+    let owed: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+    env.storage().persistent().set(&key, &(owed + amount));
+    env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn bump(env: &Env, who: &Address, change: impl FnOnce(&mut Record)) {

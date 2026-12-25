@@ -63,3 +63,4 @@ check(
   'a claim after the window is paid for by the backend',
 )
 check((await xlm(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
+check((await post('/calls/withdraw', { who: A })).status === 400, 'a withdrawal with nothing owed is refused')

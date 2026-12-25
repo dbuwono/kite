@@ -56,6 +56,14 @@ fn try_reply(w: &World, id: u64, who: &Address) -> Result<Result<(), soroban_sdk
     w.kite.try_reply(&id, who, &turn(w, id, who))
 }
 
+fn collect(w: &World) {
+    for who in [&w.a, &w.b] {
+        if w.kite.owed(who) > 0 {
+            w.kite.withdraw(who);
+        }
+    }
+}
+
 fn later(w: &World, seconds: u64) {
     w.env.ledger().set_timestamp(w.env.ledger().timestamp() + seconds);
 }
@@ -81,6 +89,7 @@ fn replies_to_the_goal_return_both_stakes() {
         reply(&w, id, &w.a);
     }
     assert_eq!(w.kite.get_match(&id).state, State::Returned);
+    collect(&w);
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
     assert_eq!(w.token.balance(&w.b), STAKE * 5);
     assert_eq!(w.token.balance(&w.kite.address), 0);
@@ -108,6 +117,7 @@ fn silence_pays_both_stakes_to_the_side_left_waiting() {
     assert_eq!(try_reply(&w, id, &w.a), Err(Ok(Error::TooLate)));
     w.kite.claim(&id);
     assert_eq!(w.kite.get_match(&id).state, State::Forfeited);
+    collect(&w);
     assert_eq!(w.token.balance(&w.a), STAKE * 4);
     assert_eq!(w.token.balance(&w.b), STAKE * 6);
     assert_eq!(w.token.balance(&w.kite.address), 0);
@@ -121,6 +131,10 @@ fn a_goodbye_returns_both_stakes() {
     let w = world();
     let id = opened(&w);
     w.kite.goodbye(&id, &w.a);
+    assert_eq!(w.token.balance(&w.kite.address), STAKE * 2);
+    assert_eq!((w.kite.owed(&w.a), w.kite.owed(&w.b)), (STAKE, STAKE));
+    collect(&w);
+    assert_eq!(w.kite.try_withdraw(&w.a), Err(Ok(Error::NothingOwed)));
     assert_eq!(w.kite.get_match(&id).state, State::Ended);
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
     assert_eq!(w.token.balance(&w.b), STAKE * 5);
@@ -136,6 +150,7 @@ fn the_side_on_the_clock_cannot_escape_with_a_late_goodbye() {
     later(&w, WINDOW + 1);
     assert_eq!(w.kite.try_goodbye(&id, &w.b), Err(Ok(Error::TooLate)));
     w.kite.goodbye(&id, &w.a);
+    collect(&w);
     assert_eq!(w.token.balance(&w.b), STAKE * 5);
 }
 
@@ -148,6 +163,7 @@ fn an_unanswered_invitation_returns_the_first_stake() {
     assert_eq!(w.kite.try_join(&id), Err(Ok(Error::TooLate)));
     w.kite.claim(&id);
     assert_eq!(w.kite.get_match(&id).state, State::Expired);
+    collect(&w);
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
 }
 
@@ -226,7 +242,7 @@ mod blocked_recipient {
     }
 
     #[test]
-    fn a_blocked_recipient_cannot_hold_up_the_other_payout() {
+    fn a_blocked_recipient_only_blocks_their_own_payout() {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
@@ -246,16 +262,16 @@ mod blocked_recipient {
             reply(&w, id, &w.a);
         }
         assert_eq!(w.kite.get_match(&id).state, State::Returned);
-        assert_eq!(w.token.balance(&w.a), STAKE);
-        assert_eq!(w.kite.owed(&w.b), STAKE);
         assert_eq!(w.kite.record(&w.a).vanished, 0);
+        assert_eq!(w.kite.withdraw(&w.a), STAKE);
+        assert_eq!(w.token.balance(&w.a), STAKE);
 
-        w.kite.withdraw(&w.b);
+        assert!(w.kite.try_withdraw(&w.b).is_err());
         assert_eq!(w.kite.owed(&w.b), STAKE);
 
         trustline(&w.env, &w.b, &issuer, 0, i64::MAX);
-        w.kite.withdraw(&w.b);
-        w.kite.withdraw(&w.b);
+        assert_eq!(w.kite.withdraw(&w.b), STAKE);
+        assert_eq!(w.kite.try_withdraw(&w.b), Err(Ok(Error::NothingOwed)));
         assert_eq!(w.token.balance(&w.b), STAKE);
         assert_eq!(w.token.balance(&w.kite.address), 0);
     }

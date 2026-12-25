@@ -24,7 +24,7 @@ test('a bad value stops the boot with the name of the variable', () => {
 })
 
 test('without a fee payer the chain routes answer that they are off', async () => {
-  const app = createApp(loadEnv({ KITE_CONTRACT_ID: 'CALLGBKI2TN5QCFV7WFWS245OLLRVTWD6ONHP3UWSIDD54Z2VH5XJEZK' }))
+  const app = createApp(loadEnv({ KITE_CONTRACT_ID: 'CAUAKN2IWSPCS7KW5Y2P5UHTQEGMV5POW2YDCZPJYWQBFP7VAXDEZFHQ' }))
   expect((await app.request('/calls/prepare', { method: 'POST', body: '{}' })).status).toBe(503)
 })
 
