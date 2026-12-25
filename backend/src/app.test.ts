@@ -1,3 +1,4 @@
+import { Keypair } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
@@ -45,4 +46,20 @@ test('only the four approved calls, with well-formed accounts and match numbers,
     null,
   ])
     expect(() => parseCall(bad)).toThrow(BadCall)
+})
+
+test('the stand-in account signs on testnet and refuses to exist anywhere else', async () => {
+  const stand = Keypair.random()
+  const app = createApp(loadEnv({ TEST_ACCOUNT_SECRET: stand.secret() }), null)
+  const payload = 'ab'.repeat(32)
+  const res = await app.request('/test/sign', { method: 'POST', body: JSON.stringify({ payload }) })
+  const { signature } = (await res.json()) as { signature: string }
+  expect(stand.verify(Buffer.from(payload, 'hex'), Buffer.from(signature, 'hex'))).toBe(true)
+  const real = loadEnv({
+    STELLAR_NETWORK: 'mainnet',
+    STELLAR_RPC_URL: 'https://rpc.example',
+    TEST_ACCOUNT_SECRET: stand.secret(),
+  })
+  expect(() => createApp(real, null)).toThrow('testnet only')
+  expect((await createApp(loadEnv({}), null).request('/test/account')).status).toBe(404)
 })

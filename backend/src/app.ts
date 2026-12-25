@@ -1,4 +1,5 @@
 import type { ConfigResponse, OwedResponse } from '@kite/sdk'
+import { Keypair } from '@stellar/stellar-sdk'
 import { cors } from 'hono/cors'
 import { Hono } from 'hono'
 
@@ -11,6 +12,19 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   app.use(cors())
 
   app.get('/health', (c) => c.json({ ok: true }))
+
+  // Signs for anyone who asks, which is the point: a script can then play a person. So it may never hold real money.
+  if (env.testAccountSecret) {
+    if (env.network !== 'testnet') throw new Error('TEST_ACCOUNT_SECRET is for testnet only')
+    const stand = Keypair.fromSecret(env.testAccountSecret)
+    app.get('/test/account', (c) => c.json({ address: stand.publicKey() }))
+    app.post('/test/sign', async (c) => {
+      const { payload } = (await c.req.json()) as { payload?: unknown }
+      if (typeof payload !== 'string' || !/^[0-9a-f]{64}$/.test(payload))
+        throw new BadCall('payload must be 32 bytes of hex')
+      return c.json({ signature: Buffer.from(stand.sign(Buffer.from(payload, 'hex'))).toString('hex') })
+    })
+  }
 
   // With a contract to ask, the rule comes from it. The environment is only the answer while there is none.
   app.get('/config', async (c) => {

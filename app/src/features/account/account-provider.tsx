@@ -26,6 +26,49 @@ type Linked = { type?: string; chain_type?: string; address?: string }
 const stellarOf = (user: { linked_accounts?: unknown[] } | null) =>
   ((user?.linked_accounts ?? []) as Linked[]).find((a) => a.type === 'wallet' && a.chain_type === 'stellar')?.address
 
+/** Makes the account able to hold USDC, with the backend paying. Answers with the account once it is. */
+const setUp = async (who: string, sign: (who: string, payload: string) => Promise<string>) => {
+  // Another call can get in between the two steps, and then the backend asks for both again.
+  for (let tries = 0; tries < 3; tries++) {
+    const setup = await api.setupPrepare(who)
+    if (setup.ready) return who
+    const sent = api.setupSubmit({ who, tx: setup.tx, tag: setup.tag, signature: await sign(who, setup.payload) })
+    if (await sent.then(() => true).catch((e) => (e instanceof Refused ? false : Promise.reject(e)))) return who
+  }
+  throw new Error('your account could not be set up, try again')
+}
+
+// Only in a development build: no sign-in, and the backend's stand-in account signs. Lets a script drive the app.
+const STAND_IN = __DEV__ && process.env.EXPO_PUBLIC_TEST_ACCOUNT === '1'
+
+function StandIn({ children }: { children: ReactNode }) {
+  const [made, setMade] = useState<{ address?: string; problem?: string }>({})
+  const [attempt, setAttempt] = useState(0)
+  const sign = async (payload: string) => (await api.testSign(payload)).signature
+  useEffect(() => {
+    api
+      .testAccount()
+      .then(({ address }) => setUp(address, (_, payload) => sign(payload)))
+      .then(
+        (address) => setMade({ address }),
+        (e) => setMade({ problem: e instanceof Error ? e.message : String(e) }),
+      )
+  }, [attempt])
+  const store: Store = {
+    ready: true,
+    signedIn: true,
+    address: made.address ?? null,
+    problem: made.problem ?? null,
+    sign,
+    logout: async () => undefined,
+    retry: () => {
+      setMade({})
+      setAttempt((n) => n + 1)
+    },
+  }
+  return <AccountContext value={store}>{children}</AccountContext>
+}
+
 function Account({ children }: { children: ReactNode }) {
   const { isReady, logout, user } = usePrivy()
   const { createWallet } = useCreateWallet()
@@ -42,18 +85,10 @@ function Account({ children }: { children: ReactNode }) {
     if (!user) return
     const userId = user.id
     let live = true
-    const prepare = async () => {
-      const who = stellarOf(user) ?? (await createWallet({ chainType: 'stellar' })).wallet.address
-      // Another call can get in between the two steps, and then the backend asks for both again.
-      for (let tries = 0; tries < 3; tries++) {
-        const setup = await api.setupPrepare(who)
-        if (setup.ready) return who
-        const { signature } = await signRawHash({ address: who, chainType: 'stellar', hash: `0x${setup.payload}` })
-        const sent = api.setupSubmit({ who, tx: setup.tx, tag: setup.tag, signature: signature.slice(2) })
-        if (await sent.then(() => true).catch((e) => (e instanceof Refused ? false : Promise.reject(e)))) return who
-      }
-      throw new Error('your account could not be set up, try again')
-    }
+    const sign = async (who: string, payload: string) =>
+      (await signRawHash({ address: who, chainType: 'stellar', hash: `0x${payload}` })).signature.slice(2)
+    const prepare = async () =>
+      setUp(stellarOf(user) ?? (await createWallet({ chainType: 'stellar' })).wallet.address, sign)
     prepare().then(
       (who) => live && setMade({ userId, address: who }),
       (e) => live && setMade({ userId, problem: e instanceof Error ? e.message : String(e) }),
@@ -86,6 +121,7 @@ function Account({ children }: { children: ReactNode }) {
 
 /** Who you are on the chain: a Privy sign-in and the Stellar wallet that comes with it. */
 export function AccountProvider({ children }: { children: ReactNode }) {
+  if (STAND_IN) return <StandIn>{children}</StandIn>
   return (
     <PrivyProvider
       appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? ''}
