@@ -12,7 +12,7 @@ import { color, font } from '@/ui/theme'
 import { UiMiniKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
-import { UiSegments } from '@/ui/ui-segments'
+import { UiTabs } from '@/ui/ui-tabs'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { WalletUiBalance } from './ui/wallet-ui-balance'
@@ -44,7 +44,7 @@ export function WalletFeatureYou() {
         onWithdraw={notYet}
       />
       <View style={styles.tabs}>
-        <UiSegments<ViewKey>
+        <UiTabs<ViewKey>
           onChange={setView}
           options={[
             { key: 'air', title: 'In the air', value: usdc(held(book, RULE)) },
