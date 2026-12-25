@@ -12,12 +12,12 @@ Built on Stellar for Stellar Hacks: Full Orbit.
 
 This is a scaffold. What exists and what does not:
 
-| Part             | State                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------- |
-| `contracts/kite` | The stake rule as a Soroban contract, with tests. **Not deployed to any network.**    |
-| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                  |
-| `backend`        | A Bun + Hono service with `/health` and `/config`. It does not talk to the chain yet. |
-| `app`            | An Expo app with one screen that states the rule. No sign-in, no wallet, no payments. |
+| Part             | State                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on testnet as `CAP55NWJ3QDHNNHYLP557L2CWL2Q5VKY3SUL572TG6V6UV5X3P2ZJWNP`. No match has been played on it yet. |
+| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                     |
+| `backend`        | A Bun + Hono service with `/health` and `/config`. It does not talk to the chain yet.                                                                                    |
+| `app`            | An Expo app with one screen that states the rule. No sign-in, no wallet, no payments.                                                                                    |
 
 ## Layout
 
@@ -47,6 +47,7 @@ Needs Node 22+, npm, Bun and a Rust toolchain.
 ```bash
 npm install                      # once, at the repo root
 npm run contracts                # contract tests
+(cd contracts && stellar contract build)  # the wasm; needs the Stellar CLI and the wasm32v1-none target
 npm run ci --workspace @kite/sdk # SDK checks
 cd backend && cp .env.example .env && bun run dev
 cd app && npm run dev
