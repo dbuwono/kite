@@ -229,7 +229,8 @@ impl Kite {
         if owed <= 0 {
             return Err(Error::NothingOwed);
         }
-        env.storage().persistent().remove(&key);
+        // Kept at zero, not removed: a vanishing entry would make someone else's next credit cost more than simulated.
+        env.storage().persistent().set(&key, &0i128);
         token::Client::new(&env, &config(&env).token).transfer(&env.current_contract_address(), &who, &owed);
         Ok(owed)
     }

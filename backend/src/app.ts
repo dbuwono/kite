@@ -1,4 +1,4 @@
-import type { ConfigResponse } from '@kite/sdk'
+import type { ConfigResponse, OwedResponse } from '@kite/sdk'
 import { Hono } from 'hono'
 
 import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
@@ -24,7 +24,7 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
     if (!chain) return c.json({ error: 'chain routes are off' }, 503)
     const who = c.req.param('who')
     if (!isAccount(who)) throw new BadCall('who must be a Stellar account')
-    return c.json({ owed: await chain.owed(who) })
+    return c.json<OwedResponse>({ owed: await chain.owed(who) })
   })
 
   // ponytail: no sign-in and no rate limit, so anyone can make the fee payer spend. Add both before real money.

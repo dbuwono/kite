@@ -207,6 +207,20 @@ fn an_approval_for_an_earlier_turn_is_refused() {
     assert_eq!(w.kite.try_reply(&id, &w.b, &1), Ok(Ok(())));
 }
 
+#[test]
+fn what_is_owed_adds_up_and_never_touches_open_stakes() {
+    let w = world();
+    for _ in 0..2 {
+        let id = opened(&w);
+        w.kite.goodbye(&id, &w.a);
+    }
+    opened(&w);
+    assert_eq!((w.kite.owed(&w.a), w.kite.owed(&w.b)), (STAKE * 2, STAKE * 2));
+    collect(&w);
+    assert_eq!(w.token.balance(&w.kite.address), STAKE * 2);
+    assert_eq!(w.kite.owed(&w.a), 0);
+}
+
 mod blocked_recipient {
     extern crate std;
     use super::*;

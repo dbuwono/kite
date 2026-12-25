@@ -5,7 +5,7 @@ import { createApp } from './app'
 import { BadCall, createChain, mustBeApprovedBy } from './chain'
 import { loadEnv } from './env'
 
-const KITE = 'CAUAKN2IWSPCS7KW5Y2P5UHTQEGMV5POW2YDCZPJYWQBFP7VAXDEZFHQ'
+const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
 const payer = Keypair.random()
 const [person, stranger] = [Keypair.random().publicKey(), Keypair.random().publicKey()]
 
