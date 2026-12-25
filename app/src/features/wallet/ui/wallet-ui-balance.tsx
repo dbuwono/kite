@@ -6,16 +6,17 @@ import { UiGlassButton } from '@/ui/ui-glass-button'
 
 type Props = { amount: string; each: string; matches: number; onDeposit: () => void; onWithdraw: () => void }
 
-// Room for the number next to its unit, and how wide a digit is next to its height.
-const ROOM = 230
+// Room for the number, and how wide a digit is next to its height.
+const ROOM = 326
 const DIGIT = 0.63
 
-const sizeOf = (amount: string) => Math.min(132, Math.floor(ROOM / (amount.length * DIGIT)))
+const sizeOf = (text: string) => Math.min(132, Math.floor(ROOM / (text.length * DIGIT)))
 
 /** The money you can use now, what it buys, and the two ways to move it. */
 export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }: Props) {
   const { width } = useWindowDimensions()
-  const size = sizeOf(amount)
+  const dollars = `$${amount}`
+  const size = sizeOf(dollars)
   return (
     <View style={styles.box}>
       <Image
@@ -23,23 +24,19 @@ export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }
         source={require('@/assets/images/wallet.webp') as number}
         style={[styles.art, { marginBottom: width * -0.045, width }]}
       />
-      <View
-        accessibilityLabel={`${amount} USDC ready to use`}
+      <Text
+        accessibilityLabel={`${dollars} ready to use`}
         accessibilityRole="header"
-        accessible
-        style={[styles.money, size < 100 && styles.long]}
+        maxFontSizeMultiplier={1}
+        numberOfLines={1}
+        style={[
+          styles.amount,
+          size < 100 && styles.long,
+          { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.05) },
+        ]}
       >
-        <Text
-          maxFontSizeMultiplier={1}
-          numberOfLines={1}
-          style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.05) }]}
-        >
-          {amount}
-        </Text>
-        <Text maxFontSizeMultiplier={1} style={[styles.unit, { fontSize: Math.max(26, size * 0.32) }]}>
-          USDC
-        </Text>
-      </View>
+        {dollars}
+      </Text>
       <Text style={styles.line}>
         {matches
           ? `Enough for ${matches} ${matches === 1 ? 'match' : 'matches'} at ${each} each`
@@ -58,6 +55,7 @@ const styles = StyleSheet.create({
   amount: {
     color: color.ink,
     fontFamily: font.heavy,
+    marginBottom: -4,
     // The tight spacing also trims the last digit, so give it room.
     paddingRight: 6,
   },
@@ -66,6 +64,4 @@ const styles = StyleSheet.create({
   box: { alignItems: 'center' },
   line: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 24, textAlign: 'center' },
   long: { marginBottom: 8, marginTop: 10 },
-  money: { alignItems: 'baseline', flexDirection: 'row', gap: 2, marginBottom: -12 },
-  unit: { color: color.ink, fontFamily: font.heavy, letterSpacing: -1 },
 })
