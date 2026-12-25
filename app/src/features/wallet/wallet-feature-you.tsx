@@ -40,7 +40,7 @@ export function WalletFeatureYou() {
         amount={usdc(book.balance)}
         each={usdc(RULE.stake)}
         matches={matchesLeft(book, RULE)}
-        onAdd={notYet}
+        onDeposit={notYet}
         onWithdraw={notYet}
       />
       <View style={styles.tabs}>

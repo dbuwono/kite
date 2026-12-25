@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { color, font } from '@/ui/theme'
 import { UiGlassButton } from '@/ui/ui-glass-button'
 
-type Props = { amount: string; each: string; matches: number; onAdd: () => void; onWithdraw: () => void }
+type Props = { amount: string; each: string; matches: number; onDeposit: () => void; onWithdraw: () => void }
 
 // Room for the number next to its unit, and how wide a digit is next to its height.
 const ROOM = 230
@@ -12,7 +12,7 @@ const DIGIT = 0.63
 const sizeOf = (amount: string) => Math.min(132, Math.floor(ROOM / (amount.length * DIGIT)))
 
 /** The money you can use now, what it buys, and the two ways to move it. */
-export function WalletUiBalance({ amount, each, matches, onAdd, onWithdraw }: Props) {
+export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }: Props) {
   const size = sizeOf(amount)
   return (
     <View style={styles.box}>
@@ -34,10 +34,10 @@ export function WalletUiBalance({ amount, each, matches, onAdd, onWithdraw }: Pr
       <Text style={styles.line}>
         {matches
           ? `Enough for ${matches} ${matches === 1 ? 'match' : 'matches'} at ${each} each`
-          : `A match takes ${each}. Add some to meet someone new.`}
+          : `A match takes ${each}. Deposit some to meet someone new.`}
       </Text>
       <View style={styles.actions}>
-        <UiGlassButton icon="plus" label="Add USDC" onPress={onAdd} title="Add" />
+        <UiGlassButton icon="plus" label="Deposit USDC" onPress={onDeposit} title="Deposit" />
         <UiGlassButton icon="up" label="Withdraw USDC" onPress={onWithdraw} title="Withdraw" tone="plain" />
       </View>
     </View>
@@ -45,7 +45,7 @@ export function WalletUiBalance({ amount, each, matches, onAdd, onWithdraw }: Pr
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', marginTop: 24 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 22, maxWidth: 326, width: '100%' },
   amount: {
     color: color.ink,
     fontFamily: font.heavy,

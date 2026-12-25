@@ -43,7 +43,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
           enough ? (
             <UiButton height={68} label={label} onPress={() => joinMatch(personId)} title={label} />
           ) : (
-            <UiButton height={68} label="Add USDC" onPress={() => router.dismissTo('/you')} title="Add USDC" />
+            <UiButton height={68} label="Deposit USDC" onPress={() => router.dismissTo('/you')} title="Deposit USDC" />
           )
         }
         header={
