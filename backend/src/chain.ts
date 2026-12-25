@@ -171,6 +171,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const send = (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) =>
     oneAtATime(async () => {
       const { tx, sim } = await simulate(method, values, auth, contract)
+      // Sent with no approval, the fee payer's signature would cover any the network slipped in.
+      if (!auth && sim.result?.auth?.length) throw new Error(`${method} came back asking for an approval`)
       if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE)
         throw new Error(`refusing a resource fee of ${sim.minResourceFee}`)
       const ready = rpc.assembleTransaction(tx, sim).build()
@@ -273,15 +275,25 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const closed = new Set<number>()
   let waitingNow = 0
   /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
+  let sweeping = false
   const sweep = async () => {
-    if (!house) return
+    // A pass can outlast the timer that starts the next one.
+    if (!house || sweeping) return
+    sweeping = true
+    try {
+      await pass(house.publicKey())
+    } finally {
+      sweeping = false
+    }
+  }
+  const pass = async (me: string) => {
     let waiting = 0
     for (let id = 0; ; id++) {
       if (closed.has(id)) continue
       const m = await match(id).catch((e) => (e instanceof BadCall ? null : Promise.reject(e)))
       if (!m) break
       if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
-      else if (m.a === house.publicKey()) {
+      else if (m.a === me) {
         if (m.state === 'waiting') waiting++
         await move(id).catch(console.error)
       }
@@ -291,6 +303,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   // ponytail: kept in memory, so a restart forgets. Move to storage with the first database.
   const waiting = new Map<string, number>()
   const gifted = new Set<string>()
+  const opening = new Set<string>()
 
   // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
   const collect = (id: number) =>
@@ -375,22 +388,29 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     houseOpen: async (who: string) => {
       if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
       if (who === house.publicKey() || who === payer.publicKey()) throw new BadCall('who must be someone else')
-      const { token, stake } = await rule()
-      if ((await balance(who)) < stake) throw new BadCall('this account cannot cover a stake yet')
-      const before = waiting.get(who)
-      if (before !== undefined) {
-        // A match nobody joined in time is settled here, so the person can be liked again.
-        await move(before).catch(() => null)
-        if ((await match(before)).state === 'waiting')
-          throw new BadCall('a sample person is already waiting for this account')
+      // Held from here to the end, so calls made at the same moment cannot each get a match.
+      if (opening.has(who)) throw new BadCall('a sample person is already on the way')
+      opening.add(who)
+      try {
+        const { token, stake } = await rule()
+        if ((await balance(who)) < stake) throw new BadCall('this account cannot cover a stake yet')
+        const before = waiting.get(who)
+        if (before !== undefined) {
+          // A match nobody joined in time is settled here, so the person can be liked again.
+          await move(before).catch(() => null)
+          // Asked again after a join that failed: the same match, not a refusal that lasts the whole window.
+          if ((await match(before)).state === 'waiting') return { hash: null, result: before }
+        }
+        if (waitingNow >= MOST_WAITING) throw new BadCall('the sample people are busy, try again later')
+        waitingNow++
+        const me = account(house.publicKey())
+        const stakeIn = invocation(token, 'transfer', [me, account(contractId), nativeToScVal(stake, { type: 'i128' })])
+        const sent = await asHouse('open', [me, account(who)], contractId, [stakeIn])
+        if (sent.result !== null) waiting.set(who, sent.result)
+        return sent
+      } finally {
+        opening.delete(who)
       }
-      if (waitingNow >= MOST_WAITING) throw new BadCall('the sample people are busy, try again later')
-      waitingNow++
-      const me = account(house.publicKey())
-      const stakeIn = invocation(token, 'transfer', [me, account(contractId), nativeToScVal(stake, { type: 'i128' })])
-      const sent = await asHouse('open', [me, account(who)], contractId, [stakeIn])
-      if (sent.result !== null) waiting.set(who, sent.result)
-      return sent
     },
 
     nudge: async (id: number) => (await move(id)) ?? { hash: null, result: null },
@@ -399,6 +419,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     /** Test money for a new person: once per account, and only so many in all. */
     faucet: async (who: string) => {
       if (!house) throw new BadCall('test money is off: set HOUSE_SECRET')
+      if (who === house.publicKey() || who === payer.publicKey()) throw new BadCall('who must be someone else')
       if (gifted.has(who)) throw new BadCall('this account already has test money')
       if (gifted.size >= MOST_GIFTS) throw new BadCall('the test money has run out for now')
       // Marked before sending, so calls made at the same moment cannot each be paid.
