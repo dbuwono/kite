@@ -3,4 +3,5 @@ import { loadEnv } from './env'
 
 const env = loadEnv()
 
-export default { port: env.port, fetch: createApp(env).fetch }
+// A call waits for its transaction to land, and for the ones queued ahead of it.
+export default { port: env.port, idleTimeout: 120, fetch: createApp(env).fetch }
