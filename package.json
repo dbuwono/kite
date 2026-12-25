@@ -1,0 +1,13 @@
+{
+  "name": "kite",
+  "private": true,
+  "workspaces": [
+    "app",
+    "backend",
+    "packages/*"
+  ],
+  "scripts": {
+    "check": "npm run ci --workspaces && npm run contracts",
+    "contracts": "cargo test --manifest-path contracts/Cargo.toml"
+  }
+}
