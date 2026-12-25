@@ -6,6 +6,7 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { MatchProvider } from '@/features/match/data-access/match-provider'
 import { color } from '@/ui/theme'
@@ -26,11 +27,13 @@ export default function RootLayout() {
 
   if (!ready) return null
   return (
-    <MatchProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
-        <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
-      </Stack>
-    </MatchProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <MatchProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
+          <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
+        </Stack>
+      </MatchProvider>
+    </GestureHandlerRootView>
   )
 }
