@@ -1,7 +1,7 @@
 import type { ConfigResponse } from '@kite/sdk'
 import { Hono } from 'hono'
 
-import { BadCall, createChain, parseCall, type Chain } from './chain'
+import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
 import type { Env } from './env'
 
 export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
@@ -36,6 +36,11 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
       const id = (body as { id?: unknown } | null)?.id
       if (!Number.isSafeInteger(id) || (id as number) < 0) throw new BadCall('id must be a match number')
       return c.json(await chain.claim(id as number))
+    }
+    if (step === 'withdraw') {
+      const who = (body as { who?: unknown } | null)?.who
+      if (!isAccount(who)) throw new BadCall('who must be a Stellar account')
+      return c.json(await chain.withdraw(who))
     }
     return c.notFound()
   })

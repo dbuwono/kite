@@ -13,7 +13,10 @@ export type ConfigResponse = {
 
 /** A contract call that one person has to approve. The backend builds, pays for and sends it. */
 export type Call =
-  { method: 'open'; who: string; other: string } | { method: 'join' | 'reply' | 'goodbye'; who: string; id: number }
+  | { method: 'open'; who: string; other: string }
+  | { method: 'join' | 'goodbye'; who: string; id: number }
+  /** `turn` is the number of replies this person has already made in the match. */
+  | { method: 'reply'; who: string; id: number; turn: number }
 
 export type PrepareResponse = {
   /** The unsigned approval, base64 XDR. Send it back unchanged. */

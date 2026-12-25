@@ -43,15 +43,13 @@ check((await xlm(A)) === before - env.stake, 'opening cost the person exactly th
 
 const forged = await post('/calls/prepare', { method: 'join', who: B, id })
 const wrong = sign(a, forged.body.payload as string)
-check(
-  (await post('/calls/submit', { method: 'join', who: B, id, ...forged.body, signature: wrong })).status === 400,
-  'a signature from the wrong key is refused',
-)
+const refused = await post('/calls/submit', { method: 'join', who: B, id, ...forged.body, signature: wrong })
+check(refused.status === 400 && String(refused.body.error).includes('signature'), 'a wrong-key signature is refused')
 
 await act(b, { method: 'join', who: B, id })
 for (let turn = 0; turn < env.goal; turn++) {
-  await act(b, { method: 'reply', who: B, id })
-  await act(a, { method: 'reply', who: A, id })
+  await act(b, { method: 'reply', who: B, id, turn })
+  await act(a, { method: 'reply', who: A, id, turn })
 }
 check((await xlm(A)) === before, 'after the goal the person has every unit back')
 
