@@ -6,12 +6,14 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "test": "bun test",
+    "e2e": "bun scripts/e2e.ts",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check .",
     "ci": "tsc --noEmit && prettier --check . && bun test"
   },
   "dependencies": {
     "@kite/sdk": "*",
+    "@stellar/stellar-sdk": "^17.5.0",
     "hono": "^4.13.24"
   },
   "devDependencies": {

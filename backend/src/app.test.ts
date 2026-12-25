@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
+import { BadCall, parseCall } from './chain'
 import { loadEnv } from './env'
 
 test('the backend starts on the example values alone and reports no contract', async () => {
@@ -19,4 +20,25 @@ test('the backend starts on the example values alone and reports no contract', a
 test('a bad value stops the boot with the name of the variable', () => {
   expect(() => loadEnv({ GOAL: '0' })).toThrow('GOAL')
   expect(() => loadEnv({ STELLAR_NETWORK: 'devnet' })).toThrow('STELLAR_NETWORK')
+})
+
+test('without a fee payer the chain routes answer that they are off', async () => {
+  const app = createApp(loadEnv({ KITE_CONTRACT_ID: 'CAP55NWJ3QDHNNHYLP557L2CWL2Q5VKY3SUL572TG6V6UV5X3P2ZJWNP' }))
+  expect((await app.request('/calls/prepare', { method: 'POST', body: '{}' })).status).toBe(503)
+})
+
+test('only the four approved calls, with well-formed accounts and match numbers, get through', () => {
+  const who = 'GD7ZPJJPEEOQGPN34KBRSLE5SD24XWCILQLN5PT4KSJTLMWCPQ7Y2W2N'
+  const other = 'GAQT6ZE36EBUYWGXLO7ZSULMBGTZ27OAUJRUZLUQE6FQAMG7OTIZ55IC'
+  expect(parseCall({ method: 'open', who, other, extra: 1 })).toEqual({ method: 'open', who, other })
+  expect(parseCall({ method: 'reply', who, id: 0 })).toEqual({ method: 'reply', who, id: 0 })
+  for (const bad of [
+    { method: 'claim', who, id: 0 },
+    { method: 'open', who, other: who },
+    { method: 'open', who: 'not-an-account', other },
+    { method: 'join', who, id: -1 },
+    { method: 'join', who, id: '1' },
+    null,
+  ])
+    expect(() => parseCall(bad)).toThrow(BadCall)
 })

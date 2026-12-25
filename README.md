@@ -12,12 +12,12 @@ Built on Stellar for Stellar Hacks: Full Orbit.
 
 This is a scaffold. What exists and what does not:
 
-| Part             | State                                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on testnet as `CAP55NWJ3QDHNNHYLP557L2CWL2Q5VKY3SUL572TG6V6UV5X3P2ZJWNP`. No match has been played on it yet. |
-| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                     |
-| `backend`        | A Bun + Hono service with `/health` and `/config`. It does not talk to the chain yet.                                                                                    |
-| `app`            | An Expo app with one screen that states the rule. No sign-in, no wallet, no payments.                                                                                    |
+| Part             | State                                                                                                                                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on testnet as `CAP55NWJ3QDHNNHYLP557L2CWL2Q5VKY3SUL572TG6V6UV5X3P2ZJWNP`. No match has been played on it yet.                                                                                                     |
+| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                                                                                                                         |
+| `backend`        | Bun and Hono. Builds each contract call, takes the person's signed approval, and sends the transaction as the source account, so the backend pays the network fee and the person pays only the stake. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
+| `app`            | An Expo app with one screen that states the rule. No sign-in, no wallet, no payments.                                                                                                                                                                                        |
 
 ## Layout
 
@@ -58,3 +58,15 @@ cd app && npm run dev
 ## License
 
 Apache 2.0. See `LICENSE`.
+
+## Playing the rule on testnet
+
+`backend/scripts/e2e.ts` plays a full match through the backend routes against a live network: open, join, replies to the goal, then a second match that ends in a claim. It needs a deployed contract with a short window, a funded fee payer, and two funded test accounts:
+
+```bash
+cd backend
+FEE_PAYER_SECRET=... E2E_A_SECRET=... E2E_B_SECRET=... \
+KITE_CONTRACT_ID=... WINDOW_SECONDS=40 GOAL=2 bun run e2e
+```
+
+`WINDOW_SECONDS`, `GOAL` and `STAKE` must match what that contract was deployed with. It is not part of CI, because it needs secrets and a network.
