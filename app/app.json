@@ -8,7 +8,7 @@
     "scheme": "kite",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "io.monklabs.kite",
+      "bundleIdentifier": "com.kite.app",
       "icon": "./assets/expo.icon"
     },
     "android": {
@@ -19,7 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "io.monklabs.kite"
+      "package": "com.kite.app"
     },
     "plugins": [
       "expo-router",
