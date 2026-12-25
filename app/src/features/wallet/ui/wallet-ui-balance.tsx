@@ -29,7 +29,7 @@ export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }
         accessibilityRole="header"
         maxFontSizeMultiplier={1}
         numberOfLines={1}
-        style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.05) }]}
+        style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.3) }]}
       >
         {dollars}
       </Text>
@@ -51,8 +51,9 @@ const styles = StyleSheet.create({
   amount: {
     color: color.ink,
     fontFamily: font.number,
-    marginBottom: 1,
-    marginTop: 11,
+    marginBottom: -7,
+    marginTop: 1,
+    // The dollar sign is taller than the digits, so the line is too. The margins take that back.
     // The tight spacing also trims the last digit, so give it room.
     paddingRight: 6,
   },
