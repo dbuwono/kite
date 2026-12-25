@@ -1,11 +1,9 @@
 import { Image } from 'expo-image'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 
 import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
 import { UiIcon, type IconName } from '@/ui/ui-icon'
-import { UiKite } from '@/ui/ui-kite'
 
 type Props = {
   amount: string
@@ -15,68 +13,42 @@ type Props = {
   openChats: number
 }
 
-// Room for the number beside the picture, and how wide a digit is next to its height.
-const ROOM = 184
+// Room for the number, and how wide a digit is next to its height.
+const ROOM = 326
 const DIGIT = 0.63
 // The cents next to the dollars.
 const CENTS = 0.62
 
-const sizeOf = (text: string) => Math.min(48, Math.floor(ROOM / (text.length * DIGIT)))
+const sizeOf = (text: string) => Math.min(60, Math.floor(ROOM / (text.length * DIGIT)))
 
-/** Your wallet: what you can use now, what your open chats hold, and the two ways to move it. */
+/** Your wallet, right on the page: what you can use now, what your open chats hold, and the two ways to move it. */
 export function WalletUiCard({ amount, held, onDeposit, onWithdraw, openChats }: Props) {
   const dollars = `$${amount}`
   const size = sizeOf(dollars)
   const [whole, cents] = dollars.split('.')
   return (
-    <View style={styles.card}>
-      {/* The box lets the glow reach the edges, past the padding of the card. */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg height="100%" width="100%">
-          <Defs>
-            <RadialGradient cx="0.86" cy="0.2" id="glow" r="0.62">
-              <Stop offset="0" stopColor={color.red} stopOpacity={0.72} />
-              <Stop offset="0.5" stopColor={color.red} stopOpacity={0.26} />
-              <Stop offset="1" stopColor={color.red} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect fill="url(#glow)" height="100%" width="100%" />
-        </Svg>
-      </View>
-
-      <View style={styles.middle}>
-        <Text maxFontSizeMultiplier={1.2} style={styles.label}>
-          Available
+    <View style={styles.wallet}>
+      <Image
+        accessible={false}
+        contentFit="contain"
+        source={require('@/assets/images/wallet.webp') as number}
+        style={styles.art}
+      />
+      <Text
+        accessibilityLabel={`${dollars} available`}
+        maxFontSizeMultiplier={1}
+        numberOfLines={1}
+        // The dollar sign is taller than the digits, so the line leaves room for it.
+        style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.3) }]}
+      >
+        {whole}
+        <Text style={[styles.cents, { fontSize: size * CENTS }]}>.{cents}</Text>
+      </Text>
+      {openChats ? (
+        <Text style={styles.held}>
+          ${held} held in {openChats} open {openChats === 1 ? 'chat' : 'chats'}
         </Text>
-        <Text
-          accessibilityLabel={`${dollars} available`}
-          maxFontSizeMultiplier={1}
-          numberOfLines={1}
-          style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03 }]}
-        >
-          {whole}
-          <Text style={[styles.cents, { fontSize: size * CENTS }]}>.{cents}</Text>
-        </Text>
-        <Image
-          accessible={false}
-          contentFit="contain"
-          source={require('@/assets/images/wallet.webp') as number}
-          style={styles.art}
-        />
-      </View>
-
-      <View accessible>
-        <UiGlass dark style={styles.held}>
-          <UiKite size={26} />
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.heldText}>
-            Held in {openChats} open {openChats === 1 ? 'chat' : 'chats'}
-          </Text>
-          <Text maxFontSizeMultiplier={1.2} style={styles.heldAmount}>
-            ${held}
-          </Text>
-        </UiGlass>
-      </View>
-
+      ) : null}
       <View style={styles.actions}>
         <Action icon="plus" onPress={onDeposit} primary title="Deposit" />
         <Action icon="out" onPress={onWithdraw} title="Withdraw" />
@@ -88,12 +60,13 @@ export function WalletUiCard({ amount, held, onDeposit, onWithdraw, openChats }:
 type ActionProps = { icon: IconName; onPress: () => void; primary?: boolean; title: string }
 
 function Action({ icon, onPress, primary, title }: ActionProps) {
+  const ink = primary ? color.white : color.ink
   return (
     <Pressable accessibilityLabel={title} accessibilityRole="button" onPress={onPress} style={styles.action}>
       {({ pressed }) => (
-        <UiGlass dark interactive pressed={pressed} style={styles.pill} tint={primary ? color.red : undefined}>
-          <UiIcon color={color.white} name={icon} size={21} />
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.actionText}>
+        <UiGlass interactive pressed={pressed} style={styles.pill} tint={primary ? color.red : undefined}>
+          <UiIcon color={ink} name={icon} size={21} />
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.actionText, { color: ink }]}>
             {title}
           </Text>
         </UiGlass>
@@ -105,25 +78,12 @@ function Action({ icon, onPress, primary, title }: ActionProps) {
 const styles = StyleSheet.create({
   // Both share the row equally.
   action: { flex: 1 },
-  actionText: { color: color.white, fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
-  actions: { flexDirection: 'row', gap: 10 },
-  // The dollar sign is taller than the digits, so the line leaves room for it.
-  amount: { color: color.white, fontFamily: font.number, lineHeight: 64 },
-  art: { height: 72, position: 'absolute', right: -2, top: 22, width: 136 },
-  card: { backgroundColor: color.ink, borderRadius: 32, gap: 16, overflow: 'hidden', padding: 18 },
-  cents: { color: color.onInkMuted, letterSpacing: 0 },
-  held: {
-    alignItems: 'center',
-    borderRadius: 24,
-    flexDirection: 'row',
-    gap: 10,
-    height: 48,
-    paddingHorizontal: 16,
-  },
-  heldAmount: { color: color.white, fontFamily: font.number, fontSize: 18 },
-  heldText: { color: color.white, flex: 1, fontFamily: font.body, fontSize: 16 },
-  label: { color: color.onInkMuted, fontFamily: font.body, fontSize: 16, lineHeight: 20 },
-  middle: { height: 98, justifyContent: 'center', paddingLeft: 2 },
+  actionText: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  amount: { color: color.ink, fontFamily: font.number },
+  art: { height: 112, width: 212 },
+  cents: { color: color.muted, letterSpacing: 0 },
+  held: { color: color.muted, fontFamily: font.body, fontSize: 17, lineHeight: 23, textAlign: 'center' },
   pill: {
     alignItems: 'center',
     borderRadius: 26,
@@ -134,4 +94,5 @@ const styles = StyleSheet.create({
     // The icon side is a little tighter, so the pair looks centred.
     paddingRight: 4,
   },
+  wallet: { alignItems: 'center', paddingVertical: 8 },
 })

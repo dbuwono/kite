@@ -23,7 +23,6 @@ export const color = {
   green: '#157A3C',
   mint: '#E4F4E9',
   /** Text and surfaces on ink. */
-  onInkMuted: '#C9C9C4',
   inkRaised: 'rgba(255,255,255,0.12)',
   inkLine: 'rgba(255,255,255,0.2)',
   white: '#FFFFFF',
