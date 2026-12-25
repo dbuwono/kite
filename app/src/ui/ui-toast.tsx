@@ -38,7 +38,7 @@ export function UiToastProvider({ children }: { children: ReactNode }) {
           // It slides and never fades: glass inside a see-through view loses its effect.
           <Animated.View entering={ENTER} exiting={LEAVE}>
             <Pressable accessibilityHint="Closes this message" onPress={() => setToast(null)}>
-              <UiGlass style={styles.pill}>
+              <UiGlass style={styles.pill} tint="rgba(255,255,255,0.75)">
                 <UiMiniKite tint={color.red} />
                 <View style={styles.text}>
                   <Text maxFontSizeMultiplier={1.4} style={styles.title}>

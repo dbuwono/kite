@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
+import { useToast } from '@/ui/ui-toast'
 
 import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
@@ -36,6 +37,7 @@ export function ProfileFeatureCard() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { profile, save } = useProfile()
+  const toast = useToast()
   const [first] = useState(!profile)
   const [draft, setDraft] = useState<Draft>(() =>
     profile
@@ -89,7 +91,8 @@ export function ProfileFeatureCard() {
     } catch {
       return Alert.alert('Your card was not saved', 'Check that your phone has free space, then try again.')
     }
-    if (!first) router.back()
+    if (first) toast({ detail: 'Your card is ready', title: `Nice to meet you, ${draft.name.trim()}` })
+    else router.back()
   }
 
   return (
