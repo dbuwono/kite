@@ -2,7 +2,6 @@ import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, held, openChats, RULE, type Entry } from '@/features/match/util/match-book'
@@ -46,10 +45,6 @@ export function WalletFeatureYou() {
       showsVerticalScrollIndicator={false}
       style={styles.screen}
     >
-      <Svg height={150} pointerEvents="none" style={styles.ribbon} viewBox="0 0 240 150" width={240}>
-        <Path d="M0 74C44 34 96 34 150 58L110 74C70 56 34 58 0 74Z" fill={color.blush} opacity={0.6} />
-        <Path d="M84 82C124 40 160 14 204 0H240V92C196 54 146 50 84 82Z" fill={color.blush} />
-      </Svg>
       <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
         You
       </Text>
@@ -94,7 +89,6 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
   heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, marginBottom: 6 },
   history: { marginTop: 8 },
-  ribbon: { position: 'absolute', right: 0, top: 0 },
   screen: { backgroundColor: color.ground, flex: 1 },
   // As tall as the title of Chats.
   title: { lineHeight: 46, marginBottom: -8 },
