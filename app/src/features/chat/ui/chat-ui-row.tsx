@@ -26,7 +26,7 @@ export function ChatUiRow({ chat, hours, last, onPress, person }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, !last && styles.divider, pressed && styles.pressed]}
     >
-      <UiAvatar focus={person.focus} size={76} source={person.photo} />
+      <UiAvatar focus={person.focus} size={56} source={person.photo} />
       <View style={styles.text}>
         <Text numberOfLines={1} style={styles.name}>
           {person.name}
@@ -46,15 +46,15 @@ export function ChatUiRow({ chat, hours, last, onPress, person }: Props) {
 }
 
 const styles = StyleSheet.create({
-  amount: { color: color.ink, fontFamily: font.heavy, fontSize: 19 },
+  amount: { color: color.ink, fontFamily: font.heavy, fontSize: 17 },
   amountTurn: { color: color.red },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
-  dot: { backgroundColor: color.red, borderRadius: 6, height: 12, width: 12 },
-  line: { color: color.muted, fontFamily: font.body, fontSize: 17, lineHeight: 22 },
+  dot: { backgroundColor: color.red, borderRadius: 5, height: 10, width: 10 },
+  line: { color: color.muted, fontFamily: font.body, fontSize: 16, lineHeight: 21 },
   lineTurn: { color: color.ink, fontFamily: font.bold },
-  name: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, lineHeight: 28 },
+  name: { color: color.ink, fontFamily: font.heavy, fontSize: 20, letterSpacing: -0.4, lineHeight: 25 },
   pressed: { opacity: 0.6 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 15, paddingVertical: 15 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 14, paddingVertical: 13 },
   side: { alignItems: 'flex-end', gap: 6 },
   text: { flex: 1 },
 })

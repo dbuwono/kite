@@ -11,7 +11,6 @@ type Props = {
   height?: number
   label: string
   onPress: () => void
-  round?: boolean
   style?: StyleProp<ViewStyle>
   /** Shows the label as text. Leave it out when the children already say what the button does. */
   title?: string
@@ -19,19 +18,9 @@ type Props = {
 }
 
 /** A thick button: the face sits on a darker edge and sinks into it while pressed. */
-export function UiButton({
-  children,
-  disabled,
-  height = 62,
-  label,
-  onPress,
-  round,
-  style,
-  title,
-  tone = 'primary',
-}: Props) {
+export function UiButton({ children, disabled, height = 62, label, onPress, style, title, tone = 'primary' }: Props) {
   const primary = tone === 'primary'
-  const radius = round ? height / 2 : Math.round(height * 0.35)
+  const radius = Math.round(height * 0.35)
   return (
     <Pressable
       accessibilityLabel={label}
@@ -40,7 +29,7 @@ export function UiButton({
       disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={[{ height: height + DEPTH }, round && { width: height }, disabled && styles.disabled, style]}
+      style={[{ height: height + DEPTH }, disabled && styles.disabled, style]}
     >
       {({ pressed }) => (
         <View
