@@ -23,7 +23,7 @@ import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
 import { ProfileUiField } from './ui/profile-ui-field'
 import { ProfileUiHint } from './ui/profile-ui-hint'
-import { missing, type Draft, type Part } from './util/profile'
+import { unfinished, type Draft, type Part } from './util/profile'
 
 const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
@@ -63,14 +63,16 @@ export function ProfileFeatureCard() {
 
   const { photo } = draft
   const change = (part: Partial<Draft>) => setDraft((current) => ({ ...current, ...part }))
+  const left = unfinished(draft)
+  const next = left[0]
   const field = (part: Part) => ({
-    dim: !!active && active !== part,
+    // What is done stays bright. Only the parts still to come step back.
+    dim: !!active && active !== part && left.includes(part),
     onBlur: () => setActive((current) => (current === part ? null : current)),
     onFocus: () => setActive(part),
     onPhoto: !!draft.photo,
     writing: active === part,
   })
-  const next = missing(draft)
   const size = nameSize(draft.name)
 
   const pick = async () => {
@@ -182,7 +184,13 @@ export function ProfileFeatureCard() {
               textContentType="givenName"
               value={draft.name}
             />
-            <View style={{ marginTop: ageDrop(size) }}>
+            {/* A tap picks the whole age. In a number this small the cursor would often land in front of it. */}
+            <Pressable
+              accessible={false}
+              hitSlop={16}
+              onPress={() => age.current?.focus()}
+              style={{ marginTop: ageDrop(size) }}
+            >
               <ProfileUiField
                 input={age}
                 {...field('age')}
@@ -191,10 +199,12 @@ export function ProfileFeatureCard() {
                 maxLength={3}
                 onChangeText={(text) => change({ age: text.replace(/\D/g, '') })}
                 placeholder="Age"
+                pointerEvents="none"
+                selectTextOnFocus
                 text={styles.age}
                 value={draft.age}
               />
-            </View>
+            </Pressable>
           </View>
           <ProfileUiField
             input={bio}
