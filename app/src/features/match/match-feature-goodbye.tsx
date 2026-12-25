@@ -11,6 +11,7 @@ import { UiIcon } from '@/ui/ui-icon'
 import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
 import { UiScreen } from '@/ui/ui-screen'
+import { useToast } from '@/ui/ui-toast'
 
 import { useMatches } from './data-access/match-provider'
 import { chatWith, RULE, YOU } from './util/match-book'
@@ -20,6 +21,7 @@ const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, tru
 
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const router = useRouter()
+  const toast = useToast()
   const { book, goodbye, now } = useMatches()
   const [note, setNote] = useState(NOTES[0])
   const person = personOf(personId)
@@ -29,6 +31,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const send = () => {
     router.dismissTo('/chats')
     goodbye(personId, note)
+    toast({ detail: bothBack(RULE), title: `Goodbye sent to ${person.name}` })
   }
 
   return (

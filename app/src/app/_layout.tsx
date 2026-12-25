@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { MatchProvider } from '@/features/match/data-access/match-provider'
 import { color } from '@/ui/theme'
+import { UiToastProvider } from '@/ui/ui-toast'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -29,10 +30,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <MatchProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
-          <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
-        </Stack>
+        <UiToastProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
+            <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
+          </Stack>
+        </UiToastProvider>
       </MatchProvider>
     </GestureHandlerRootView>
   )
