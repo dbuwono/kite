@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler'
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
   interpolate,
@@ -24,7 +24,6 @@ import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
 
 import { DiscoverUiHint } from './discover-ui-hint'
-import { DiscoverUiStory } from './discover-ui-story'
 
 export type Choice = 'like' | 'pass'
 
@@ -32,11 +31,10 @@ type Props = {
   /** How far the front card is on its way out, 0 to 1. The front card writes it, the one behind follows it. */
   away: SharedValue<number>
   front: boolean
-  /** The height of the card, which the photo fills before you scroll. */
-  height: number
   /** Leans the card each way once, to show that it moves. */
   nudge: boolean
   onChoose: (choice: Choice) => void
+  onMore: () => void
   person: Person
 }
 
@@ -44,19 +42,16 @@ type Props = {
 const FAR = 110
 const FAST = 800
 const NUDGE = 56
-// How much of the photo stays in view above the story.
-const PEEK = 120
 
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
-/** One person. Throw the card right to like them, left to pass, or scroll up to read more. */
-export function DiscoverUiCard({ away, front, height, nudge, onChoose, person }: Props) {
+/** One person. Throw the card right to like them, left to pass. */
+export function DiscoverUiCard({ away, front, nudge, onChoose, onMore, person }: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
   const x = useSharedValue(0)
   const y = useSharedValue(0)
   const leaning = front && nudge && !still
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
 
   // Lean each way once, so people see that the card moves and what each side means.
   useEffect(() => {
@@ -81,7 +76,7 @@ export function DiscoverUiCard({ away, front, height, nudge, onChoose, person }:
   const pan = usePanGesture({
     activeOffsetX: [-10, 10],
     enabled: front,
-    // Up and down belongs to the story.
+    // Up and down scrolls the page.
     failOffsetY: [-14, 14],
     onUpdate: (event) => {
       'worklet'
@@ -138,55 +133,40 @@ export function DiscoverUiCard({ away, front, height, nudge, onChoose, person }:
         onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
         style={[styles.card, place]}
       >
-        <ScrollView
-          bounces={false}
-          overScrollMode="never"
-          ref={scroll}
-          scrollEnabled={front}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ height }}>
-            <UiPhoto alt="" focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
-            <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
-              <Defs>
-                <LinearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
-                  <Stop offset="0.45" stopColor={color.ink} stopOpacity={0} />
-                  <Stop offset="0.68" stopColor={color.ink} stopOpacity={0.6} />
-                  <Stop offset="1" stopColor={color.ink} stopOpacity={0.92} />
-                </LinearGradient>
-              </Defs>
-              <Rect fill="url(#shade)" height="100%" width="100%" />
-            </Svg>
-            <View style={[styles.chip, styles.rate]}>
-              <UiKite size={20} />
-              <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
-            </View>
-            <View style={styles.about}>
-              <View style={styles.chip}>
-                <UiIcon color={color.white} name="pin" size={16} />
-                <Text style={styles.chipText}>{person.distance}</Text>
-              </View>
-              <View style={styles.nameRow}>
-                <Text maxFontSizeMultiplier={1.2} style={styles.name}>
-                  {person.name}
-                </Text>
-                <Text maxFontSizeMultiplier={1.2} style={styles.age}>
-                  {person.age}
-                </Text>
-                <Pressable
-                  hitSlop={8}
-                  onPress={() => scroll.current?.scrollTo({ animated: !still, y: height - PEEK })}
-                  style={styles.more}
-                >
-                  <UiIcon color={color.white} name="up" size={22} />
-                </Pressable>
-              </View>
-              <Text style={styles.bio}>{person.bio}</Text>
-              <DiscoverUiHint />
-            </View>
+        <UiPhoto alt="" focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
+        <Svg height="100%" pointerEvents="none" style={StyleSheet.absoluteFill} width="100%">
+          <Defs>
+            <LinearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
+              <Stop offset="0.45" stopColor={color.ink} stopOpacity={0} />
+              <Stop offset="0.68" stopColor={color.ink} stopOpacity={0.6} />
+              <Stop offset="1" stopColor={color.ink} stopOpacity={0.92} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="url(#shade)" height="100%" width="100%" />
+        </Svg>
+        <View style={[styles.chip, styles.rate]}>
+          <UiKite size={20} />
+          <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
+        </View>
+        <View style={styles.about}>
+          <View style={styles.chip}>
+            <UiIcon color={color.white} name="pin" size={16} />
+            <Text style={styles.chipText}>{person.distance}</Text>
           </View>
-          <DiscoverUiStory person={person} />
-        </ScrollView>
+          <View style={styles.nameRow}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.name}>
+              {person.name}
+            </Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.age}>
+              {person.age}
+            </Text>
+            <Pressable hitSlop={8} onPress={onMore} style={styles.more}>
+              <UiIcon color={color.white} name="up" size={22} />
+            </Pressable>
+          </View>
+          <Text style={styles.bio}>{person.bio}</Text>
+          <DiscoverUiHint />
+        </View>
         <Stamp side={1} x={x}>
           <UiIcon color={color.white} name="heart" size={56} />
         </Stamp>
@@ -217,16 +197,7 @@ const styles = StyleSheet.create({
   about: { bottom: 26, left: 24, position: 'absolute', right: 24 },
   age: { color: color.white, fontFamily: font.heavy, fontSize: 26, marginTop: 10 },
   bio: { color: color.white, fontFamily: font.body, fontSize: 17, lineHeight: 23 },
-  card: {
-    backgroundColor: color.panel,
-    borderRadius: 40,
-    bottom: 0,
-    left: 0,
-    overflow: 'hidden',
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
+  card: { borderRadius: 40, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 },
   chip: {
     alignItems: 'center',
     alignSelf: 'flex-start',

@@ -1,7 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { useSharedValue } from 'react-native-reanimated'
+import Animated, {
+  interpolate,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useReducedMotion,
+  useScrollOffset,
+  useSharedValue,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
@@ -14,6 +21,12 @@ import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { DiscoverUiCard, type Choice } from './ui/discover-ui-card'
+import { DiscoverUiStory } from './ui/discover-ui-story'
+
+const HEADER = 60
+const GAP = 14
+// How much of the photo stays in view above the story.
+const PEEK = 200
 
 export function DiscoverFeature() {
   const insets = useSafeAreaInsets()
@@ -22,69 +35,98 @@ export function DiscoverFeature() {
   const { book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
-  const [height, setHeight] = useState(0)
+  const [page, setPage] = useState(0)
+  const still = useReducedMotion()
+  const scroll = useAnimatedRef<Animated.ScrollView>()
+  const offset = useScrollOffset(scroll)
 
   const unmatched = deck.filter((person) => !chatWith(book, person.id))
   const waiting = unmatched.filter((person) => !passed.includes(person.id))
   const [person, next] = waiting
   const away = useSharedValue(0)
 
+  const top = insets.top + 8
+  // Before you scroll, the card fills the page down to the tab bar.
+  const height = page - top - HEADER - GAP - tabBar
+
+  // The story starts under the glass tab bar, so it only shows once you scroll. It leaves with the card.
+  const story = useAnimatedStyle(() => ({
+    opacity: interpolate(offset.get(), [0, 90], [0, 1], 'clamp') * (1 - away.get()),
+  }))
+  const cover = useAnimatedStyle(() => ({ opacity: interpolate(offset.get(), [0, 20], [0, 1], 'clamp') }))
+
   const choose = (choice: Choice) => {
     if (!person) return
     setSwiped(true)
+    scroll.current?.scrollTo({ animated: !still, y: 0 })
     if (choice === 'like' && person.likesYou) router.push({ pathname: '/matched/[id]', params: { id: person.id } })
     else setPassed([...passed, person.id])
   }
 
   return (
-    <View style={[styles.screen, { paddingBottom: tabBar, paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.brand}>
-          Kite
-        </Text>
-        <Pressable
-          accessibilityLabel={`Your balance, ${usdc(book.balance)} USDC`}
-          accessibilityRole="button"
-          onPress={() => router.navigate('/you')}
-          style={styles.you}
-        >
-          <View style={styles.balance}>
-            <Text maxFontSizeMultiplier={1.2} style={styles.balanceText}>
-              {usdc(book.balance)} USDC
-            </Text>
-          </View>
-          <UiAvatar focus={you.focus} size={46} source={you.photo} />
-        </Pressable>
-      </View>
+    <View onLayout={({ nativeEvent }) => setPage(nativeEvent.layout.height)} style={styles.screen}>
+      <Animated.ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: top }]}
+        ref={scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.brand}>
+            Kite
+          </Text>
+          <Pressable
+            accessibilityLabel={`Your balance, ${usdc(book.balance)} USDC`}
+            accessibilityRole="button"
+            onPress={() => router.navigate('/you')}
+            style={styles.you}
+          >
+            <View style={styles.balance}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.balanceText}>
+                {usdc(book.balance)} USDC
+              </Text>
+            </View>
+            <UiAvatar focus={you.focus} size={46} source={you.photo} />
+          </Pressable>
+        </View>
 
-      {person ? (
-        <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)} style={styles.stack}>
-          {[next, person].map((shown) =>
-            shown && height ? (
-              <DiscoverUiCard
-                away={away}
-                front={shown === person}
-                height={height}
-                key={shown.id}
-                nudge={!swiped && shown === person}
-                onChoose={choose}
-                person={shown}
-              />
-            ) : null,
-          )}
-        </View>
-      ) : (
-        <View style={styles.empty}>
-          <UiKite size={120} />
-          <Text style={styles.emptyTitle}>That was everyone nearby</Text>
-          {unmatched.length ? <UiQuietButton onPress={() => setPassed([])} title="See them again" /> : null}
-        </View>
-      )}
+        {person ? (
+          <>
+            <View style={[styles.stack, { height }]}>
+              {[next, person].map((shown) =>
+                shown && page ? (
+                  <DiscoverUiCard
+                    away={away}
+                    front={shown === person}
+                    key={shown.id}
+                    nudge={!swiped && shown === person}
+                    onChoose={choose}
+                    onMore={() => scroll.current?.scrollTo({ animated: !still, y: HEADER + height - PEEK })}
+                    person={shown}
+                  />
+                ) : null,
+              )}
+            </View>
+            <Animated.View style={story}>
+              <DiscoverUiStory person={person} />
+            </Animated.View>
+          </>
+        ) : (
+          <View style={styles.empty}>
+            <UiKite size={120} />
+            <Text style={styles.emptyTitle}>That was everyone nearby</Text>
+            {unmatched.length ? <UiQuietButton onPress={() => setPassed([])} title="See them again" /> : null}
+          </View>
+        )}
+      </Animated.ScrollView>
+      <Animated.View pointerEvents="none" style={[styles.cover, { height: insets.top }, cover]} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  body: { flexGrow: 1 },
+  // Keeps the clock readable while the photo scrolls under it.
+  cover: { backgroundColor: color.ground, left: 0, position: 'absolute', right: 0, top: 0 },
   balance: {
     backgroundColor: color.panel,
     borderRadius: 17,
@@ -100,10 +142,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingBottom: 14,
+    height: HEADER,
+    paddingBottom: GAP,
     paddingHorizontal: 20,
   },
   screen: { backgroundColor: color.ground, flex: 1 },
-  stack: { flex: 1, marginBottom: 14, marginHorizontal: 20 },
+  stack: { marginHorizontal: 20 },
   you: { flexDirection: 'row', gap: 10 },
 })
