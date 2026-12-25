@@ -97,25 +97,32 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         throw new Error(`refusing a resource fee of ${sim.minResourceFee}`)
       const ready = rpc.assembleTransaction(tx, sim).build()
       ready.sign(payer)
-      let sent = await server.sendTransaction(ready)
-      for (let tries = 0; sent.status === 'TRY_AGAIN_LATER' && tries < 3; tries++) {
+      // A request that throws may still have delivered the transaction, so it is watched like a sent one.
+      const hash = Buffer.from(ready.hash()).toString('hex')
+      const deliver = () =>
+        server.sendTransaction(ready).then(
+          (r) => r.status,
+          () => 'PENDING' as const,
+        )
+      let status = await deliver()
+      for (let tries = 0; status === 'TRY_AGAIN_LATER' && tries < 3; tries++) {
         await new Promise((resolve) => setTimeout(resolve, 2000))
-        sent = await server.sendTransaction(ready)
+        status = await deliver()
       }
-      if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE')
-        throw new Error(`the network did not take the transaction: ${sent.status}`)
+      if (status !== 'PENDING' && status !== 'DUPLICATE')
+        throw new Error(`the network did not take the transaction: ${status}`)
       // Waits past the transaction's own expiry, so giving up here means it can no longer land.
       const giveUp = performance.now() + (VALID_SECONDS + 15) * 1000
       while (performance.now() < giveUp) {
         await new Promise((resolve) => setTimeout(resolve, 1000))
-        const done = await server.getTransaction(sent.hash).catch(() => null)
+        const done = await server.getTransaction(hash).catch(() => null)
         if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
         if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
-          throw new Error(`transaction ${sent.hash} ended as ${done.status}`)
+          throw new Error(`transaction ${hash} ended as ${done.status}`)
         const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
-        return { hash: sent.hash, result: typeof result === 'bigint' ? Number(result) : null }
+        return { hash, result: typeof result === 'bigint' ? Number(result) : null }
       }
-      throw new Error(`transaction ${sent.hash} did not land`)
+      throw new Error(`transaction ${hash} did not land`)
     })
 
   const account = (who: string) => new Address(who).toScVal()
@@ -136,7 +143,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     void (async () => {
       const { sim } = await simulate('get_match', [matchId(id)])
       const match = scValToNative(sim.result!.retval) as { a: string; b: string }
-      for (const who of [match.a, match.b]) if ((await owed(who)) > 0n) await send('withdraw', [account(who)])
+      // One person's payout failing must not stop the other's.
+      for (const who of [match.a, match.b])
+        await withdraw(who).catch((error) => error instanceof BadCall || console.error(error))
     })().catch(console.error)
 
   return {
