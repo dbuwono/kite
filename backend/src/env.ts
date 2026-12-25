@@ -17,13 +17,18 @@ const positive = (name: string, raw: string | undefined, fallback: number) => {
   return value
 }
 
+const testnetRpc = (network: string) => {
+  if (network !== 'testnet') throw new Error('STELLAR_RPC_URL must be set outside testnet')
+  return 'https://soroban-testnet.stellar.org'
+}
+
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env => {
   const network = source.STELLAR_NETWORK || 'testnet'
   if (network !== 'testnet' && network !== 'mainnet') throw new Error('STELLAR_NETWORK must be testnet or mainnet')
   return {
     port: positive('PORT', source.PORT, 8787),
     network,
-    rpcUrl: source.STELLAR_RPC_URL || 'https://soroban-testnet.stellar.org',
+    rpcUrl: source.STELLAR_RPC_URL || testnetRpc(network),
     contractId: source.KITE_CONTRACT_ID || null,
     tokenId: source.USDC_CONTRACT_ID || null,
     feePayerSecret: source.FEE_PAYER_SECRET || null,
