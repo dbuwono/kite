@@ -6,8 +6,8 @@ import { personOf } from '@/features/people/people'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
-import { UiIcon } from '@/ui/ui-icon'
 import { UiPhotoPair } from '@/ui/ui-photo-pair'
+import { UiRoundButton } from '@/ui/ui-round-button'
 import { UiScreen } from '@/ui/ui-screen'
 
 import { useMatches } from './data-access/match-provider'
@@ -25,11 +25,7 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
   return (
     <UiScreen
       footer={<UiButton label="Meet someone new" onPress={() => router.dismissTo('/')} title="Meet someone new" />}
-      header={
-        <UiButton height={46} label="Close" onPress={() => router.back()} style={styles.close} tone="plain">
-          <UiIcon color={color.ink} name="close" />
-        </UiButton>
-      }
+      header={<UiRoundButton icon="close" label="Close" onPress={() => router.back()} />}
     >
       <UiPhotoPair
         left={{ alt: 'You', ...me.face }}
@@ -47,7 +43,6 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
 }
 
 const styles = StyleSheet.create({
-  close: { width: 46 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 25, textAlign: 'center' },
   number: {
     color: color.ink,

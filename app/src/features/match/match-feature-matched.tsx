@@ -7,8 +7,8 @@ import { personOf } from '@/features/people/people'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
-import { UiIcon } from '@/ui/ui-icon'
 import { UiPhotoPair } from '@/ui/ui-photo-pair'
+import { UiRoundButton } from '@/ui/ui-round-button'
 import { UiScreen } from '@/ui/ui-screen'
 
 import { useMatches } from './data-access/match-provider'
@@ -48,11 +48,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
             <UiButton label="Deposit" onPress={() => router.dismissTo('/you')} title="Deposit" />
           )
         }
-        header={
-          <UiButton height={46} label="Not now" onPress={() => router.back()} style={styles.close} tone="plain">
-            <UiIcon color={color.ink} name="close" />
-          </UiButton>
-        }
+        header={<UiRoundButton icon="close" label="Not now" onPress={() => router.back()} />}
       >
         {still ? <UiPhotoPair left={left} right={right} /> : <MatchUiPair left={left} right={right} />}
         <MatchUiTitle still={still}>You matched!</MatchUiTitle>
@@ -67,7 +63,6 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
 }
 
 const styles = StyleSheet.create({
-  close: { width: 46 },
   page: { flex: 1 },
   short: { color: color.redShade, fontFamily: font.bold, fontSize: 17, marginTop: 14, textAlign: 'center' },
   terms: {

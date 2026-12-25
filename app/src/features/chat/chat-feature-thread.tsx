@@ -12,6 +12,7 @@ import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiIcon } from '@/ui/ui-icon'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { UiRoundButton } from '@/ui/ui-round-button'
 import { UiTextButton } from '@/ui/ui-text-button'
 
 import { ChatUiProgress } from './ui/chat-ui-progress'
@@ -56,15 +57,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
       style={[styles.screen, { paddingTop: insets.top + 8 }]}
     >
       <View style={styles.header}>
-        <UiButton
-          height={46}
-          label="Back to chats"
-          onPress={() => router.dismissTo('/chats')}
-          style={styles.back}
-          tone="plain"
-        >
-          <UiIcon color={color.ink} name="back" />
-        </UiButton>
+        <UiRoundButton icon="back" label="Back to chats" onPress={() => router.dismissTo('/chats')} />
         <Text accessibilityRole="header" numberOfLines={1} style={styles.name}>
           {person.name}
         </Text>
