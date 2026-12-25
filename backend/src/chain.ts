@@ -63,7 +63,7 @@ export const mustBeApprovedBy = (entry: xdr.SorobanAuthorizationEntry, who: stri
     throw new BadCall('the approval is not from the person making the call')
 }
 
-type Server = Pick<rpc.Server, 'getAccount' | 'simulateTransaction' | 'sendTransaction' | 'pollTransaction'>
+type Server = Pick<rpc.Server, 'getAccount' | 'simulateTransaction' | 'sendTransaction' | 'getTransaction'>
 
 export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 })) => {
   if (!env.contractId || !env.feePayerSecret) return null
@@ -104,26 +104,40 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       }
       if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE')
         throw new Error(`the network did not take the transaction: ${sent.status}`)
-      // Polls past the transaction's own expiry, so "not found" here means it can no longer land.
-      const done = await server.pollTransaction(sent.hash, { attempts: VALID_SECONDS + 15 })
-      if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
-        throw new Error(`transaction ${sent.hash} ended as ${done.status}`)
-      const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
-      return { hash: sent.hash, result: typeof result === 'bigint' ? Number(result) : null }
+      // Waits past the transaction's own expiry, so giving up here means it can no longer land.
+      const giveUp = performance.now() + (VALID_SECONDS + 15) * 1000
+      while (performance.now() < giveUp) {
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        const done = await server.getTransaction(sent.hash).catch(() => null)
+        if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
+        if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+          throw new Error(`transaction ${sent.hash} ended as ${done.status}`)
+        const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
+        return { hash: sent.hash, result: typeof result === 'bigint' ? Number(result) : null }
+      }
+      throw new Error(`transaction ${sent.hash} did not land`)
     })
 
   const account = (who: string) => new Address(who).toScVal()
   const matchId = (id: number) => nativeToScVal(id, { type: 'u64' })
 
-  // Closing a match only credits the payouts, so collect them for both people. Nothing owed is refused for free.
-  const collect = async (id: number) => {
-    const { sim } = await simulate('get_match', [matchId(id)])
-    const match = scValToNative(sim.result!.retval) as { a: string; b: string }
-    for (const who of [match.a, match.b])
-      await send('withdraw', [account(who)]).catch((error) => {
-        if (!(error instanceof BadCall)) console.error(error)
-      })
+  const owed = async (who: string) => {
+    const { sim } = await simulate('owed', [account(who)])
+    return scValToNative(sim.result!.retval) as bigint
   }
+
+  const withdraw = async (who: string) => {
+    if ((await owed(who)) <= 0n) throw new BadCall('nothing is owed to this account')
+    return send('withdraw', [account(who)])
+  }
+
+  // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
+  const collect = (id: number) =>
+    void (async () => {
+      const { sim } = await simulate('get_match', [matchId(id)])
+      const match = scValToNative(sim.result!.retval) as { a: string; b: string }
+      for (const who of [match.a, match.b]) if ((await owed(who)) > 0n) await send('withdraw', [account(who)])
+    })().catch(console.error)
 
   return {
     /** Works out what the person has to approve. Nothing is sent and nothing is paid here. */
@@ -163,24 +177,21 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       })
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
       const sent = await send(call.method, args(call), [signed])
-      if (call.method === 'reply' || call.method === 'goodbye') await collect(call.id)
+      if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
       return sent
     },
 
     /** Anyone may settle a match whose clock ran out, so no approval is involved. */
     claim: async (id: number) => {
       const sent = await send('claim', [matchId(id)])
-      await collect(id)
+      collect(id)
       return sent
     },
 
     /** Sends `who` what the contract owes them. It can only go to `who`, so no approval. */
-    withdraw: (who: string) => send('withdraw', [account(who)]),
+    withdraw,
 
-    owed: async (who: string) => {
-      const { sim } = await simulate('owed', [account(who)])
-      return (scValToNative(sim.result!.retval) as bigint).toString()
-    },
+    owed: async (who: string) => (await owed(who)).toString(),
   }
 }
 

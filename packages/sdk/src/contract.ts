@@ -34,3 +34,8 @@ export type SubmitResponse = {
   /** The new match number after `open`, otherwise null. */
   result: number | null
 }
+
+/** What the contract still owes an account, in the token's smallest unit. Normally zero: the backend collects. */
+export type OwedResponse = { owed: string }
+
+export type WithdrawRequest = { who: string }

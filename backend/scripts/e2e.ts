@@ -37,6 +37,10 @@ const xlm = async (account: string) => {
 }
 
 const [A, B] = [a.publicKey(), b.publicKey()]
+const owed = async (who: string) => ((await (await app.request(`/owed/${who}`)).json()) as { owed: string }).owed
+const collected = async () => {
+  for (let tries = 0; tries < 30 && ((await owed(A)) !== '0' || (await owed(B)) !== '0'); tries++) await Bun.sleep(2000)
+}
 const before = await xlm(A)
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
 check((await xlm(A)) === before - env.stake, 'opening cost the person exactly the stake and no fee')
@@ -51,6 +55,7 @@ for (let turn = 0; turn < env.goal; turn++) {
   await act(b, { method: 'reply', who: B, id, turn })
   await act(a, { method: 'reply', who: A, id, turn })
 }
+await collected()
 check((await xlm(A)) === before, 'after the goal the person has every unit back')
 
 const silent = (await act(a, { method: 'open', who: A, other: B })).result!
@@ -62,5 +67,6 @@ check(
   (await post('/calls/claim', { id: silent })).status === 200,
   'a claim after the window is paid for by the backend',
 )
+await collected()
 check((await xlm(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
 check((await post('/calls/withdraw', { who: A })).status === 400, 'a withdrawal with nothing owed is refused')
