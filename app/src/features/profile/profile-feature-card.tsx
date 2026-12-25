@@ -102,7 +102,7 @@ export function ProfileFeatureCard() {
           headerStyle: { backgroundColor: color.ground },
           headerTintColor: color.ink,
           headerTitleStyle: { fontFamily: font.heavy, fontSize: 20 },
-          title: 'Your card',
+          title: 'About you',
         }}
       />
       <Stack.Toolbar placement="right">
