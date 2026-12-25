@@ -20,4 +20,6 @@ export const font = {
   body: 'BricolageGrotesque_500Medium',
   bold: 'BricolageGrotesque_700Bold',
   heavy: 'BricolageGrotesque_800ExtraBold',
+  /** Amounts and times that stand on their own. Numbers inside a sentence keep the font of the sentence. */
+  number: 'MonaSans_700Bold',
 }

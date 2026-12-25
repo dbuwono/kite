@@ -41,7 +41,7 @@ export function WalletUiRow({ amount, children, highlight, last, note, onPress, 
 }
 
 const styles = StyleSheet.create({
-  amount: { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -1 },
+  amount: { color: color.ink, fontFamily: font.number, fontSize: 30, letterSpacing: -1 },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
   highlight: { color: color.red },
   note: { color: color.muted, fontFamily: font.body, fontSize: 16, lineHeight: 21 },

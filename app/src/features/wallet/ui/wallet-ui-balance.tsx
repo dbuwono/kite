@@ -50,9 +50,9 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 22, maxWidth: 326, width: '100%' },
   amount: {
     color: color.ink,
-    fontFamily: font.heavy,
-    marginBottom: 6,
-    marginTop: 6,
+    fontFamily: font.number,
+    marginBottom: 1,
+    marginTop: 11,
     // The tight spacing also trims the last digit, so give it room.
     paddingRight: 6,
   },

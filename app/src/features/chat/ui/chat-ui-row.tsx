@@ -46,7 +46,7 @@ export function ChatUiRow({ chat, hours, last, onPress, person }: Props) {
 }
 
 const styles = StyleSheet.create({
-  amount: { color: color.ink, fontFamily: font.heavy, fontSize: 17 },
+  amount: { color: color.ink, fontFamily: font.number, fontSize: 17 },
   amountTurn: { color: color.red },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
   dot: { backgroundColor: color.red, borderRadius: 5, height: 10, width: 10 },

@@ -61,5 +61,5 @@ const styles = StyleSheet.create({
   selected: { color: color.ink },
   tab: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 6, height: 46, justifyContent: 'center' },
   title: { color: color.muted, fontFamily: font.bold, fontSize: 17 },
-  total: { color: color.muted, fontFamily: font.heavy, fontSize: 17 },
+  total: { color: color.muted, fontFamily: font.number, fontSize: 16 },
 })

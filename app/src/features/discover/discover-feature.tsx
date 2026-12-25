@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  balanceText: { color: color.ink, fontFamily: font.bold, fontSize: 17 },
+  balanceText: { color: color.ink, fontFamily: font.number, fontSize: 17 },
   brand: { color: color.ink, fontFamily: font.heavy, fontSize: 32, letterSpacing: -0.8 },
   empty: { alignItems: 'center', flex: 1, gap: 22, justifyContent: 'center', padding: 32 },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 28, letterSpacing: -0.6, textAlign: 'center' },

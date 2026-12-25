@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   amount: { alignItems: 'baseline', flexDirection: 'row', gap: 8, justifyContent: 'center' },
   close: { width: 46 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 25, textAlign: 'center' },
-  number: { color: color.ink, fontFamily: font.heavy, fontSize: 72, letterSpacing: -2, lineHeight: 88 },
+  number: { color: color.ink, fontFamily: font.number, fontSize: 72, letterSpacing: -2, lineHeight: 88 },
   title: {
     color: color.ink,
     fontFamily: font.heavy,
@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
     marginTop: 26,
     textAlign: 'center',
   },
-  unit: { color: color.ink, fontFamily: font.heavy, fontSize: 31, letterSpacing: -0.6 },
+  unit: { color: color.ink, fontFamily: font.number, fontSize: 31, letterSpacing: -0.6 },
 })
