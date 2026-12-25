@@ -16,9 +16,7 @@ export function WalletUiEntry({ amount, came, icon, last, onPress, title }: Prop
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={[styles.icon, came && styles.iconCame]}>
-        <UiIcon color={came ? color.green : color.red} name={icon} size={22} />
-      </View>
+      <UiIcon color={came ? color.green : color.red} name={icon} />
       <View style={[styles.line, !last && styles.divider]}>
         <Text numberOfLines={1} style={styles.title}>
           {title}
@@ -35,15 +33,6 @@ const styles = StyleSheet.create({
   amount: { color: color.ink, fontFamily: font.number, fontSize: 18, letterSpacing: -0.3 },
   came: { color: color.green },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
-  icon: {
-    alignItems: 'center',
-    backgroundColor: color.blush,
-    borderRadius: 14,
-    height: 40,
-    justifyContent: 'center',
-    width: 44,
-  },
-  iconCame: { backgroundColor: color.mint },
   line: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12, minHeight: 58 },
   pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 14 },
