@@ -1,8 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
 
 import { color, font } from '@/ui/theme'
-import { UiButton } from '@/ui/ui-button'
-import { UiIcon, type IconName } from '@/ui/ui-icon'
+import { UiGlassButton } from '@/ui/ui-glass-button'
 
 type Props = { amount: string; each: string; matches: number; onAdd: () => void; onWithdraw: () => void }
 
@@ -38,38 +37,14 @@ export function WalletUiBalance({ amount, each, matches, onAdd, onWithdraw }: Pr
           : `A match takes ${each}. Add some to meet someone new.`}
       </Text>
       <View style={styles.actions}>
-        <Action icon="plus" onPress={onAdd} title="Add" />
-        <Action icon="up" onPress={onWithdraw} title="Withdraw" tone="plain" />
+        <UiGlassButton icon="plus" label="Add USDC" onPress={onAdd} title="Add" />
+        <UiGlassButton icon="up" label="Withdraw USDC" onPress={onWithdraw} title="Withdraw" tone="plain" />
       </View>
     </View>
   )
 }
 
-type ActionProps = { icon: IconName; onPress: () => void; title: string; tone?: 'plain' }
-
-function Action({ icon, onPress, title, tone }: ActionProps) {
-  return (
-    <View style={styles.action}>
-      <UiButton height={68} label={`${title} USDC`} onPress={onPress} round tone={tone}>
-        <UiIcon color={tone ? color.ink : color.white} name={icon} size={30} />
-      </UiButton>
-      <Text
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        maxFontSizeMultiplier={1.2}
-        numberOfLines={1}
-        style={styles.actionTitle}
-      >
-        {title}
-      </Text>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
-  // Both columns are as wide as the longer word, so the two circles sit evenly around the middle.
-  action: { alignItems: 'center', gap: 8, width: 112 },
-  actionTitle: { color: color.ink, fontFamily: font.bold, fontSize: 17 },
   actions: { flexDirection: 'row', marginTop: 24 },
   amount: {
     color: color.ink,
