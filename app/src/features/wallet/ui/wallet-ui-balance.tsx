@@ -10,7 +10,7 @@ type Props = { amount: string; each: string; matches: number; onDeposit: () => v
 const ROOM = 326
 const DIGIT = 0.63
 
-const sizeOf = (text: string) => Math.min(132, Math.floor(ROOM / (text.length * DIGIT)))
+const sizeOf = (text: string) => Math.min(80, Math.floor(ROOM / (text.length * DIGIT)))
 
 /** The money you can use now, what it buys, and the two ways to move it. */
 export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }: Props) {
@@ -29,11 +29,7 @@ export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }
         accessibilityRole="header"
         maxFontSizeMultiplier={1}
         numberOfLines={1}
-        style={[
-          styles.amount,
-          size < 100 && styles.long,
-          { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.05) },
-        ]}
+        style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03, lineHeight: Math.round(size * 1.05) }]}
       >
         {dollars}
       </Text>
@@ -55,7 +51,8 @@ const styles = StyleSheet.create({
   amount: {
     color: color.ink,
     fontFamily: font.heavy,
-    marginBottom: -4,
+    marginBottom: 6,
+    marginTop: 6,
     // The tight spacing also trims the last digit, so give it room.
     paddingRight: 6,
   },
@@ -63,5 +60,4 @@ const styles = StyleSheet.create({
   art: { aspectRatio: 2, marginTop: -20 },
   box: { alignItems: 'center' },
   line: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 24, textAlign: 'center' },
-  long: { marginBottom: 8, marginTop: 10 },
 })
