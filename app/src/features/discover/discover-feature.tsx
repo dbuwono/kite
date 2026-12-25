@@ -83,9 +83,12 @@ export function DiscoverFeature() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={screenTitle}>
-            Kite
-          </Text>
+          <View style={styles.brand}>
+            <UiKite size={38} />
+            <Text accessibilityRole="header" style={screenTitle}>
+              Kite
+            </Text>
+          </View>
           <Pressable
             accessibilityLabel={`Your balance, $${usdc(book.balance)}`}
             accessibilityRole="button"
@@ -138,6 +141,7 @@ export function DiscoverFeature() {
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1 },
+  brand: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   // Keeps the clock readable while the photo scrolls under it.
   cover: { backgroundColor: color.ground, left: 0, position: 'absolute', right: 0, top: 0 },
   balance: { color: color.ink, fontFamily: font.number, fontSize: 21, letterSpacing: -0.4 },
