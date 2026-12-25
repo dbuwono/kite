@@ -102,7 +102,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const deliver = () =>
         server.sendTransaction(ready).then(
           (r) => r.status,
-          () => 'PENDING' as const,
+          (error) => (console.error(error), 'PENDING' as const),
         )
       let status = await deliver()
       for (let tries = 0; status === 'TRY_AGAIN_LATER' && tries < 3; tries++) {
@@ -144,8 +144,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const { sim } = await simulate('get_match', [matchId(id)])
       const match = scValToNative(sim.result!.retval) as { a: string; b: string }
       // One person's payout failing must not stop the other's.
-      for (const who of [match.a, match.b])
-        await withdraw(who).catch((error) => error instanceof BadCall || console.error(error))
+      const payOut = async (who: string) => (await owed(who)) > 0n && send('withdraw', [account(who)])
+      for (const who of [match.a, match.b]) await payOut(who).catch(console.error)
     })().catch(console.error)
 
   return {
