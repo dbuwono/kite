@@ -28,7 +28,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { blurOf, book, joinMatch } = useMatches()
+  const { blurOf, book, joining, joinMatch } = useMatches()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
@@ -36,14 +36,14 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const enough = book.balance >= RULE.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
-  const label = `Say hi to ${person.name}`
+  const label = joining ? 'Putting in your stake…' : `Say hi to ${person.name}`
 
   return (
     <View style={styles.page}>
       <UiScreen
         footer={
           enough ? (
-            <UiButton label={label} onPress={() => joinMatch(personId)} title={label} />
+            <UiButton disabled={joining} label={label} onPress={() => joinMatch(personId)} title={label} />
           ) : (
             <UiButton label="Deposit" onPress={() => router.dismissTo('/you')} title="Deposit" />
           )

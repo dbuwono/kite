@@ -1,0 +1,42 @@
+import type {
+  AccountResponse,
+  Call,
+  ConfigResponse,
+  MatchResponse,
+  NudgeResponse,
+  PrepareResponse,
+  SetupResponse,
+  SetupSubmitRequest,
+  SubmitRequest,
+  SubmitResponse,
+} from '@kite/sdk'
+
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787'
+
+/** The backend understood the request and said no. Its words are safe to show. */
+export class Refused extends Error {}
+
+const ask = async <T>(path: string, body?: unknown): Promise<T> => {
+  const res = await fetch(
+    `${BASE}${path}`,
+    body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) },
+  )
+  const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+  if (res.ok && answer) return answer
+  const words = answer?.error ?? `the backend answered ${res.status}`
+  throw res.status === 400 ? new Refused(words) : new Error(words)
+}
+
+export const api = {
+  config: () => ask<ConfigResponse>('/config'),
+  account: (who: string) => ask<AccountResponse>(`/accounts/${who}`),
+  match: (id: number) => ask<MatchResponse>(`/matches/${id}`),
+  setupPrepare: (who: string) => ask<SetupResponse>('/setup/prepare', { who }),
+  setupSubmit: (body: SetupSubmitRequest) => ask<SubmitResponse>('/setup/submit', body),
+  prepare: (call: Call) => ask<PrepareResponse>('/calls/prepare', call),
+  submit: (body: SubmitRequest) => ask<SubmitResponse>('/calls/submit', body),
+  claim: (id: number) => ask<SubmitResponse>('/calls/claim', { id }),
+  houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
+  faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
+  nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),
+}

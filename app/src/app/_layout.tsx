@@ -7,9 +7,10 @@ import { isLiquidGlassAvailable } from 'expo-glass-effect'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
+import { AccountProvider, useAccount } from '@/features/account/account-provider'
 import { MatchProvider } from '@/features/match/data-access/match-provider'
 import { ProfileProvider, useProfile } from '@/features/profile/data-access/profile-provider'
 import { color } from '@/ui/theme'
@@ -33,24 +34,37 @@ export default function RootLayout() {
   if (!ready) return null
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ProfileProvider>
-        <MatchProvider>
+      <AccountProvider>
+        <ProfileProvider>
           <UiToastProvider>
-            <StatusBar style="dark" />
-            <Screens />
+            <Matches>
+              <StatusBar style="dark" />
+              <Screens />
+            </Matches>
           </UiToastProvider>
-        </MatchProvider>
-      </ProfileProvider>
+        </ProfileProvider>
+      </AccountProvider>
     </GestureHandlerRootView>
   )
 }
 
-/** Your own card comes first. Everything else opens once it is made. */
+/** A new account starts with its own chats and money, never the last person's. */
+function Matches({ children }: { children: ReactNode }) {
+  const { address } = useAccount()
+  return <MatchProvider key={address ?? 'nobody'}>{children}</MatchProvider>
+}
+
+/** Sign in first, then your own card. Everything else opens once both are done. */
 function Screens() {
   const { profile } = useProfile()
+  const { address, ready } = useAccount()
+  if (!ready) return null
   return (
     <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
-      <Stack.Protected guard={!!profile}>
+      <Stack.Protected guard={!address}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!address && !!profile}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="vanished/[id]" />
@@ -67,7 +81,9 @@ function Screens() {
           }}
         />
       </Stack.Protected>
-      <Stack.Screen name="card" />
+      <Stack.Protected guard={!!address}>
+        <Stack.Screen name="card" />
+      </Stack.Protected>
     </Stack>
   )
 }

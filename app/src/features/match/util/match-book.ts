@@ -8,7 +8,8 @@ export const YOU: Side = 'b'
 
 export type Message = { from: Side; text: string }
 
-export type Chat = { personId: string; match: Match; messages: Message[] }
+/** `id` is the match number on the chain. Sample chats have none. */
+export type Chat = { personId: string; id?: number; match: Match; messages: Message[] }
 
 /** One time your money moved. `held` and `deposit` say it all; the other three are the ways a stake comes back. */
 export type Entry =
@@ -93,4 +94,12 @@ export const sayGoodbye = (book: Book, personId: string, text: string, now: numb
     history: [{ kind: 'goodbye', amount, personId }, ...next.history],
     record: { ...next.record, goodbyes: next.record.goodbyes + 1 },
   }
+}
+
+/** What a closed match did to your money, or null while it is open or when you lost your stake. */
+export const outcome = (match: Match, personId: string, rule: Rule): Entry | null => {
+  const amount = payout(match, rule)[YOU]
+  if (match.state === 'returned') return { kind: 'keptGoing', amount, personId }
+  if (match.state === 'ended') return { kind: 'goodbye', amount, personId }
+  return match.state === 'forfeited' && amount > 0n ? { kind: 'wentQuiet', amount, personId } : null
 }

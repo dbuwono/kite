@@ -1,0 +1,118 @@
+import { useLoginWithEmail, useLoginWithOAuth } from '@privy-io/expo'
+import { useState } from 'react'
+import { StyleSheet, Text, TextInput, View } from 'react-native'
+
+import { color, font, screenTitle } from '@/ui/theme'
+import { UiButton } from '@/ui/ui-button'
+import { UiKite } from '@/ui/ui-kite'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { UiScreen } from '@/ui/ui-screen'
+
+import { useAccount } from './account-provider'
+
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export function AccountFeatureLogin() {
+  const { logout, problem, signedIn } = useAccount()
+  const { loginWithCode, sendCode } = useLoginWithEmail()
+  const google = useLoginWithOAuth()
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const run = (job: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(null)
+    job()
+      .catch((e) => setError(words(e)))
+      .finally(() => setBusy(false))
+  }
+
+  if (signedIn)
+    return (
+      <UiScreen footer={problem ? <UiQuietButton onPress={logout} title="Start again" /> : null}>
+        <View style={styles.body}>
+          <UiKite size={72} />
+          <Text style={[screenTitle, styles.title]}>{problem ? 'That did not work' : 'Getting your wallet ready'}</Text>
+          <Text style={styles.line}>{problem ?? 'This takes a few seconds the first time.'}</Text>
+        </View>
+      </UiScreen>
+    )
+
+  return (
+    <UiScreen
+      footer={
+        <View style={styles.actions}>
+          {sent ? (
+            <UiButton
+              disabled={busy || code.length < 6}
+              label="Sign in"
+              onPress={() => run(() => loginWithCode({ code, email }))}
+              title="Sign in"
+            />
+          ) : (
+            <UiButton
+              disabled={busy || !email.includes('@')}
+              label="Email me a code"
+              onPress={() => run(async () => setSent((await sendCode({ email })).success))}
+              title="Email me a code"
+            />
+          )}
+          <UiQuietButton onPress={() => run(() => google.login({ provider: 'google' }))} title="Continue with Google" />
+        </View>
+      }
+    >
+      <View style={styles.body}>
+        <UiKite size={72} />
+        <Text style={[screenTitle, styles.title]}>Kite</Text>
+        <Text style={styles.line}>Sign in to meet people who reply.</Text>
+        <TextInput
+          accessibilityLabel="Your email"
+          autoCapitalize="none"
+          autoComplete="email"
+          editable={!sent}
+          keyboardType="email-address"
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          placeholderTextColor={color.hint}
+          style={styles.field}
+          value={email}
+        />
+        {sent ? (
+          <TextInput
+            accessibilityLabel="The code from your email"
+            autoFocus
+            keyboardType="number-pad"
+            maxLength={6}
+            onChangeText={setCode}
+            placeholder="6-digit code"
+            placeholderTextColor={color.hint}
+            style={styles.field}
+            value={code}
+          />
+        ) : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+      </View>
+    </UiScreen>
+  )
+}
+
+const styles = StyleSheet.create({
+  actions: { gap: 10 },
+  body: { alignItems: 'center', flex: 1, gap: 14, justifyContent: 'center', paddingHorizontal: 28 },
+  error: { color: color.redShade, fontFamily: font.body, fontSize: 15, textAlign: 'center' },
+  field: {
+    alignSelf: 'stretch',
+    backgroundColor: color.panel,
+    borderRadius: 18,
+    color: color.ink,
+    fontFamily: font.body,
+    fontSize: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  line: { color: color.muted, fontFamily: font.body, fontSize: 17, textAlign: 'center' },
+  title: { marginTop: 4 },
+})
