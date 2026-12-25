@@ -32,12 +32,15 @@ export function ProfileUiHint({ active, draft }: { active: Part | null; draft: D
       </Text>
       <View style={styles.marks}>
         {PARTS.map((each) => (
-          <Animated.View key={each} style={[styles.mark, !left.includes(each) && styles.done]} />
+          <Animated.View key={each} style={[styles.mark, tint, !left.includes(each) && styles.done]} />
         ))}
       </View>
     </View>
   )
 }
+
+// Kept out of the style sheet, whose types do not know transitions.
+const tint = { transitionDuration: 250, transitionProperty: 'backgroundColor' } as const
 
 const styles = StyleSheet.create({
   done: { backgroundColor: color.red },
@@ -45,8 +48,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.panelShade,
     borderRadius: 2.5,
     height: 5,
-    transitionDuration: 250,
-    transitionProperty: 'backgroundColor',
     width: 16,
   },
   marks: { flexDirection: 'row', gap: 4 },

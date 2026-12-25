@@ -25,7 +25,7 @@ type Props = Omit<TextInputProps, 'placeholder' | 'style' | 'value'> & {
 export function ProfileUiField({ dim, input, label, onPhoto, placeholder, text, value, writing, ...rest }: Props) {
   const hint = onPhoto ? styles.hintOnPhoto : styles.hint
   return (
-    <Animated.View style={[styles.box, dim && styles.dim]}>
+    <Animated.View style={[styles.box, fade, dim && styles.dim]}>
       <Text
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -50,8 +50,11 @@ export function ProfileUiField({ dim, input, label, onPhoto, placeholder, text, 
   )
 }
 
+// Kept out of the style sheet, whose types do not know transitions.
+const fade = { transitionDuration: 200, transitionProperty: 'opacity' } as const
+
 const styles = StyleSheet.create({
-  box: { flexShrink: 1, justifyContent: 'center', transitionDuration: 200, transitionProperty: 'opacity' },
+  box: { flexShrink: 1, justifyContent: 'center' },
   clear: { marginLeft: 7 },
   dim: { opacity: 0.3 },
   hint: { color: color.hint },
