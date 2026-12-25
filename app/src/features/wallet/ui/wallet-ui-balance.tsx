@@ -23,10 +23,12 @@ export function WalletUiBalance({ amount, each, matches, onDeposit, onWithdraw }
         source={require('@/assets/images/wallet.webp') as number}
         style={[styles.art, { marginBottom: width * -0.045, width }]}
       />
-      <Text accessibilityRole="header" style={styles.label}>
-        Ready to use
-      </Text>
-      <View accessibilityLabel={`${amount} USDC`} accessible style={[styles.money, size < 100 && styles.long]}>
+      <View
+        accessibilityLabel={`${amount} USDC ready to use`}
+        accessibilityRole="header"
+        accessible
+        style={[styles.money, size < 100 && styles.long]}
+      >
         <Text
           maxFontSizeMultiplier={1}
           numberOfLines={1}
@@ -62,7 +64,6 @@ const styles = StyleSheet.create({
   // Runs from edge to edge. Its top is empty, so it reaches up to the clock.
   art: { aspectRatio: 2, marginTop: -20 },
   box: { alignItems: 'center' },
-  label: { color: color.muted, fontFamily: font.bold, fontSize: 19, letterSpacing: -0.2 },
   line: { color: color.muted, fontFamily: font.body, fontSize: 18, lineHeight: 24, textAlign: 'center' },
   long: { marginBottom: 8, marginTop: 10 },
   money: { alignItems: 'baseline', flexDirection: 'row', gap: 2, marginBottom: -12 },
