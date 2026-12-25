@@ -68,6 +68,8 @@ if (env.usdcIssuer) {
     const funded = (await get(`/accounts/${who}`)).balance
     check(funded === (env.stake * 5n).toString(), `the balance reads five stakes (${funded})`)
     check((await post('/house/faucet', { who })).status === 400, 'no second helping of test money')
+    const poor = await post('/house/open', { who: Keypair.random().publicKey() })
+    check(poor.status === 400, 'a sample person does not stake against an account with no money')
     const liked = (await post('/house/open', { who })).body.result as number
     check(Number.isInteger(liked), `a sample person opened match ${liked}`)
     check((await post('/house/open', { who })).status === 400, 'one sample person waits at a time')
