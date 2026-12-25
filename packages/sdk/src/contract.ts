@@ -39,3 +39,13 @@ export type SubmitResponse = {
 export type OwedResponse = { owed: string }
 
 export type WithdrawRequest = { who: string }
+
+/** The transaction that gives a new person an account and a USDC trustline, with the backend lending the reserves. */
+export type SetupResponse = {
+  /** The transaction, base64 XDR, already signed by the backend. Send it back unchanged. */
+  tx: string
+  /** The 32 bytes to sign with the person's ed25519 key, as hex. */
+  payload: string
+}
+
+export type SetupSubmitRequest = { who: string; tx: string; signature: string }
