@@ -15,7 +15,7 @@ import {
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk'
-import type { Call, PrepareResponse, SetupResponse, SubmitResponse } from '@kite/sdk'
+import type { AccountResponse, Call, MatchResponse, PrepareResponse, SetupResponse, SubmitResponse } from '@kite/sdk'
 
 import type { Env } from './env'
 
@@ -92,10 +92,11 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     return run
   }
 
-  const simulate = async (method: string, values: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) => {
+  type Auth = xdr.SorobanAuthorizationEntry[]
+  const simulate = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) => {
     const source = await server.getAccount(payer.publicKey())
     const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
-      .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args: values, auth }))
+      .addOperation(Operation.invokeContractFunction({ contract, function: method, args: values, auth }))
       .setTimeout(VALID_SECONDS)
       .build()
     const sim = await server.simulateTransaction(tx)
@@ -132,9 +133,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     throw new Error(`transaction ${hash} did not land`)
   }
 
-  const send = (method: string, values: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) =>
+  const send = (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) =>
     oneAtATime(async () => {
-      const { tx, sim } = await simulate(method, values, auth)
+      const { tx, sim } = await simulate(method, values, auth, contract)
       if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE)
         throw new Error(`refusing a resource fee of ${sim.minResourceFee}`)
       const ready = rpc.assembleTransaction(tx, sim).build()
@@ -167,6 +168,58 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const withdraw = async (who: string) => {
     if ((await owed(who)) <= 0n) throw new BadCall('nothing is owed to this account')
     return send('withdraw', [account(who)])
+  }
+
+  const read = async <T>(method: string, values: xdr.ScVal[] = [], contract = contractId) =>
+    scValToNative((await simulate(method, values, undefined, contract)).sim.result!.retval) as T
+
+  // The contract is the authority on its own rule, so it is asked once instead of trusting the environment.
+  let asked: Promise<{ token: string; stake: bigint; window: bigint; goal: number }> | null = null
+  const rule = () =>
+    (asked ??= read<Awaited<NonNullable<typeof asked>>>('config').catch((e) => ((asked = null), Promise.reject(e))))
+
+  const match = async (id: number): Promise<MatchResponse> => {
+    const m = await read<Record<string, unknown>>('get_match', [matchId(id)])
+    const state = String(Array.isArray(m.state) ? m.state[0] : m.state).toLowerCase() as MatchResponse['state']
+    return {
+      id,
+      a: m.a as string,
+      b: m.b as string,
+      state,
+      turn: m.turn_a ? 'a' : 'b',
+      deadline: Number(m.deadline),
+      repliesA: m.replies_a as number,
+      repliesB: m.replies_b as number,
+    }
+  }
+
+  // An account that does not exist yet has no balance to read, which the token reports as a refusal.
+  const balance = async (who: string) =>
+    read<bigint>('balance', [account(who)], (await rule()).token).catch((e) =>
+      e instanceof BadCall ? 0n : Promise.reject(e),
+    )
+
+  // The house plays the sample people and hands out test money. It signs its own approvals here.
+  const house = env.houseSecret ? Keypair.fromSecret(env.houseSecret) : null
+  // As the source account its stake could be spent by an approval that names nobody, so it must not be the fee payer.
+  if (house?.publicKey() === payer.publicKey()) throw new Error('HOUSE_SECRET must not be the fee payer')
+  const asHouse = async (method: string, values: xdr.ScVal[], contract = contractId) => {
+    if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
+    const { sim } = await simulate(method, values, undefined, contract)
+    const entry = sim.result?.auth?.[0]
+    if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
+    mustBeApprovedBy(entry, house.publicKey())
+    const signed = await authorizeEntry(entry, house, sim.latestLedger + APPROVAL_LEDGERS, passphrase)
+    return send(method, values, [signed], contract)
+  }
+  // ponytail: kept in memory, so a restart forgets who is waiting. Move to storage with the first database.
+  const waiting = new Map<string, number>()
+
+  /** The sample person answers when the clock is on them. Anyone may ask; it does nothing otherwise. */
+  const nudge = async (id: number) => {
+    const m = await match(id)
+    if (!house || m.a !== house.publicKey() || m.state !== 'open' || m.turn !== 'a') return null
+    return asHouse('reply', [matchId(id), account(m.a), nativeToScVal(m.repliesA, { type: 'u32' })])
   }
 
   // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
@@ -218,6 +271,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
       const sent = await send(call.method, args(call), [signed])
       if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
+      if (call.method === 'reply') nudge(call.id).catch(console.error)
       return sent
     },
 
@@ -232,6 +286,48 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     withdraw,
 
     owed: async (who: string) => (await owed(who)).toString(),
+
+    rule,
+    match,
+
+    account: async (who: string): Promise<AccountResponse> => {
+      const record = await read<{ kept_going: number; goodbyes: number; vanished: number }>('record', [account(who)])
+      const need = usdc ? await missing(who, usdc) : null
+      return {
+        balance: (await balance(who)).toString(),
+        owed: (await owed(who)).toString(),
+        ready: need ? !need.account && !need.trustline : null,
+        record: { keptGoing: record.kept_going, goodbyes: record.goodbyes, vanished: record.vanished },
+      }
+    },
+
+    /** A sample person likes `who` back and puts in the first stake. `who` joins like any other match. */
+    houseOpen: async (who: string) => {
+      if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
+      if (who === house.publicKey()) throw new BadCall('who must be someone else')
+      const before = waiting.get(who)
+      if (before !== undefined && (await match(before)).state === 'waiting')
+        throw new BadCall('a sample person is already waiting for this account')
+      const sent = await asHouse('open', [account(house.publicKey()), account(who)])
+      if (sent.result !== null) waiting.set(who, sent.result)
+      return sent
+    },
+
+    nudge: async (id: number) => (await nudge(id)) ?? { hash: null, result: null },
+
+    /** Test money for a new person. Never on mainnet, and never to an account that already has enough to play. */
+    faucet: async (who: string) => {
+      if (env.network !== 'testnet') throw new BadCall('test money exists only on testnet')
+      if (!house) throw new BadCall('test money is off: set HOUSE_SECRET')
+      const { token, stake } = await rule()
+      const amount = stake * 5n
+      if ((await balance(who)) >= amount) throw new BadCall('this account already has test money')
+      return asHouse(
+        'transfer',
+        [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })],
+        token,
+      )
+    },
 
     /** Builds the one transaction that lets `who` hold USDC, with the backend lending both reserves. */
     prepareSetup: async (who: string): Promise<SetupResponse> => {

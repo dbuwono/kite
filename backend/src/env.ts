@@ -8,6 +8,8 @@ export type Env = {
   usdcIssuer: string | null
   /** Pays the network fee for every call. Without it the chain routes are off. */
   feePayerSecret: string | null
+  /** Plays the sample people and hands out test money. Without it those routes are off. */
+  houseSecret: string | null
   stake: bigint
   windowSeconds: number
   goal: number
@@ -35,6 +37,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     tokenId: source.USDC_CONTRACT_ID || null,
     usdcIssuer: source.USDC_ISSUER || null,
     feePayerSecret: source.FEE_PAYER_SECRET || null,
+    houseSecret: source.HOUSE_SECRET || null,
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
     goal: positive('GOAL', source.GOAL, 10),

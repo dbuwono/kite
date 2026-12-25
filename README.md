@@ -69,6 +69,8 @@ FEE_PAYER_SECRET=... E2E_A_SECRET=... E2E_B_SECRET=... \
 KITE_CONTRACT_ID=... WINDOW_SECONDS=40 GOAL=2 bun run e2e
 ```
 
+With `HOUSE_SECRET` set (a third funded account) it also plays a sample person: test money, a match the sample person opens, and an answer that arrives without being asked.
+
 With `USDC_ISSUER` and `USDC_CONTRACT_ID` set it first gives a brand-new key an account and a USDC trustline, with the fee payer lending the reserves (1.5 XLM a person, which stays locked).
 
 `WINDOW_SECONDS`, `GOAL` and `STAKE` must match what that contract was deployed with. It is not part of CI, because it needs secrets and a network.

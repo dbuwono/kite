@@ -1,3 +1,5 @@
+import type { Match } from './rule.ts'
+
 /** The API contract between the app and the backend. Change it in one pull request for both sides. */
 
 export type ConfigResponse = {
@@ -55,3 +57,21 @@ export type SetupResponse =
 
 /** A 400 that says "prepare it again" means another call got in first or a minute passed: redo both steps. */
 export type SetupSubmitRequest = { who: string; tx: string; tag: string; signature: string }
+
+/** One match as the contract holds it, with the two accounts. `a` opened it. */
+export type MatchResponse = Match & { id: number; a: string; b: string }
+
+export type AccountResponse = {
+  /** What the account holds of the stake token, in its smallest unit. */
+  balance: string
+  owed: string
+  /** Whether the account can hold USDC yet. Null when the backend has account setup off. */
+  ready: boolean | null
+  record: { keptGoing: number; goodbyes: number; vanished: number }
+}
+
+/** `POST /house/open` and `/house/faucet` take this. A sample person opens a match with `who`, or sends test money. */
+export type HouseRequest = { who: string }
+
+/** `POST /house/nudge`: asks the sample person to answer if the clock is on them. `hash` is null when it was not. */
+export type NudgeResponse = { hash: string | null; result: number | null }

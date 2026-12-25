@@ -1,4 +1,5 @@
 import type { ConfigResponse, OwedResponse } from '@kite/sdk'
+import { cors } from 'hono/cors'
 import { Hono } from 'hono'
 
 import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
@@ -6,19 +7,50 @@ import type { Env } from './env'
 
 export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   const app = new Hono()
+  // The app is not a browser page with cookies, so any origin may read. Nothing here trusts the caller.
+  app.use(cors())
 
   app.get('/health', (c) => c.json({ ok: true }))
 
-  app.get('/config', (c) =>
-    c.json<ConfigResponse>({
+  // With a contract to ask, the rule comes from it. The environment is only the answer while there is none.
+  app.get('/config', async (c) => {
+    const rule = await chain?.rule()
+    return c.json<ConfigResponse>({
       network: env.network,
       contractId: env.contractId,
-      tokenId: env.tokenId,
-      stake: env.stake.toString(),
-      windowSeconds: env.windowSeconds,
-      goal: env.goal,
-    }),
+      tokenId: rule?.token ?? env.tokenId,
+      stake: (rule?.stake ?? env.stake).toString(),
+      windowSeconds: Number(rule?.window ?? env.windowSeconds),
+      goal: rule?.goal ?? env.goal,
+    })
+  })
+
+  const count = (raw: unknown) => {
+    const id = typeof raw === 'string' ? Number(raw) : raw
+    if (!Number.isSafeInteger(id) || (id as number) < 0) throw new BadCall('id must be a match number')
+    return id as number
+  }
+  const person = (raw: unknown) => {
+    if (!isAccount(raw)) throw new BadCall('who must be a Stellar account')
+    return raw
+  }
+  const off = { error: 'chain routes are off' }
+
+  app.get('/accounts/:who', async (c) =>
+    chain ? c.json(await chain.account(person(c.req.param('who')))) : c.json(off, 503),
   )
+  app.get('/matches/:id', async (c) => (chain ? c.json(await chain.match(count(c.req.param('id')))) : c.json(off, 503)))
+
+  // ponytail: like the calls below, open to anyone. The house only risks its own test money.
+  app.post('/house/:step', async (c) => {
+    if (!chain) return c.json(off, 503)
+    const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+    const step = c.req.param('step')
+    if (step === 'open') return c.json(await chain.houseOpen(person(body.who)))
+    if (step === 'faucet') return c.json(await chain.faucet(person(body.who)))
+    if (step === 'nudge') return c.json(await chain.nudge(count(body.id)))
+    return c.notFound()
+  })
 
   app.get('/owed/:who', async (c) => {
     if (!chain) return c.json({ error: 'chain routes are off' }, 503)
