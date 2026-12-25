@@ -6,11 +6,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
+import { UiDialog } from '@/ui/ui-dialog'
 import { UiGlass } from '@/ui/ui-glass'
-import { UiIcon } from '@/ui/ui-icon'
 import { UiKite } from '@/ui/ui-kite'
-import { UiPhoto } from '@/ui/ui-photo'
-import { UiScreen } from '@/ui/ui-screen'
+import { UiAvatar } from '@/ui/ui-photo'
 import { useToast } from '@/ui/ui-toast'
 
 import { useMatches } from './data-access/match-provider'
@@ -19,6 +18,7 @@ import { bothBack } from './util/match-copy'
 
 const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
 
+/** Asks which last words to send, over the chat it ends. */
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const router = useRouter()
   const toast = useToast()
@@ -28,6 +28,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const chat = chatWith(book, personId)
   if (!person || !chat || !canSayGoodbye(chat.match, YOU, now)) return <Redirect href="/chats" />
 
+  const close = () => router.back()
   const send = () => {
     router.dismissTo('/chats')
     goodbye(personId, note)
@@ -35,18 +36,19 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   }
 
   return (
-    <UiScreen
-      footer={<UiButton label="Send goodbye" onPress={send} title="Send goodbye" />}
-      header={
-        <UiButton height={46} label="Back to the chat" onPress={() => router.back()} style={styles.back} tone="plain">
-          <UiIcon color={color.ink} name="back" />
-        </UiButton>
+    <UiDialog
+      footer={
+        <>
+          <UiButton height={54} label="Send goodbye" onPress={send} title="Send goodbye" />
+          <UiButton height={54} label="Keep chatting" onPress={close} title="Keep chatting" tone="plain" />
+        </>
       }
+      onClose={close}
     >
       <View style={styles.portrait}>
-        <UiPhoto alt={person.name} focus={person.focus} source={person.photo} style={styles.photo} />
+        <UiAvatar focus={person.focus} size={84} source={person.photo} />
         <View style={styles.kite}>
-          <UiKite size={78} />
+          <UiKite size={42} />
         </View>
       </View>
       <Text accessibilityRole="header" style={styles.title}>
@@ -72,33 +74,31 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
           )
         })}
       </View>
-    </UiScreen>
+    </UiDialog>
   )
 }
 
 const styles = StyleSheet.create({
-  back: { width: 46 },
-  detail: { color: color.muted, fontFamily: font.body, fontSize: 18, marginTop: 8, textAlign: 'center' },
-  kite: { position: 'absolute', right: -44, top: -10 },
+  detail: { color: color.muted, fontFamily: font.body, fontSize: 17, marginTop: 4, textAlign: 'center' },
+  kite: { position: 'absolute', right: -26, top: -8 },
   note: {
     alignItems: 'center',
-    borderRadius: 29,
+    borderRadius: 26,
     justifyContent: 'center',
-    minHeight: 58,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
+    minHeight: 52,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
   },
-  noteText: { color: color.ink, fontFamily: font.bold, fontSize: 17, textAlign: 'center' },
+  noteText: { color: color.ink, fontFamily: font.bold, fontSize: 16, textAlign: 'center' },
   noteTextChosen: { color: color.white },
-  notes: { gap: 10, marginTop: 26, paddingHorizontal: 24 },
-  photo: { borderRadius: 30, height: 190, transform: [{ rotate: '-6deg' }], width: 150 },
-  portrait: { alignSelf: 'center', marginTop: 14 },
+  notes: { gap: 10, marginTop: 20 },
+  portrait: { alignSelf: 'center' },
   title: {
     color: color.ink,
     fontFamily: font.heavy,
-    fontSize: 42,
-    letterSpacing: -1.2,
-    marginTop: 26,
+    fontSize: 30,
+    letterSpacing: -0.8,
+    marginTop: 14,
     textAlign: 'center',
   },
 })

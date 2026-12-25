@@ -36,6 +36,14 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
             <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
+            <Stack.Screen
+              name="goodbye/[id]"
+              options={{
+                animation: 'fade',
+                contentStyle: { backgroundColor: 'transparent' },
+                presentation: 'transparentModal',
+              }}
+            />
           </Stack>
         </UiToastProvider>
       </MatchProvider>
