@@ -145,9 +145,10 @@ export function ProfileFeatureCard() {
             {({ pressed }) => (
               <>
                 <UiGlass interactive pressed={pressed} style={styles.plus} tint={color.red}>
+                  <View style={styles.shine} />
                   <SymbolView
                     name={{ android: 'add', ios: 'plus' }}
-                    size={32}
+                    size={24}
                     tintColor={color.white}
                     weight="semibold"
                   />
@@ -253,12 +254,19 @@ const styles = StyleSheet.create({
   gap: { height: 14 },
   name: { fontFamily: font.heavy, height: 76 },
   nameRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 },
-  plus: { alignItems: 'center', borderRadius: 40, height: 80, justifyContent: 'center', width: 80 },
+  plus: { alignItems: 'center', borderRadius: 30, height: 60, justifyContent: 'center', width: 60 },
   screen: { backgroundColor: color.ground, flex: 1 },
   // Not an SVG, which keeps its old height when the card grows back.
   shade: {
     ...StyleSheet.absoluteFill,
     backgroundImage: 'linear-gradient(rgba(20,20,20,0) 40%, rgba(20,20,20,0.6) 70%, rgba(20,20,20,0.92) 100%)',
+  },
+  // Real glass has nothing to bend on a white card, so the light on its edge is drawn.
+  shine: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 30,
+    boxShadow:
+      'inset 0 1.5px 1.5px rgba(255,255,255,0.6), inset 0 9px 12px -4px rgba(255,255,255,0.32), inset 0 -5px 8px -3px rgba(255,255,255,0.28)',
   },
   young: { color: color.redShade, fontFamily: font.bold, fontSize: 16, marginTop: 12, textAlign: 'center' },
 })
