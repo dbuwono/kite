@@ -31,8 +31,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
 
   const send = () => {
     router.dismissTo('/chats')
-    goodbye(personId, note)
-    toast({ detail: bothBack(RULE), title: `Goodbye sent to ${person.name}` })
+    goodbye(personId, note, () => toast({ detail: bothBack(RULE), title: `Goodbye sent to ${person.name}` }))
   }
 
   return (

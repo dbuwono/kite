@@ -6,7 +6,7 @@ import { api } from '@/features/chain/api'
 import { personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
-import { canWrite, chatWith, hiddenShare, outcome, RULE, YOU, type Book, type Chat } from '../util/match-book'
+import { advance, canWrite, chatWith, hiddenShare, RULE, YOU, type Book, type Chat } from '../util/match-book'
 import { readMatches, writeMatches } from './match-store'
 
 const seconds = () => Math.floor(Date.now() / 1000)
@@ -28,7 +28,8 @@ type Store = {
   joining: boolean
   joinMatch: (personId: string) => void
   say: (personId: string, text: string) => void
-  goodbye: (personId: string, text: string) => void
+  /** `sent` runs once the goodbye is on the chain. */
+  goodbye: (personId: string, text: string, sent: () => void) => void
   /** Test money, while the app runs on a test network. */
   deposit: () => void
 }
@@ -43,29 +44,16 @@ const plain = ({ state, turn, deadline, repliesA, repliesB }: Match): Match => (
   repliesB,
 })
 
-/** Puts what the chain says about one match into the book, with the answers and money that follow from it. */
-const withMatch = (book: Book, personId: string, next: Match): Book => {
-  const chat = chatWith(book, personId)
-  if (!chat) return book
-  const before = chat.match
-  // Each reply the sample person made on the chain shows as their next line.
-  const lines = personOf(personId)?.lines.slice(before.repliesA, next.repliesA) ?? []
-  const messages = [...chat.messages, ...lines.map((text) => ({ from: 'a' as const, text }))]
-  const closed = before.state === 'open' && next.state !== 'open' ? outcome(next, personId, RULE) : null
-  return {
-    ...book,
-    chats: book.chats.map((c) => (c.personId === personId ? { ...c, match: next, messages } : c)),
-    history: closed ? [closed, ...book.history] : book.history,
-  }
-}
-
 export function MatchProvider({ children }: { children: ReactNode }) {
   const { address, sign } = useAccount()
   const toast = useToast()
   const [blind, setBlind] = useState(false)
   const [now, setNow] = useState(seconds)
   // The provider is keyed by account, so this reads the right person's chats once.
-  const [book, setBook] = useState(() => (address ? { ...empty, ...readMatches(address) } : empty))
+  const [saved] = useState(() => (address ? readMatches(address) : null))
+  const [book, setBook] = useState<Book>(() => ({ ...empty, chats: saved?.chats ?? [], history: saved?.history ?? [] }))
+  // Written before the stake goes in, so a join whose answer was lost is found again and not paid for twice.
+  const [pending, setPending] = useState(saved?.pending ?? null)
   const [joining, setJoining] = useState(false)
   // Replies on their way to the chain, so a second message in the same turn stays only a message.
   const replying = useRef(new Set<string>())
@@ -75,7 +63,9 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   })
 
   const refreshAccount = async (who: string) => {
-    const account = await api.account(who)
+    let account = await api.account(who)
+    // A payout the backend failed to send on is asked for again here.
+    if (BigInt(account.owed) > 0n && (await api.withdraw(who).catch(() => null))) account = await api.account(who)
     setBook((b) => ({ ...b, balance: BigInt(account.balance), record: account.record }))
   }
 
@@ -89,14 +79,39 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     } else if (match.state === 'open' && match.turn !== YOU) {
       api.nudge(chat.id).catch(() => null)
     }
-    setBook((b) => withMatch(b, chat.personId, match))
+    setBook((b) => advance(b, chat.personId, match, personOf(chat.personId)?.lines ?? []))
     return match
   }
 
   const refresh = async (who: string) => {
     setNow(seconds())
-    await Promise.all(latest.current.chats.filter((c) => c.match.state === 'open').map(sync))
+    if (pending && !joining) await settle(who, pending, false).catch(() => null)
+    // One match that cannot be read must not stop the others or the balance.
+    await Promise.allSettled(latest.current.chats.filter((c) => c.match.state === 'open').map(sync))
     await refreshAccount(who)
+  }
+
+  /** Finishes a match the house opened for this person: joins it if asked to, and adds its chat once the stake is in. */
+  const settle = async (who: string, { personId, id }: { personId: string; id: number }, join: boolean) => {
+    let found = await api.match(id)
+    if (found.b === who && found.state === 'waiting' && join) {
+      await act({ method: 'join', who, id })
+      found = await api.match(id)
+    }
+    if (found.b === who && found.state === 'waiting') return
+    setPending(null)
+    if (found.b !== who || found.state !== 'open') return
+    const match = plain(found)
+    setNow(seconds())
+    setBook((b) =>
+      chatWith(b, personId)
+        ? b
+        : {
+            ...b,
+            chats: [{ personId, id, match, messages: [] }, ...b.chats],
+            history: [{ kind: 'held', amount: -RULE.stake, personId }, ...b.history],
+          },
+    )
   }
 
   useEffect(() => {
@@ -112,8 +127,8 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   }, [address])
 
   useEffect(() => {
-    if (address) writeMatches(address, { chats: book.chats, history: book.history })
-  }, [address, book.chats, book.history])
+    if (address) writeMatches(address, { chats: book.chats, history: book.history, pending })
+  }, [address, book.chats, book.history, pending])
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {
@@ -137,16 +152,14 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       if (!address || joining || chatWith(book, personId)) return
       setJoining(true)
       run(async () => {
-        const id = (await api.houseOpen(address)).result
-        if (id === null) throw new Error('the match could not be opened')
-        await act({ method: 'join', who: address, id })
-        const match = plain(await api.match(id))
-        setNow(seconds())
-        setBook((b) => ({
-          ...b,
-          chats: [{ personId, id, match, messages: [] }, ...b.chats],
-          history: [{ kind: 'held', amount: -RULE.stake, personId }, ...b.history],
-        }))
+        let mine = pending
+        if (!mine) {
+          const id = (await api.houseOpen(address)).result
+          if (id === null) throw new Error('the match could not be opened')
+          mine = { personId, id }
+          setPending(mine)
+        }
+        await settle(address, mine, true)
       }).finally(() => setJoining(false))
     },
     say: (personId, text) => {
@@ -166,7 +179,18 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       if (!canReply(chat.match, YOU, time) || replying.current.has(personId)) return
       replying.current.add(personId)
       run(async () => {
-        await act({ method: 'reply', who: address, id, turn: chat.match.repliesB })
+        await act({ method: 'reply', who: address, id, turn: chat.match.repliesB }).catch((e) => {
+          // Left in place it would read as answered while the clock is still running on you.
+          setBook((b) => ({
+            ...b,
+            chats: b.chats.map((c) => {
+              const at =
+                c.personId === personId ? c.messages.findLastIndex((m) => m.from === YOU && m.text === words) : -1
+              return at < 0 ? c : { ...c, messages: c.messages.filter((_, i) => i !== at) }
+            }),
+          }))
+          throw e
+        })
         // The sample person answers within a few ledgers.
         for (let tries = 0; tries < 12; tries++) {
           const match = await sync({ ...chat, id })
@@ -175,12 +199,13 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         }
       }).finally(() => replying.current.delete(personId))
     },
-    goodbye: (personId, text) => {
+    goodbye: (personId, text, sent) => {
       const chat = chatWith(book, personId)
       if (!address || !chat || chat.id === undefined) return
       const id = chat.id
       run(async () => {
         await act({ method: 'goodbye', who: address, id })
+        sent()
         setBook((b) => ({
           ...b,
           chats: b.chats.map((c) =>

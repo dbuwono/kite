@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { Match } from '@kite/sdk'
+
 import {
+  advance,
   chatWith,
   held,
   hiddenShare,
@@ -81,4 +84,28 @@ test('a goodbye returns the stake once', () => {
   assert.deepEqual(kinds(book), ['goodbye', 'held'])
   assert.equal(moved(book), book.balance - start.balance)
   assert.equal(sayGoodbye(book, 'lin', 'Again', NOW, RULE), book)
+})
+
+test('a read that arrives late does not replay an answer or pay out twice', () => {
+  const at = (repliesA: number, repliesB: number, state: Match['state'] = 'open'): Match => ({
+    state,
+    turn: 'b',
+    deadline: 0,
+    repliesA,
+    repliesB,
+  })
+  const fresh: Book = {
+    balance: 0n,
+    chats: [{ personId: 'p', id: 1, match: at(0, 1), messages: [] }],
+    history: [],
+    record: { goodbyes: 0, keptGoing: 0, vanished: 0 },
+  }
+  const answered = advance(fresh, 'p', at(1, 1), ['hi', 'again'])
+  assert.deepEqual(answered.chats[0]!.messages, [{ from: 'a', text: 'hi' }])
+  assert.equal(advance(answered, 'p', at(0, 1), ['hi', 'again']), answered)
+  assert.equal(advance(answered, 'p', at(1, 1), ['hi', 'again']).chats[0]!.messages.length, 1)
+  const closed = advance(answered, 'p', at(1, 1, 'ended'), ['hi', 'again'])
+  assert.equal(closed.history.length, 1)
+  assert.equal(advance(closed, 'p', at(1, 1, 'ended'), ['hi', 'again']), closed)
+  assert.deepEqual(advance(fresh, 'p', at(2, 2), ['hi']).chats[0]!.messages.at(-1), { from: 'a', text: '👋' })
 })

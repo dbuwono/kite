@@ -15,6 +15,8 @@ type Store = {
   /** Signs 32 bytes, given and returned as hex. */
   sign: (payload: string) => Promise<string>
   logout: () => Promise<void>
+  /** Tries the account setup again after a problem. */
+  retry: () => void
 }
 
 const AccountContext = createContext<Store | null>(null)
@@ -31,6 +33,7 @@ function Account({ children }: { children: ReactNode }) {
   // Kept with the person it belongs to, so nothing of the last person shows after a change of account.
   const [made, setMade] = useState<{ userId: string; address?: string; problem?: string } | null>(null)
   const userId = user?.id
+  const [attempt, setAttempt] = useState(0)
   const mine = made && made.userId === userId ? made : null
   const address = mine?.address ?? null
   const problem = mine?.problem ?? null
@@ -58,9 +61,9 @@ function Account({ children }: { children: ReactNode }) {
     return () => {
       live = false
     }
-    // Only a different person starts this again.
+    // Only a different person, or asking again, starts this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId])
+  }, [userId, attempt])
 
   const store: Store = {
     ready: isReady,
@@ -73,6 +76,10 @@ function Account({ children }: { children: ReactNode }) {
       return signature.slice(2)
     },
     logout: async () => void (await logout()),
+    retry: () => {
+      setMade(null)
+      setAttempt((n) => n + 1)
+    },
   }
   return <AccountContext value={store}>{children}</AccountContext>
 }
