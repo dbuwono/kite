@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,12 +9,12 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated'
-import Svg, { Path } from 'react-native-svg'
 
-import { color, font } from '@/ui/theme'
+import { color } from '@/ui/theme'
 import { UiIcon } from '@/ui/ui-icon'
+
+import { DiscoverUiSide } from './discover-ui-side'
 
 const ease = Easing.inOut(Easing.quad)
 
@@ -43,7 +43,7 @@ export function DiscoverUiHint() {
 
   return (
     <View pointerEvents="none" style={styles.row}>
-      <Side lean={lean} side={-1} title="Pass" />
+      <DiscoverUiSide lean={lean} side={-1} title="Pass" />
       <View style={styles.cards}>
         <View style={[styles.card, styles.ghost, { transform: [{ rotate: '-20deg' }] }]} />
         <View style={[styles.card, styles.ghost, { transform: [{ rotate: '20deg' }] }]} />
@@ -56,41 +56,16 @@ export function DiscoverUiHint() {
           </Animated.View>
         </Animated.View>
       </View>
-      <Side lean={lean} side={1} title="Like" />
+      <DiscoverUiSide lean={lean} side={1} title="Like" />
     </View>
-  )
-}
-
-/** One way out: its name over a thin curved arrow, which steps forward when the card leans that way. */
-function Side({ lean, side, title }: { lean: SharedValue<number>; side: 1 | -1; title: string }) {
-  const pulled = useAnimatedStyle(() => ({ transform: [{ translateX: side * Math.max(0, lean.get() * side) * 6 }] }))
-  return (
-    <Animated.View style={[styles.side, { alignItems: side > 0 ? 'flex-end' : 'flex-start' }, pulled]}>
-      <Text maxFontSizeMultiplier={1.2} style={styles.title}>
-        {title}
-      </Text>
-      <Svg height={36} style={side < 0 && styles.flip} viewBox="242 686 97 36" width={97}>
-        <Path
-          d="M244 716C276 722 312 714 336 690M323 690.5L336 690L333.5 703"
-          fill="none"
-          stroke={color.white}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2.2}
-        />
-      </Svg>
-    </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: 9, height: 48, position: 'absolute', transformOrigin: '50% 140%', width: 34 },
   cards: { alignItems: 'center', flex: 1, height: 52 },
-  flip: { transform: [{ scaleX: -1 }] },
   ghost: { borderColor: color.white, borderWidth: 2, opacity: 0.5 },
   icon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   row: { alignItems: 'flex-end', flexDirection: 'row', marginTop: 22 },
-  side: { gap: 8 },
   solid: { backgroundColor: color.white },
-  title: { color: color.white, fontFamily: font.bold, fontSize: 19, letterSpacing: -0.2 },
 })

@@ -21,6 +21,7 @@ import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
+import { introSeen, markIntroSeen } from './data-access/intro-store'
 import { DiscoverUiCard, type Choice } from './ui/discover-ui-card'
 import { DiscoverUiStory } from './ui/discover-ui-story'
 
@@ -37,6 +38,7 @@ export function DiscoverFeature() {
   const { blurOf, book } = useMatches()
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
+  const [intro, setIntro] = useState(() => !introSeen())
   const [page, setPage] = useState(0)
   const still = useReducedMotion()
   const scroll = useAnimatedRef<Animated.ScrollView>()
@@ -57,8 +59,16 @@ export function DiscoverFeature() {
   }))
   const cover = useAnimatedStyle(() => ({ opacity: interpolate(offset.get(), [0, 20], [0, 1], 'clamp') }))
 
+  const endIntro = () => {
+    if (!intro) return
+    markIntroSeen()
+    setIntro(false)
+    setSwiped(true)
+  }
+
   const choose = (choice: Choice) => {
     if (!person) return
+    endIntro()
     setSwiped(true)
     scroll.current?.scrollTo({ animated: !still, y: 0 })
     if (choice === 'like' && person.likesYou) router.push({ pathname: '/matched/[id]', params: { id: person.id } })
@@ -98,9 +108,11 @@ export function DiscoverFeature() {
                     away={away}
                     blur={blurOf(shown.id)}
                     front={shown === person}
+                    intro={intro}
                     key={shown.id}
-                    nudge={!swiped && shown === person}
+                    nudge={!swiped && !intro && shown === person}
                     onChoose={choose}
+                    onIntroDone={endIntro}
                     onMore={() => scroll.current?.scrollTo({ animated: !still, y: HEADER + height - PEEK })}
                     person={shown}
                   />

@@ -9,6 +9,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -24,6 +25,7 @@ import { UiKite } from '@/ui/ui-kite'
 import { UiPhoto } from '@/ui/ui-photo'
 
 import { DiscoverUiHint } from './discover-ui-hint'
+import { DiscoverUiIntro, LEAN } from './discover-ui-intro'
 
 export type Choice = 'like' | 'pass'
 
@@ -32,9 +34,12 @@ type Props = {
   away: SharedValue<number>
   blur: number
   front: boolean
+  /** The first card ever: it shows how to swipe until you touch it. */
+  intro: boolean
   /** Leans the card each way once, to show that it moves. */
   nudge: boolean
   onChoose: (choice: Choice) => void
+  onIntroDone: () => void
   onMore: () => void
   person: Person
 }
@@ -47,7 +52,7 @@ const NUDGE = 56
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
 /** One person. Throw the card right to like them, left to pass. */
-export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, person }: Props) {
+export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIntroDone, onMore, person }: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
   const x = useSharedValue(0)
@@ -66,6 +71,18 @@ export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, per
     )
   }, [leaning, x])
 
+  const teaching = front && intro
+  useEffect(() => {
+    if (!teaching || still) return
+    const lean = { duration: 620, easing: Easing.inOut(Easing.quad) }
+    const round = withSequence(
+      withDelay(700, withTiming(LEAN, lean)),
+      withDelay(500, withTiming(-LEAN, { ...lean, duration: 900 })),
+      withDelay(500, withTiming(0, lean)),
+    )
+    x.set(withRepeat(round, -1))
+  }, [teaching, still, x])
+
   useAnimatedReaction(
     () => Math.min(1, Math.abs(x.get()) / FAR),
     (amount) => {
@@ -79,6 +96,10 @@ export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, per
     enabled: front,
     // Up and down scrolls the page.
     failOffsetY: [-14, 14],
+    onActivate: () => {
+      'worklet'
+      if (intro) scheduleOnRN(onIntroDone)
+    },
     onUpdate: (event) => {
       'worklet'
       x.set(event.translationX)
@@ -149,7 +170,7 @@ export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, per
           <UiKite size={20} />
           <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
         </View>
-        <View style={styles.about}>
+        <View style={[styles.about, teaching && styles.away]}>
           <View style={styles.chip}>
             <UiIcon color={color.white} name="pin" size={16} />
             <Text style={styles.chipText}>{person.distance}</Text>
@@ -168,12 +189,24 @@ export function DiscoverUiCard({ away, blur, front, nudge, onChoose, onMore, per
           <Text style={styles.bio}>{person.bio}</Text>
           <DiscoverUiHint />
         </View>
-        <Stamp side={1} x={x}>
-          <UiIcon color={color.white} name="heart" size={56} />
-        </Stamp>
-        <Stamp side={-1} x={x}>
-          <UiIcon color={color.ink} name="close" size={56} />
-        </Stamp>
+        {teaching ? (
+          <DiscoverUiIntro
+            onClose={() => {
+              x.set(withSpring(0, settle))
+              onIntroDone()
+            }}
+            x={x}
+          />
+        ) : (
+          <>
+            <Stamp side={1} x={x}>
+              <UiIcon color={color.white} name="heart" size={56} />
+            </Stamp>
+            <Stamp side={-1} x={x}>
+              <UiIcon color={color.ink} name="close" size={56} />
+            </Stamp>
+          </>
+        )}
       </Animated.View>
     </GestureDetector>
   )
@@ -197,6 +230,7 @@ function Stamp({ children, side, x }: { children: ReactNode; side: 1 | -1; x: Sh
 const styles = StyleSheet.create({
   about: { bottom: 26, left: 24, position: 'absolute', right: 24 },
   age: { color: color.white, fontFamily: font.heavy, fontSize: 26, marginTop: 10 },
+  away: { opacity: 0 },
   bio: { color: color.white, fontFamily: font.body, fontSize: 17, lineHeight: 23 },
   card: { borderRadius: 40, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 },
   chip: {
