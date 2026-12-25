@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
 import {
   Address,
   Asset,
@@ -26,7 +28,7 @@ const INCLUSION_FEE = '10000'
 /** 20 XLM. The first call after a deploy pays weeks of storage rent; anything above this is not our call. */
 const MAX_RESOURCE_FEE = 200_000_000n
 const VALID_SECONDS = 30
-/** Long enough for a phone to sign and answer, short enough that a stale setup is rare. */
+/** Long enough for a phone to sign and answer. Any call landing in between makes the setup stale. */
 const SETUP_SECONDS = 60
 
 export const isAccount = (value: unknown): value is string =>
@@ -79,7 +81,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const passphrase = env.network === 'mainnet' ? Networks.PUBLIC : Networks.TESTNET
   const usdc = env.usdcIssuer ? new Asset('USDC', env.usdcIssuer) : null
   // A wrong issuer would hand every new person a trustline to someone else's token.
-  if (usdc && env.tokenId && usdc.contractId(passphrase) !== env.tokenId)
+  if (usdc && usdc.contractId(passphrase) !== env.tokenId)
     throw new Error('USDC_ISSUER is not the issuer behind USDC_CONTRACT_ID')
 
   // ponytail: one source account means one transaction at a time. Use a pool of accounts when traffic needs it.
@@ -139,6 +141,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       ready.sign(payer)
       return land(ready)
     })
+
+  const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
 
   /** Which of the two things a person needs before they can hold USDC is still missing. */
   const missing = async (who: string, asset: Asset) => {
@@ -232,10 +236,11 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     /** Builds the one transaction that lets `who` hold USDC, with the backend lending both reserves. */
     prepareSetup: async (who: string): Promise<SetupResponse> => {
       if (!usdc) throw new BadCall('account setup is off: set USDC_ISSUER')
-      const need = await missing(who, usdc)
-      if (!need.account && !need.trustline) throw new BadCall('this account is already set up')
-      // Queued so the sequence number is read after any call still in flight.
+      if (who === payer.publicKey()) throw new BadCall('the fee payer cannot be set up')
+      // Queued so the sequence number and the missing pieces are read after any call still in flight.
       return oneAtATime(async () => {
+        const need = await missing(who, usdc)
+        if (!need.account && !need.trustline) return { ready: true }
         const source = await server.getAccount(payer.publicKey())
         const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
         tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
@@ -245,13 +250,18 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
           .addOperation(Operation.endSponsoringFutureReserves({ source: who }))
           .setTimeout(SETUP_SECONDS)
           .build()
-        ready.sign(payer)
-        return { tx: ready.toXDR(), payload: Buffer.from(ready.hash()).toString('hex') }
+        // Handed out unsigned: with the backend's signature on it, the person could send it around the queue.
+        return {
+          ready: false,
+          tx: ready.toXDR(),
+          tag: tagFor(ready).toString('hex'),
+          payload: Buffer.from(ready.hash()).toString('hex'),
+        }
       })
     },
 
-    /** Sends a prepared setup once `who` has signed it. The backend's own signature proves it built the transaction. */
-    submitSetup: async (who: string, txXdr: string, signatureHex: string) => {
+    /** Sends a prepared setup once `who` has signed it. The tag proves the backend built the transaction. */
+    submitSetup: async (who: string, txXdr: string, tag: string, signatureHex: string) => {
       let tx: Transaction
       try {
         tx = TransactionBuilder.fromXDR(txXdr, passphrase) as Transaction
@@ -259,8 +269,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         throw new BadCall('the setup cannot be read')
       }
       const first = tx instanceof Transaction ? tx.operations[0] : null
-      const ours = tx.signatures.length === 1 && payer.verify(Buffer.from(tx.hash()), tx.signatures[0]!.signature)
-      if (!ours || first?.type !== 'beginSponsoringFutureReserves' || first.sponsoredId !== who)
+      const ours = /^[0-9a-f]{64}$/.test(tag) && timingSafeEqual(Buffer.from(tag, 'hex'), tagFor(tx))
+      if (!ours || tx.signatures.length || first?.type !== 'beginSponsoringFutureReserves' || first.sponsoredId !== who)
         throw new BadCall('this is not a setup the backend prepared for this account')
       try {
         tx.addSignature(who, Buffer.from(signatureHex, 'hex').toString('base64'))
@@ -269,9 +279,13 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       }
       return oneAtATime(async () => {
         const source = await server.getAccount(payer.publicKey())
-        // Another call used the sequence number first. Sending would only be refused by the network.
-        if (BigInt(source.sequenceNumber()) + 1n !== BigInt(tx.sequence))
+        // Another call used the sequence number, or the time ran out. Sending would only be refused.
+        if (
+          BigInt(source.sequenceNumber()) + 1n !== BigInt(tx.sequence) ||
+          Number(tx.timeBounds!.maxTime) * 1000 < Date.now()
+        )
           throw new BadCall('the setup is out of date: prepare it again')
+        tx.sign(payer)
         return land(tx)
       })
     },

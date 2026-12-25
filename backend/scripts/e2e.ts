@@ -43,10 +43,10 @@ if (env.usdcIssuer) {
   const who = fresh.publicKey()
   const prepared = await post('/setup/prepare', { who })
   check(prepared.status === 200, `prepare setup: ${JSON.stringify(prepared.body).slice(0, 60)}`)
-  const { tx, payload } = prepared.body as { tx: string; payload: string }
-  const bad = await post('/setup/submit', { who, tx, signature: sign(a, payload) })
+  const { tx, tag, payload } = prepared.body as { tx: string; tag: string; payload: string }
+  const bad = await post('/setup/submit', { who, tx, tag, signature: sign(a, payload) })
   check(bad.status === 400, 'a setup signed with the wrong key is refused')
-  const sent = await post('/setup/submit', { who, tx, signature: sign(fresh, payload) })
+  const sent = await post('/setup/submit', { who, tx, tag, signature: sign(fresh, payload) })
   check(sent.status === 200, `submit setup: ${JSON.stringify(sent.body)}`)
   // Horizon lags the RPC by a ledger or two.
   await Bun.sleep(8000)
@@ -59,7 +59,7 @@ if (env.usdcIssuer) {
     `a new key with no XLM now has an account and a USDC trustline (${who}, sponsored ${made.num_sponsored})`,
   )
   check((await xlm(who)) === 0n, 'and it paid nothing')
-  check((await post('/setup/prepare', { who })).status === 400, 'an account that is set up is not set up twice')
+  check((await post('/setup/prepare', { who })).body.ready === true, 'an account that is set up is not set up twice')
 }
 const owed = async (who: string) => ((await (await app.request(`/owed/${who}`)).json()) as { owed: string }).owed
 const collected = async () => {
@@ -71,8 +71,8 @@ const before = await xlm(A)
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
 check((await xlm(A)) === before - env.stake, 'opening cost the person exactly the stake and no fee')
 if (stale) {
-  const { tx, payload } = stale.body as { tx: string; payload: string }
-  const out = await post('/setup/submit', { who: late.publicKey(), tx, signature: sign(late, payload) })
+  const { tx, tag, payload } = stale.body as { tx: string; tag: string; payload: string }
+  const out = await post('/setup/submit', { who: late.publicKey(), tx, tag, signature: sign(late, payload) })
   check(
     out.status === 400 && String(out.body.error).includes('out of date'),
     'a setup overtaken by another call asks to be prepared again',

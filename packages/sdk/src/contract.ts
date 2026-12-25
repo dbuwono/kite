@@ -40,12 +40,18 @@ export type OwedResponse = { owed: string }
 
 export type WithdrawRequest = { who: string }
 
-/** The transaction that gives a new person an account and a USDC trustline, with the backend lending the reserves. */
-export type SetupResponse = {
-  /** The transaction, base64 XDR, already signed by the backend. Send it back unchanged. */
-  tx: string
-  /** The 32 bytes to sign with the person's ed25519 key, as hex. */
-  payload: string
-}
+/** `ready: true` means the account can already hold USDC. Otherwise sign `payload` and send the rest back. */
+export type SetupResponse =
+  | { ready: true }
+  | {
+      ready: false
+      /** The unsigned transaction, base64 XDR. Send it back unchanged. */
+      tx: string
+      /** Proves the backend built `tx`. Send it back unchanged. */
+      tag: string
+      /** The 32 bytes to sign with the person's ed25519 key, as hex. */
+      payload: string
+    }
 
-export type SetupSubmitRequest = { who: string; tx: string; signature: string }
+/** A 400 that says "prepare it again" means another call got in first: redo both steps. */
+export type SetupSubmitRequest = { who: string; tx: string; tag: string; signature: string }
