@@ -22,7 +22,8 @@ import { UiGlass } from '@/ui/ui-glass'
 import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
 import { ProfileUiField } from './ui/profile-ui-field'
-import { ADULT, missing, tooYoung, type Draft, type Part } from './util/profile'
+import { ProfileUiHint } from './ui/profile-ui-hint'
+import { missing, type Draft, type Part } from './util/profile'
 
 const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
@@ -70,7 +71,6 @@ export function ProfileFeatureCard() {
     writing: active === part,
   })
   const next = missing(draft)
-  const young = tooYoung(draft.age)
   const size = nameSize(draft.name)
 
   const pick = async () => {
@@ -114,6 +114,7 @@ export function ProfileFeatureCard() {
         </Stack.Toolbar.Button>
       </Stack.Toolbar>
 
+      {first || next ? <ProfileUiHint active={active} draft={draft} /> : null}
       <View style={[styles.card, !photo && styles.empty]}>
         {photo ? (
           <>
@@ -211,11 +212,6 @@ export function ProfileFeatureCard() {
         </View>
       </View>
 
-      {young ? (
-        <Text accessibilityLiveRegion="polite" style={styles.young}>
-          Kite is for people {ADULT} and older.
-        </Text>
-      ) : null}
       {writing ? (
         <View style={styles.gap} />
       ) : (
@@ -269,5 +265,4 @@ const styles = StyleSheet.create({
     boxShadow:
       'inset 0 1.5px 1.5px rgba(255,255,255,0.6), inset 0 9px 12px -4px rgba(255,255,255,0.32), inset 0 -5px 8px -3px rgba(255,255,255,0.28)',
   },
-  young: { color: color.redShade, fontFamily: font.bold, fontSize: 16, marginTop: 12, textAlign: 'center' },
 })

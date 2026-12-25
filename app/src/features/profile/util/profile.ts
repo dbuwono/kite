@@ -9,14 +9,21 @@ const OLDEST = 120
 
 export type Part = keyof Draft
 
-/** The first part that still needs you, from the top of the card down. */
-export const missing = ({ name, age, bio, photo }: Draft): Part | null => {
-  if (!photo) return 'photo'
-  if (!name.trim()) return 'name'
-  if (!/^\d+$/.test(age) || Number(age) < ADULT || Number(age) > OLDEST) return 'age'
-  if (!bio.trim()) return 'bio'
-  return null
+/** The parts of the card, from the top down. */
+export const PARTS: readonly Part[] = ['photo', 'name', 'age', 'bio']
+
+const done: Record<Part, (draft: Draft) => boolean> = {
+  photo: ({ photo }) => !!photo,
+  name: ({ name }) => !!name.trim(),
+  age: ({ age }) => /^\d+$/.test(age) && Number(age) >= ADULT && Number(age) <= OLDEST,
+  bio: ({ bio }) => !!bio.trim(),
 }
+
+/** The parts that still need you, from the top of the card down. */
+export const unfinished = (draft: Draft) => PARTS.filter((part) => !done[part](draft))
+
+/** The first part that still needs you. */
+export const missing = (draft: Draft): Part | null => unfinished(draft)[0] ?? null
 
 /** An age that is written out and too low. One digit may still become two. */
 export const tooYoung = (age: string) => age.length > 1 && Number(age) < ADULT
