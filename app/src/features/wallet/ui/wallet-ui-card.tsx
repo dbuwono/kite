@@ -19,15 +19,18 @@ type Props = {
 }
 
 // Room for the number beside the picture, and how wide a digit is next to its height.
-const ROOM = 160
+const ROOM = 184
 const DIGIT = 0.63
+// The cents next to the dollars.
+const CENTS = 0.62
 
-const sizeOf = (text: string) => Math.min(60, Math.floor(ROOM / (text.length * DIGIT)))
+const sizeOf = (text: string) => Math.min(48, Math.floor(ROOM / (text.length * DIGIT)))
 
 /** Your wallet: what you can use now, what your open chats hold, and the two ways to move it. */
 export function WalletUiCard({ address, amount, held, onCopy, onDeposit, onWithdraw, openChats }: Props) {
   const dollars = `$${amount}`
   const size = sizeOf(dollars)
+  const [whole, cents] = dollars.split('.')
   return (
     <View style={styles.card}>
       {/* The box lets the glow reach the edges, past the padding of the card. */}
@@ -73,7 +76,8 @@ export function WalletUiCard({ address, amount, held, onCopy, onDeposit, onWithd
           numberOfLines={1}
           style={[styles.amount, { fontSize: size, letterSpacing: size * -0.03 }]}
         >
-          {dollars}
+          {whole}
+          <Text style={[styles.cents, { fontSize: size * CENTS }]}>.{cents}</Text>
         </Text>
         <Image
           accessible={false}
@@ -128,9 +132,10 @@ const styles = StyleSheet.create({
   address: { alignItems: 'center', flexDirection: 'row', gap: 8, marginLeft: 'auto' },
   addressText: { color: color.white, fontFamily: font.number, fontSize: 14, letterSpacing: -0.2 },
   // The dollar sign is taller than the digits, so the line leaves room for it.
-  amount: { color: color.white, fontFamily: font.number, lineHeight: 76 },
+  amount: { color: color.white, fontFamily: font.number, lineHeight: 64 },
   art: { height: 72, position: 'absolute', right: -2, top: 22, width: 136 },
   card: { backgroundColor: color.ink, borderRadius: 32, gap: 16, overflow: 'hidden', padding: 18 },
+  cents: { color: color.onInkMuted, letterSpacing: 0 },
   held: {
     alignItems: 'center',
     borderRadius: 24,

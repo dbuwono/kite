@@ -1,10 +1,11 @@
+import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { chatWith, held, openChats, RULE, usdc, type Entry } from '@/features/match/util/match-book'
+import { chatWith, held, openChats, RULE, type Entry } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import type { IconName } from '@/ui/ui-icon'
@@ -57,8 +58,8 @@ export function WalletFeatureYou() {
       <WalletUiProfile record={book.record} />
       <WalletUiCard
         address={SAMPLE_ADDRESS}
-        amount={usdc(book.balance)}
-        held={usdc(held(book, RULE))}
+        amount={formatUsdc(book.balance)}
+        held={formatUsdc(held(book, RULE))}
         onCopy={notYet}
         onDeposit={notYet}
         onWithdraw={notYet}
