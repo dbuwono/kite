@@ -144,24 +144,17 @@ export function ProfileFeatureCard() {
           <Pressable accessibilityLabel="Add your photo" accessibilityRole="button" onPress={pick} style={styles.add}>
             {({ pressed }) => (
               <>
-                {writing ? null : (
+                <UiGlass interactive pressed={pressed} style={styles.plus} tint={color.red}>
                   <SymbolView
-                    name={{ android: 'person', ios: 'person.fill' }}
-                    size={190}
-                    style={styles.person}
-                    tintColor={color.blushDeep}
-                  />
-                )}
-                <UiGlass interactive pressed={pressed} style={styles.addPill} tint={color.red}>
-                  <SymbolView
-                    name={{ android: 'add_photo_alternate', ios: 'photo.badge.plus' }}
-                    size={24}
+                    name={{ android: 'add', ios: 'plus' }}
+                    size={32}
                     tintColor={color.white}
+                    weight="semibold"
                   />
-                  <Text maxFontSizeMultiplier={1.2} style={styles.addText}>
-                    Add your photo
-                  </Text>
                 </UiGlass>
+                <Text maxFontSizeMultiplier={1.2} style={styles.addText}>
+                  Add your photo
+                </Text>
               </>
             )}
           </Pressable>
@@ -244,24 +237,15 @@ export function ProfileFeatureCard() {
 
 const styles = StyleSheet.create({
   about: { bottom: 22, gap: 2, left: 24, position: 'absolute', right: 24 },
-  add: { ...StyleSheet.absoluteFill, alignItems: 'center', bottom: 130, justifyContent: 'center' },
-  addPill: {
-    alignItems: 'center',
-    borderRadius: 27,
-    flexDirection: 'row',
-    gap: 10,
-    height: 54,
-    paddingLeft: 18,
-    paddingRight: 22,
-  },
-  addText: { color: color.white, fontFamily: font.bold, fontSize: 18 },
+  add: { ...StyleSheet.absoluteFill, alignItems: 'center', bottom: 130, gap: 14, justifyContent: 'center' },
+  addText: { color: color.ink, fontFamily: font.bold, fontSize: 20 },
   age: { fontFamily: font.heavy, fontSize: 26, minWidth: 30 },
   ageBox: { marginTop: 7 },
   bio: { fontFamily: font.body, fontSize: 18, lineHeight: 24, paddingVertical: 8 },
   camera: { alignItems: 'center', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
   card: { borderRadius: 40, flex: 1, marginHorizontal: 20, marginTop: 6, overflow: 'hidden' },
   change: { position: 'absolute', right: 16, top: 16 },
-  empty: { backgroundColor: color.blush },
+  empty: { borderColor: color.dash, borderStyle: 'dashed', borderWidth: 2 },
   finish: { marginHorizontal: 20, marginTop: 16 },
   finishPill: { alignItems: 'center', borderRadius: BUTTON / 2, height: BUTTON, justifyContent: 'center' },
   finishReady: { color: color.white },
@@ -269,7 +253,7 @@ const styles = StyleSheet.create({
   gap: { height: 14 },
   name: { fontFamily: font.heavy, height: 76 },
   nameRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 },
-  person: { marginBottom: -34 },
+  plus: { alignItems: 'center', borderRadius: 40, height: 80, justifyContent: 'center', width: 80 },
   screen: { backgroundColor: color.ground, flex: 1 },
   // Not an SVG, which keeps its old height when the card grows back.
   shade: {

@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   box: { flexShrink: 1, justifyContent: 'center', transitionDuration: 200, transitionProperty: 'opacity' },
   clear: { marginLeft: 7 },
   dim: { opacity: 0.3 },
-  hint: { color: color.muted },
+  hint: { color: color.hint },
   hintOnPhoto: { color: 'rgba(255,255,255,0.65)' },
   input: { bottom: 0, left: 0, margin: 0, position: 'absolute', right: 0, top: 0 },
   size: { opacity: 0 },
