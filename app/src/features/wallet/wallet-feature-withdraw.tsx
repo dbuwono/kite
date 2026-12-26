@@ -1,4 +1,4 @@
-import { formatUsdc, parseUsdc } from '@kite/sdk'
+import { formatUsdc, parseUsdc, typedUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -20,15 +20,25 @@ export function WalletFeatureWithdraw() {
   const { book, withdraw } = useMatches()
   const [to, setTo] = useState('')
   const [typed, setTyped] = useState('')
+  const [sending, setSending] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const amount = parseUsdc(typed)
   const tooMuch = amount !== null && amount > book.balance
-  const ready = ACCOUNT.test(to) && amount !== null && amount > 0n && !tooMuch
+  const ready = ACCOUNT.test(to) && amount !== null && amount > 0n && !tooMuch && !sending
 
-  const send = () => {
+  // The sheet stays until the money has moved, so a refusal leaves what was typed in place.
+  const send = async () => {
     if (!ready) return
+    setSending(true)
+    setProblem(null)
+    const wrong = await withdraw(to, amount)
+    setSending(false)
+    if (wrong) return setProblem(wrong)
     router.dismissTo('/you')
-    withdraw(to, amount, () => toast({ detail: `$${formatUsdc(amount)} is on its way`, title: 'Withdrawal sent' }))
+    toast({ detail: `$${formatUsdc(amount)} left your balance`, title: 'Withdrawal sent' })
   }
+
+  const note = problem ?? (tooMuch ? `You have $${formatUsdc(book.balance)}` : `$${formatUsdc(book.balance)} available`)
 
   return (
     // The iOS sheet already keeps clear of the bottom of the screen.
@@ -36,12 +46,15 @@ export function WalletFeatureWithdraw() {
       <Text accessibilityRole="header" style={styles.title}>
         Withdraw
       </Text>
-      <Text style={styles.detail}>Send your balance to any Stellar wallet. Kite pays the network fee.</Text>
+      <Text style={styles.detail}>
+        Send your balance to a Stellar wallet of your own, not an exchange address. Kite pays the network fee.
+      </Text>
       <TextInput
         accessibilityLabel="Stellar address"
         autoCapitalize="characters"
         autoCorrect={false}
         cursorColor={color.red}
+        editable={!sending}
         onChangeText={(text) => setTo(text.trim().toUpperCase())}
         placeholder="Stellar address, starts with G"
         placeholderTextColor={color.hint}
@@ -53,8 +66,10 @@ export function WalletFeatureWithdraw() {
         <TextInput
           accessibilityLabel="Amount in dollars"
           cursorColor={color.red}
+          editable={!sending}
           inputMode="decimal"
-          onChangeText={(text) => setTyped(text.replace(',', '.'))}
+          // A comma counts as the decimal mark only where it cannot be a thousands mark.
+          onChangeText={(text) => setTyped(text.replace(/,(\d{0,2})$/, '.$1'))}
           placeholder="0.00"
           placeholderTextColor={color.hint}
           selectionColor={color.red}
@@ -64,17 +79,24 @@ export function WalletFeatureWithdraw() {
         <Pressable
           accessibilityLabel="Use all of it"
           accessibilityRole="button"
+          disabled={sending}
           hitSlop={8}
-          onPress={() => setTyped(formatUsdc(book.balance))}
+          onPress={() => setTyped(typedUsdc(book.balance))}
           style={styles.all}
         >
           <Text style={styles.allText}>Max</Text>
         </Pressable>
       </View>
-      <Text style={[styles.have, tooMuch && styles.over]}>
-        {tooMuch ? `You have $${formatUsdc(book.balance)}` : `$${formatUsdc(book.balance)} available`}
+      <Text accessibilityLiveRegion="polite" style={[styles.have, (problem || tooMuch) && styles.over]}>
+        {note}
       </Text>
-      <UiButton disabled={!ready} label="Withdraw" onPress={send} style={styles.send} title="Withdraw" />
+      <UiButton
+        disabled={!ready}
+        label={sending ? 'Sending' : 'Withdraw'}
+        onPress={send}
+        style={styles.send}
+        title={sending ? 'Sending…' : 'Withdraw'}
+      />
     </View>
   )
 }

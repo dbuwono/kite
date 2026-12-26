@@ -7,6 +7,7 @@ import {
   canSayGoodbye,
   formatUsdc,
   parseUsdc,
+  typedUsdc,
   payout,
   reply,
   type Match,
@@ -63,4 +64,12 @@ test('an amount is read the way a person types it, or not at all', () => {
   assert.equal(parseUsdc(' 2.5 '), 25_000_000n)
   assert.equal(parseUsdc('0.0000001'), 1n)
   for (const bad of ['', '.5', '2.', '1,5', '-1', '1e3', '0.00000001']) assert.equal(parseUsdc(bad), null)
+})
+
+test('the whole amount is typed with nothing left behind, and reads back the same', () => {
+  assert.equal(typedUsdc(20_000_000n), '2.00')
+  assert.equal(typedUsdc(19_999_999n), '1.9999999')
+  assert.equal(typedUsdc(50_000n), '0.005')
+  for (const amount of [0n, 1n, 50_000n, 19_999_999n, 123_456_789_000n])
+    assert.equal(parseUsdc(typedUsdc(amount)), amount)
 })

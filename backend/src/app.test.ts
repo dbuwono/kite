@@ -29,7 +29,7 @@ test('without a fee payer the chain routes answer that they are off', async () =
   expect((await app.request('/calls/prepare', { method: 'POST', body: '{}' })).status).toBe(503)
 })
 
-test('only the four approved calls, with well-formed accounts and match numbers, get through', () => {
+test('only the approved match calls, with well-formed accounts and match numbers, get through', () => {
   const who = 'GD7ZPJJPEEOQGPN34KBRSLE5SD24XWCILQLN5PT4KSJTLMWCPQ7Y2W2N'
   const other = 'GAQT6ZE36EBUYWGXLO7ZSULMBGTZ27OAUJRUZLUQE6FQAMG7OTIZ55IC'
   expect(parseCall({ method: 'open', who, other, extra: 1 })).toEqual({ method: 'open', who, other })

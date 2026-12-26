@@ -2,7 +2,7 @@ import { canClaim, canReply, type Call, type Match } from '@kite/sdk'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useAccount } from '@/features/account/account-provider'
-import { api } from '@/features/chain/api'
+import { api, Refused } from '@/features/chain/api'
 import { personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
@@ -32,8 +32,8 @@ type Store = {
   goodbye: (personId: string, text: string, sent: () => void) => void
   /** Test money, while the app runs on a test network. */
   deposit: () => void
-  /** Sends money to another account. `sent` runs once it is on the chain. */
-  withdraw: (to: string, amount: bigint, sent: () => void) => void
+  /** Sends money to another account. Resolves to what went wrong, or null once it is on the chain. */
+  withdraw: (to: string, amount: bigint) => Promise<string | null>
 }
 
 const MatchContext = createContext<Store | null>(null)
@@ -60,6 +60,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   // Replies on their way to the chain, so a second message in the same turn stays only a message.
   const replying = useRef(new Set<string>())
   const latest = useRef(book)
+  const sending = useRef(false)
   useEffect(() => {
     latest.current = book
   })
@@ -225,13 +226,29 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         toast({ detail: 'Test money, on the test network', title: 'Money added' })
       })
     },
-    withdraw: (to, amount, sent) => {
-      if (!address) return
-      run(async () => {
-        await act({ method: 'send', who: address, to, amount: amount.toString() })
+    withdraw: async (to, amount) => {
+      // Two transfers approved one after the other are both valid, so only one runs at a time.
+      if (!address || sending.current) return 'A withdrawal is already on its way'
+      sending.current = true
+      try {
+        const call = { method: 'send', who: address, to, amount: amount.toString() } as const
+        const { entry, payload, validUntil } = await api.prepare(call)
+        const signature = await sign(payload)
+        try {
+          await api.submit({ ...call, entry, validUntil, signature })
+        } catch (e) {
+          if (e instanceof Refused) throw e
+          // The backend may still send it, so this is not a no.
+          return 'We could not confirm it. Check your balance before you send again.'
+        }
         setBook((b) => ({ ...b, history: [{ kind: 'withdrawal', amount: -amount }, ...b.history] }))
-        sent()
-      })
+        return null
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e)
+      } finally {
+        sending.current = false
+        refreshAccount(address).catch(() => null)
+      }
     },
   }
 

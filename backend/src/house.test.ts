@@ -27,6 +27,8 @@ const network = () => {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
     sent: [] as Sent[],
+    /** The contract each sent call went to. */
+    sentTo: [] as string[],
     /** Makes the network ask the house to approve a transfer to this account instead of the real call. */
     lieTo: null as string | null,
     /** Makes a call that needs no approval come back asking for one. */
@@ -125,6 +127,7 @@ const network = () => {
     sendTransaction: async (tx: never) => {
       const c = read(tx)
       world.sent.push({ method: c.method, args: c.args })
+      world.sentTo.push(c.contract)
       landed.set(Buffer.from((tx as { hash: () => Uint8Array }).hash()).toString('hex'), run(c, true))
       return { status: 'PENDING' }
     },
@@ -210,10 +213,14 @@ test('a person sends money out with their own approval, and only the transfer th
   const signature = Buffer.from(key.sign(Buffer.from(payload, 'hex'))).toString('hex')
   await chain.submit(call, entry, validUntil, signature)
   expect(world.sent).toEqual([{ method: 'transfer', args: [call.who, call.to, 15n] }])
+  expect(world.sentTo).toEqual([TOKEN])
 })
 
 test('a send needs another account and a whole amount above zero', () => {
   const who = someone()
-  for (const bad of [{ to: who }, { amount: '0' }, { amount: '1.5' }, { amount: -1 }, { amount: '9'.repeat(20) }])
+  // Money sent to a contract, Kite included, could never come back.
+  const muxed = 'MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK'
+  const wrong = [{ to: who }, { to: KITE }, { to: muxed }, { amount: '0' }, { amount: '1.5' }, { amount: 1 }]
+  for (const bad of [...wrong, { amount: -1 }, { amount: '9'.repeat(20) }])
     expect(() => parseCall({ method: 'send', who, to: someone(), amount: '1', ...bad })).toThrow()
 })
