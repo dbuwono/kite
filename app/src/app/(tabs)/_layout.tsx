@@ -8,6 +8,17 @@ import { color, font } from '@/ui/theme'
 // On iOS the bar floats over the page, so each screen keeps its own distance with `useTabBarInset`.
 const manualInsets = Platform.OS === 'ios'
 
+// Left alone, Android tints the bar and its marker from the system palette, which is not ours.
+const android =
+  Platform.OS === 'android'
+    ? {
+        backgroundColor: color.ground,
+        iconColor: { default: color.muted, selected: color.red },
+        indicatorColor: color.panel,
+        rippleColor: color.panelPressed,
+      }
+    : null
+
 export default function TabsLayout() {
   const { book } = useMatches()
   const yourTurn = openChats(book).filter((chat) => chat.match.turn === YOU).length
@@ -17,6 +28,7 @@ export default function TabsLayout() {
       labelStyle={{ fontFamily: font.bold }}
       minimizeBehavior="never"
       tintColor={color.red}
+      {...android}
     >
       <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="index">
         <NativeTabs.Trigger.Icon md="home" sf={{ default: 'house', selected: 'house.fill' }} />
