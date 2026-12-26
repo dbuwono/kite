@@ -1,6 +1,6 @@
 import { formatUsdc, parseUsdc, typedUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -22,6 +22,13 @@ export function WalletFeatureWithdraw() {
   const [typed, setTyped] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const open = useRef(true)
+  useEffect(
+    () => () => {
+      open.current = false
+    },
+    [],
+  )
   const amount = parseUsdc(typed)
   const tooMuch = amount !== null && amount > book.balance
   const ready = ACCOUNT.test(to) && amount !== null && amount > 0n && !tooMuch && !sending
@@ -32,9 +39,13 @@ export function WalletFeatureWithdraw() {
     setSending(true)
     setProblem(null)
     const wrong = await withdraw(to, amount)
-    setSending(false)
-    if (wrong) return setProblem(wrong)
-    router.dismissTo('/you')
+    // Swiped away while it was sending: the answer still has to reach the person, wherever they are now.
+    if (wrong && !open.current) return toast({ detail: wrong, title: 'About your withdrawal' })
+    if (wrong) {
+      setSending(false)
+      return setProblem(wrong)
+    }
+    if (open.current) router.dismissTo('/you')
     toast({ detail: `$${formatUsdc(amount)} left your balance`, title: 'Withdrawal sent' })
   }
 
