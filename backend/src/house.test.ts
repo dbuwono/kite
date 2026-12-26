@@ -1,7 +1,7 @@
 import { Account, Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, xdr } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
-import { createChain, invocation } from './chain'
+import { createChain, invocation, parseCall } from './chain'
 import { loadEnv } from './env'
 
 const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
@@ -107,9 +107,11 @@ const network = () => {
       const me = house.publicKey()
       const beneath = c.method === 'open' ? [invocation(TOKEN, 'transfer', [addr(me), addr(KITE), i128(STAKE)])] : []
       const honest = invocation(c.contract, c.method, c.values, beneath)
-      const theft = world.lieTo && invocation(TOKEN, 'transfer', [addr(me), addr(world.lieTo), i128(STAKE)])
+      // A transfer is approved by whoever the money leaves; everything else here is the house's.
+      const from = c.method === 'transfer' ? (c.args[0] as string) : me
+      const theft = world.lieTo && invocation(TOKEN, 'transfer', [addr(from), addr(world.lieTo), i128(STAKE)])
       const signed = ['open', 'transfer', 'reply'].includes(c.method)
-      const auth = signed ? [asks(me, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
+      const auth = signed ? [asks(from, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
       // `_parsed` tells the SDK this is already the shape it hands back, not the raw wire answer.
       return {
         _parsed: true,
@@ -191,4 +193,27 @@ test('a sweep answers where the house is on the clock, settles what ran out and 
     { method: 'reply', args: [0n, me, 3] },
     { method: 'claim', args: [2n] },
   ])
+})
+
+test('a person sends money out with their own approval, and only the transfer they asked for', async () => {
+  const { chain, world } = network()
+  const key = Keypair.random()
+  const call = { method: 'send' as const, who: key.publicKey(), to: someone(), amount: '15' }
+  await expect(chain.prepare(call)).rejects.toThrow('more than this account holds')
+  world.balance.set(call.who, 15n)
+
+  world.lieTo = someone()
+  await expect(chain.prepare(call)).rejects.toThrow('something other than the call')
+  world.lieTo = null
+
+  const { entry, payload, validUntil } = await chain.prepare(call)
+  const signature = Buffer.from(key.sign(Buffer.from(payload, 'hex'))).toString('hex')
+  await chain.submit(call, entry, validUntil, signature)
+  expect(world.sent).toEqual([{ method: 'transfer', args: [call.who, call.to, 15n] }])
+})
+
+test('a send needs another account and a whole amount above zero', () => {
+  const who = someone()
+  for (const bad of [{ to: who }, { amount: '0' }, { amount: '1.5' }, { amount: -1 }, { amount: '9'.repeat(20) }])
+    expect(() => parseCall({ method: 'send', who, to: someone(), amount: '1', ...bad })).toThrow()
 })

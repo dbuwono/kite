@@ -7,6 +7,8 @@ export const entryTitle = (entry: Entry, name: string, open: boolean) => {
   switch (entry.kind) {
     case 'deposit':
       return 'Deposit'
+    case 'withdrawal':
+      return 'Withdrawal'
     case 'held':
       return open ? `Match with ${name}, held` : `Match with ${name}`
     case 'keptGoing':

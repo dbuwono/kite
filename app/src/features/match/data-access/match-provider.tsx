@@ -32,6 +32,8 @@ type Store = {
   goodbye: (personId: string, text: string, sent: () => void) => void
   /** Test money, while the app runs on a test network. */
   deposit: () => void
+  /** Sends money to another account. `sent` runs once it is on the chain. */
+  withdraw: (to: string, amount: bigint, sent: () => void) => void
 }
 
 const MatchContext = createContext<Store | null>(null)
@@ -221,6 +223,14 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         await api.faucet(address)
         setBook((b) => ({ ...b, history: [{ kind: 'deposit', amount: RULE.stake * 5n }, ...b.history] }))
         toast({ detail: 'Test money, on the test network', title: 'Money added' })
+      })
+    },
+    withdraw: (to, amount, sent) => {
+      if (!address) return
+      run(async () => {
+        await act({ method: 'send', who: address, to, amount: amount.toString() })
+        setBook((b) => ({ ...b, history: [{ kind: 'withdrawal', amount: -amount }, ...b.history] }))
+        sent()
       })
     },
   }

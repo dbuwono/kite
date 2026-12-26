@@ -1,6 +1,6 @@
 import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
@@ -16,15 +16,13 @@ import { WalletUiEntry } from './ui/wallet-ui-entry'
 import { WalletUiProfile } from './ui/wallet-ui-profile'
 import { entryTitle, signed } from './util/history-copy'
 
-// Money cannot move until the app has a wallet, and the buttons say so.
-const notYet = () => Alert.alert('No wallet yet', 'This version runs on sample money.')
-
 const icons: Record<Entry['kind'], IconName> = {
   deposit: 'plus',
   goodbye: 'down',
   held: 'heart',
   keptGoing: 'down',
   wentQuiet: 'down',
+  withdrawal: 'out',
 }
 
 export function WalletFeatureYou() {
@@ -49,7 +47,7 @@ export function WalletFeatureYou() {
         You
       </Text>
       <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
-      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={deposit} onWithdraw={notYet} />
+      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={deposit} onWithdraw={() => router.push('/withdraw')} />
       <WalletUiBlind on={blind} onChange={setBlind} />
       {book.history.length ? (
         <View style={styles.history}>
@@ -57,7 +55,7 @@ export function WalletFeatureYou() {
             History
           </Text>
           {book.history.map((entry, index) => {
-            const personId = entry.kind === 'deposit' ? undefined : entry.personId
+            const personId = 'personId' in entry ? entry.personId : undefined
             const name = (personId && personOf(personId)?.name) || 'someone'
             const holding = !!personId && chatWith(book, personId)?.match.state === 'open'
             return (

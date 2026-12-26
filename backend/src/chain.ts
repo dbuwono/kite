@@ -43,8 +43,15 @@ export const parseCall = (body: unknown): Call => {
     if (!isAccount(b.other) || b.other === b.who) throw new BadCall('other must be a different Stellar account')
     return { method: 'open', who: b.who, other: b.other }
   }
+  if (b.method === 'send') {
+    if (!isAccount(b.to) || b.to === b.who) throw new BadCall('to must be a different Stellar account')
+    // Short enough to fit the token's 128-bit amounts with room to spare.
+    if (typeof b.amount !== 'string' || !/^[1-9]\d{0,18}$/.test(b.amount))
+      throw new BadCall('amount must be a whole number above zero')
+    return { method: 'send', who: b.who, to: b.to, amount: b.amount }
+  }
   if (b.method !== 'join' && b.method !== 'reply' && b.method !== 'goodbye')
-    throw new BadCall('method must be open, join, reply or goodbye')
+    throw new BadCall('method must be open, join, reply, goodbye or send')
   if (!isCount(b.id)) throw new BadCall('id must be a match number')
   if (b.method !== 'reply') return { method: b.method, who: b.who, id: b.id }
   if (!isCount(b.turn)) throw new BadCall('turn must be the number of replies already made')
@@ -53,6 +60,8 @@ export const parseCall = (body: unknown): Call => {
 
 const args = (call: Call): xdr.ScVal[] => {
   const who = new Address(call.who).toScVal()
+  if (call.method === 'send')
+    return [who, new Address(call.to).toScVal(), nativeToScVal(BigInt(call.amount), { type: 'i128' })]
   if (call.method === 'open') return [who, new Address(call.other).toScVal()]
   const id = nativeToScVal(call.id, { type: 'u64' })
   if (call.method === 'join') return [id]
@@ -315,13 +324,26 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       for (const who of [match.a, match.b]) await payOut(who).catch(console.error)
     })().catch(console.error)
 
+  // Sending money out is a call on the token, not on Kite.
+  const target = async (call: Call) =>
+    call.method === 'send'
+      ? { contract: (await rule()).token, method: 'transfer' }
+      : { contract: contractId, method: call.method }
+
   return {
     /** Works out what the person has to approve. Nothing is sent and nothing is paid here. */
     prepare: async (call: Call): Promise<PrepareResponse> => {
-      const { sim } = await simulate(call.method, args(call))
+      const { contract, method } = await target(call)
+      if (call.method === 'send') {
+        if (usdc && (await missing(call.to, usdc)).trustline) throw new BadCall('that account cannot hold USDC yet')
+        if ((await balance(call.who)) < BigInt(call.amount)) throw new BadCall('that is more than this account holds')
+      }
+      const { sim } = await simulate(method, args(call), undefined, contract)
       const entry = sim.result?.auth?.[0]
       if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
       mustBeApprovedBy(entry, call.who)
+      // The person signs bytes they cannot read, so a transfer is checked here to be this one and nothing more.
+      if (call.method === 'send') mustBeExactly(entry, invocation(contract, method, args(call)))
       const validUntil = sim.latestLedger + APPROVAL_LEDGERS
       // The SDK only hands out the bytes to sign through its signing callback, so stop it there.
       let payload: Uint8Array | null = null
@@ -352,7 +374,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         throw new BadCall('the signature does not match the approval')
       })
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
-      const sent = await send(call.method, args(call), [signed])
+      const { contract, method } = await target(call)
+      const sent = await send(method, args(call), [signed], contract)
       if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
       if (call.method === 'reply') move(call.id).catch(console.error)
       return sent

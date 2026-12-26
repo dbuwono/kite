@@ -67,3 +67,10 @@ export const formatUsdc = (amount: bigint) => {
   const cents = ((amount % unit) * 100n) / unit
   return `${amount / unit}.${cents.toString().padStart(2, '0')}`
 }
+
+/** Reads an amount as a person types it, such as `2` or `2.50`. Null when it is not one. */
+export const parseUsdc = (text: string) => {
+  const found = /^(\d{1,12})(?:\.(\d{1,7}))?$/.exec(text.trim())
+  if (!found) return null
+  return BigInt(found[1]!) * 10n ** BigInt(USDC_DECIMALS) + BigInt((found[2] ?? '').padEnd(USDC_DECIMALS, '0'))
+}
