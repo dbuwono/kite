@@ -21,7 +21,7 @@ export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blurOf, book, now } = useMatches()
+  const { blurOf, book, now, rule } = useMatches()
   const rows = [...book.chats]
     .sort((x, y) => rank(x) - rank(y))
     .flatMap((chat) => {
@@ -51,6 +51,7 @@ export function ChatFeatureList() {
             last={index === rows.length - 1}
             onPress={() => open(chat)}
             person={person}
+            rule={rule}
           />
         ))
       ) : (

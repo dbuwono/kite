@@ -13,7 +13,7 @@ import { UiAvatar } from '@/ui/ui-photo'
 import { useToast } from '@/ui/ui-toast'
 
 import { useMatches } from './data-access/match-provider'
-import { chatWith, RULE, YOU } from './util/match-book'
+import { chatWith, YOU } from './util/match-book'
 import { bothBack } from './util/match-copy'
 
 const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
@@ -23,7 +23,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const toast = useToast()
-  const { blurOf, book, goodbye, now } = useMatches()
+  const { blurOf, book, goodbye, now, rule } = useMatches()
   const [note, setNote] = useState(NOTES[0])
   const person = personOf(personId)
   const chat = chatWith(book, personId)
@@ -31,7 +31,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
 
   const send = () => {
     router.dismissTo('/chats')
-    goodbye(personId, note, () => toast({ detail: bothBack(RULE), title: `Goodbye sent to ${person.name}` }))
+    goodbye(personId, note, () => toast({ detail: bothBack(rule), title: `Goodbye sent to ${person.name}` }))
   }
 
   return (
@@ -46,7 +46,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         Let go kindly
       </Text>
-      <Text style={styles.detail}>{bothBack(RULE)}</Text>
+      <Text style={styles.detail}>{bothBack(rule)}</Text>
       <View accessibilityRole="radiogroup" style={styles.notes}>
         {NOTES.map((text) => {
           const chosen = text === note
