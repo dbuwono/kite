@@ -30,7 +30,8 @@ export const unpack = (text: string): Saved => {
           : value,
     ) as Saved
     // Chats from before matches lived on the chain have no number and cannot be followed.
-    return { ...data, chats: data.chats.filter((c) => typeof c.id === 'number'), history: data.history ?? [] }
+    const chats = data.chats.filter((c) => typeof c.id === 'number' && !!c.match)
+    return { ...data, chats, history: data.history ?? [] }
   } catch {
     return { chats: [], history: [] }
   }

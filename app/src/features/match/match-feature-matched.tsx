@@ -28,12 +28,12 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { blurOf, book, joining, joinMatch, rule } = useMatches()
+  const { blurOf, book, joining, joinMatch, rule, ruleKnown } = useMatches()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
-  const enough = book.balance >= rule.stake
+  const enough = !ruleKnown || book.balance >= rule.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
   const label = joining ? 'Putting in your stake…' : `Say hi to ${person.name}`
@@ -43,7 +43,12 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
       <UiScreen
         footer={
           enough ? (
-            <UiButton disabled={joining} label={label} onPress={() => joinMatch(personId)} title={label} />
+            <UiButton
+              disabled={joining || !ruleKnown}
+              label={label}
+              onPress={() => joinMatch(personId)}
+              title={label}
+            />
           ) : (
             <UiButton label="Deposit" onPress={() => router.dismissTo('/you')} title="Deposit" />
           )
@@ -53,9 +58,10 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
         {still ? <UiPhotoPair left={left} right={right} /> : <MatchUiPair left={left} right={right} />}
         <MatchUiTitle still={still}>You matched!</MatchUiTitle>
         <Animated.Text entering={still ? undefined : FadeInDown.delay(AT.terms).duration(350)} style={styles.terms}>
-          {matchTerms(rule, person.name)}
+          {/* The phone cannot read what it signs, so the amount is only shown once it is the contract's own. */}
+          {ruleKnown ? matchTerms(rule, person.name) : ' '}
         </Animated.Text>
-        {enough ? null : <Text style={styles.short}>You have ${usdc(book.balance)} right now.</Text>}
+        {enough || !ruleKnown ? null : <Text style={styles.short}>You have ${usdc(book.balance)} right now.</Text>}
       </UiScreen>
       {still ? null : <MatchUiBurst top={insets.top + HEADER + KITE_CENTER} />}
     </View>

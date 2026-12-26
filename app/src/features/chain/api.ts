@@ -21,17 +21,20 @@ const PATIENCE_MS = 90_000
 
 const ask = async <T>(path: string, body?: unknown): Promise<T> => {
   const stop = new AbortController()
+  // Runs until the body is read: an answer that stalls after its headers would otherwise never end.
   const timer = setTimeout(() => stop.abort(), PATIENCE_MS)
-  const res = await fetch(`${BASE}${path}`, {
-    signal: stop.signal,
-    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-  })
-    .catch(() => Promise.reject(new Error('Kite could not be reached, check your connection')))
-    .finally(() => clearTimeout(timer))
-  const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
-  if (res.ok && answer) return answer
-  const words = answer?.error ?? `the backend answered ${res.status}`
-  throw res.status === 400 ? new Refused(words) : new Error(words)
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      signal: stop.signal,
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    }).catch(() => Promise.reject(new Error('Kite could not be reached, check your connection')))
+    const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+    if (res.ok && answer) return answer
+    const words = answer?.error ?? `the backend answered ${res.status}`
+    throw res.status === 400 ? new Refused(words) : new Error(words)
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export const api = {

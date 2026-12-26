@@ -51,7 +51,7 @@ const LOOKS: ReactNode[] = [
     }}
   >
     <Text allowFontScaling={false} style={{ color: color.ink, fontFamily: font.heavy, fontSize: 15 }}>
-      2
+      $
     </Text>
   </View>,
   <UiMiniKite key="ink" tint={color.ink} />,

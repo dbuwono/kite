@@ -82,3 +82,22 @@ test('saved notes come back as they were, amounts included', () => {
   assert.deepEqual(unpack('not json'), { chats: [], history: [] })
   assert.deepEqual(unpack(JSON.stringify({ chats: [{ personId: 'old' }], history: [] })).chats, [])
 })
+
+test('a match nobody has joined yet never becomes a chat, and an open chat never goes back to waiting', () => {
+  for (const state of ['waiting', 'expired'] as const)
+    assert.equal(adopt(empty, [{ id: 5, match: at(0, 0, state) }], { personId: 'lin', id: 5 }, ['lin'], RULE), empty)
+  const book: Book = { ...empty, chats: [{ personId: 'p', id: 1, match: at(0, 0), messages: [] }] }
+  assert.equal(advance(book, 1, at(0, 0, 'waiting'), [], RULE), book)
+})
+
+test('a person who already has a chat does not get a second one from a note', () => {
+  const known: Book = { ...empty, chats: [{ personId: 'lin', id: 1, match: at(0, 0, 'ended'), messages: [] }] }
+  const book = adopt(known, [{ id: 2, match: at(0, 0) }], { personId: 'lin', id: 2 }, ['lin', 'theo'], RULE)
+  assert.equal(chatWith(book, 'theo')!.id, 2)
+  assert.equal(book.chats.filter((c) => c.personId === 'lin').length, 1)
+})
+
+test('notes written before amounts had their own shape are still read', () => {
+  const old = JSON.stringify({ chats: [], history: [{ kind: 'held', amount: '-20000000n', personId: 'p' }] })
+  assert.equal(unpack(old).history[0]!.amount, -20_000_000n)
+})

@@ -40,8 +40,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
 
   const send = () => {
     if (!open || !draft.trim()) return
-    say(personId, draft)
-    setDraft('')
+    if (say(personId, draft)) setDraft('')
   }
 
   // It lands in the field and is not sent yet, so you can still make it yours.

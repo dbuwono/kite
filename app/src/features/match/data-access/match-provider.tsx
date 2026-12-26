@@ -28,11 +28,14 @@ type Store = {
   book: Book
   /** The stake, the window and the goal of the contract the app is talking to. */
   rule: Rule
+  /** False until the backend has answered with that rule. Before then no amount may be shown as the stake. */
+  ruleKnown: boolean
   now: number
   /** True while a stake is on its way in. */
   joining: boolean
   joinMatch: (personId: string) => void
-  say: (personId: string, text: string) => void
+  /** False when nothing was sent, so the screen keeps what was typed. */
+  say: (personId: string, text: string) => boolean
   /** `sent` runs once the goodbye is on the chain. */
   goodbye: (personId: string, text: string, sent: () => void) => void
   /** Test money, while the app runs on a test network. */
@@ -71,7 +74,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const [joining, setJoining] = useState(false)
   // Replies on their way to the chain, so a second message in the same turn stays only a message.
   const replying = useRef(new Set<string>())
-  const busy = useRef({ sending: false, adding: false, offline: false })
+  const busy = useRef({ sending: false, adding: false, joining: false, offline: false })
   // Money decisions are made across awaits, where the state of the last render is already old. These are never old.
   const live = useRef({ book, label, setup })
 
@@ -104,15 +107,22 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const configure = async () => {
     if (live.current.setup) return live.current.setup
     const config = await api.config()
+    // Another call may have finished while this one waited; doing the rest twice would wipe what came after it.
+    if (live.current.setup) return live.current.setup
     if (!config.contractId) throw new Error('Kite has no contract to talk to yet')
     const next = {
       contract: config.contractId,
       rule: { stake: BigInt(config.stake), window: config.windowSeconds, goal: config.goal },
     }
     // Match numbers start again with every contract, so notes from another one would follow strangers' matches.
-    if (saved?.contract && saved.contract !== next.contract) {
-      change((b) => ({ ...b, chats: [], history: [] }))
-      note(null)
+    // The stakes of this contract are found again on the chain; money that came in or went out did move.
+    if (saved?.contract !== next.contract) {
+      change((b) =>
+        b.chats.length || b.history.some((e) => 'personId' in e)
+          ? { ...b, chats: [], history: b.history.filter((e) => !('personId' in e)) }
+          : b,
+      )
+      if (live.current.label) note(null)
     }
     live.current.setup = next
     setSetup(next)
@@ -140,14 +150,18 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // Read after the answer, so a match renamed while the request was out gets its new name.
     const named = live.current.label
     const staked = mine.filter((m) => m.state === 'open').map((m) => ({ id: m.id, match: plain(m) }))
-    const listed = !!named && mine.some((m) => m.id === named.id)
-    if (named && !listed) {
-      // Closed matches are not listed. This one is read by number, so how it ended is still shown.
+    let waiting = !!named && mine.some((m) => m.id === named.id && m.state === 'waiting')
+    if (named && !mine.some((m) => m.id === named.id)) {
+      // Closed matches are not listed, so this one is read by number and how it ended is still shown.
       const m = await api.match(named.id)
-      if (m.b === who && m.state !== 'expired') staked.push({ id: m.id, match: plain(m) })
+      // The list can also be older than the match. Then the note is still the only thing that names it.
+      if (m.b === who && m.state === 'waiting') waiting = true
+      else if (m.b === who) staked.push({ id: m.id, match: plain(m) })
     }
+    const before = live.current.book
     change((b) => adopt(b, staked, named, deckOrder, rule))
-    const waiting = !!named && mine.some((m) => m.id === named.id && m.state === 'waiting')
+    // A new chat counts its hours from now, not from the last pass.
+    if (live.current.book !== before) setNow(seconds())
     if (named && !waiting && live.current.label?.id === named.id) note(null)
   }
 
@@ -171,10 +185,14 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // The screens count in hours, so a minute is fine and spares a redraw every pass.
     setNow((n) => (seconds() - n >= 60 ? seconds() : n))
     const { rule } = await configure()
-    await find(who, rule)
+    const lost = await find(who, rule).then(
+      () => null,
+      (e: unknown) => e ?? new Error('the matches could not be read'),
+    )
     const open = live.current.book.chats.filter((c) => c.match.state === 'open')
-    // One match that cannot be read must not stop the others or the balance.
+    // One read that fails must not stop the others or the balance.
     await Promise.allSettled([...open.map((c) => sync(who, c, rule)), refreshAccount(who)])
+    if (lost) throw lost
   }
 
   useEffect(() => {
@@ -231,10 +249,12 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     blurOf: (personId) => (blind ? hiddenShare(chatWith(book, personId)?.match, rule) : 0),
     book,
     rule,
+    ruleKnown: setup !== null,
     now,
     joining,
     joinMatch: (personId) => {
-      if (!address || joining || chatWith(book, personId)) return
+      if (!address || busy.current.joining || chatWith(book, personId)) return
+      busy.current.joining = true
       setJoining(true)
       run(async () => {
         const { rule: r } = await configure()
@@ -244,19 +264,25 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         // The house hands back an invitation it is still waiting on, whoever it was first shown as.
         const id = (await api.houseOpen(address)).result
         if (id === null) throw new Error('the match could not be opened')
+        // An earlier join may have landed since the first look. The old note still names it, so look before renaming.
+        await find(address, r)
+        if (chatWith(live.current.book, personId)) return
         note({ personId, id })
         const found = await api.match(id)
         if (found.b !== address) throw new Error('that match is not yours')
         if (found.state === 'waiting') await act({ method: 'join', who: address, id })
         await find(address, r)
-      }).finally(() => setJoining(false))
+      }).finally(() => {
+        busy.current.joining = false
+        setJoining(false)
+      })
     },
     say: (personId, text) => {
       const chat = chatWith(book, personId)
       const said = text.trim()
       const time = seconds()
-      if (!address || !chat || !said || !canWrite(chat.match, time)) return
       setNow(time)
+      if (!address || !chat || !said || !canWrite(chat.match, time)) return false
       change((b) => ({
         ...b,
         chats: b.chats.map((c) =>
@@ -264,7 +290,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         ),
       }))
       // Only the first message of your turn is the reply the clock waits for.
-      if (!canReply(chat.match, YOU, time) || replying.current.has(personId)) return
+      if (!canReply(chat.match, YOU, time) || replying.current.has(personId)) return true
       replying.current.add(personId)
       run(async () => {
         await act({ method: 'reply', who: address, id: chat.id, turn: chat.match.repliesB }).catch((e) => {
@@ -278,13 +304,15 @@ export function MatchProvider({ children }: { children: ReactNode }) {
           }))
           throw e
         })
+        const { rule: r } = await configure()
         // The sample person answers within a few ledgers.
         for (let tries = 0; tries < 12; tries++) {
-          const match = await sync(address, chat, rule)
+          const match = await sync(address, chat, r)
           if (!match || match.state !== 'open' || match.turn === YOU) break
           await wait(2500)
         }
       }).finally(() => replying.current.delete(personId))
+      return true
     },
     goodbye: (personId, text, sent) => {
       const chat = chatWith(book, personId)
@@ -296,15 +324,16 @@ export function MatchProvider({ children }: { children: ReactNode }) {
           ...b,
           chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
         }))
-        await sync(address, chat, rule)
+        await sync(address, chat, (await configure()).rule)
       })
     },
     deposit: () => {
       if (!address || busy.current.adding) return
       busy.current.adding = true
       run(async () => {
+        const { rule: r } = await configure()
         await api.faucet(address)
-        change((b) => ({ ...b, history: [{ kind: 'deposit', amount: rule.stake * 5n }, ...b.history] }))
+        change((b) => ({ ...b, history: [{ kind: 'deposit', amount: r.stake * 5n }, ...b.history] }))
         toast({ detail: 'Test money, on the test network', title: 'Money added' })
       }).finally(() => (busy.current.adding = false))
     },
