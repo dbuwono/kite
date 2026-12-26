@@ -5,6 +5,9 @@ import { loadEnv } from './env'
 const env = loadEnv()
 const chain = createChain(env)
 
+// A token or stake that does not match the contract should be in the log at start, not behind the first 502.
+chain?.rule().catch(console.error)
+
 // Without this the house would only answer when someone happens to ask it to.
 if (chain) setInterval(() => chain.sweep().catch(console.error), 30_000)
 

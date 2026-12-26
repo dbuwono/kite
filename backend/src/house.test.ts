@@ -6,6 +6,7 @@ import { loadEnv } from './env'
 
 const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
 const TOKEN = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'
+const ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'
 const STAKE = 20n
 const [payer, house] = [Keypair.random(), Keypair.random()]
 const someone = () => Keypair.random().publicKey()
@@ -22,7 +23,7 @@ const record = (fields: Record<string, xdr.ScVal>) =>
   )
 
 /** A network that keeps matches and balances in memory and answers the way the contract would. */
-const network = (set: { token?: string } = {}) => {
+const network = (set: { token?: string; issuer?: boolean } = {}) => {
   const world = {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
@@ -39,6 +40,12 @@ const network = (set: { token?: string } = {}) => {
     askAs: null as string | null,
     /** Makes a sent transaction never come back, so the queue stays full. */
     stall: false,
+    /** A match number the network cannot read, for a reason other than it not existing. */
+    broken: null as number | null,
+    /** The stake the network asks a person to approve when they join or open. */
+    asked: STAKE,
+    /** Makes every simulation fail before anything is sent, as a network that is down would. */
+    down: false,
     /** Makes a call that needs no approval come back asking for one. */
     slipIn: false,
   }
@@ -68,7 +75,8 @@ const network = (set: { token?: string } = {}) => {
       return u64(world.matches.length - (commit ? 1 : 0))
     }
     const m = world.matches[Number(first)]
-    if (!m) throw new Error('NoSuchMatch')
+    if (!m) throw new Error('HostError: Error(Contract, #1)')
+    if (Number(first) === world.broken) throw new Error('HostError: Error(Storage, MissingValue)')
     if (c.method === 'get_match')
       return record({
         a: addr(m.a),
@@ -82,6 +90,11 @@ const network = (set: { token?: string } = {}) => {
     if (c.method === 'claim') {
       if (now <= m.deadline) throw new Error('ClockStillRunning')
       if (commit) m.state = m.state === 'Waiting' ? 'Expired' : 'Forfeited'
+      return xdr.ScVal.scvVoid()
+    }
+    if (c.method === 'join') {
+      if (m.state !== 'Waiting') throw new Error('HostError: Error(Contract, #9)')
+      if (commit) m.state = 'Open'
       return xdr.ScVal.scvVoid()
     }
     if (c.method === 'reply') {
@@ -107,6 +120,7 @@ const network = (set: { token?: string } = {}) => {
     getAccount: async (id: string) => new Account(id, '1'),
     getLedgerEntries: async () => ({ entries: [] }),
     simulateTransaction: async (tx: never) => {
+      if (world.down) throw new Error('timeout')
       const c = read(tx)
       let retval: xdr.ScVal
       try {
@@ -115,12 +129,23 @@ const network = (set: { token?: string } = {}) => {
         return { error: String(e) }
       }
       const me = house.publicKey()
-      const beneath = c.method === 'open' ? [invocation(TOKEN, 'transfer', [addr(me), addr(KITE), i128(STAKE)])] : []
+      // The contract takes the stake from whoever opens, and from the invited side when they join.
+      const staker = c.method === 'open' ? (c.args[0] as string) : world.matches[Number(c.args[0])]?.b
+      const staking = c.method === 'open' || c.method === 'join'
+      const beneath = staking ? [invocation(TOKEN, 'transfer', [addr(staker!), addr(KITE), i128(world.asked)])] : []
       const honest = invocation(c.contract, c.method, c.values, beneath)
       // A transfer is approved by whoever the money leaves; everything else here is the house's.
-      const from = (c.method === 'transfer' ? c.args[0] : c.method === 'reply' ? c.args[1] : me) as string
+      const from = (
+        c.method === 'transfer' || c.method === 'open'
+          ? c.args[0]
+          : c.method === 'reply'
+            ? c.args[1]
+            : c.method === 'join'
+              ? staker
+              : me
+      ) as string
       const theft = world.lieTo && invocation(TOKEN, 'transfer', [addr(from), addr(world.lieTo), i128(STAKE)])
-      const signed = ['open', 'transfer', 'reply'].includes(c.method)
+      const signed = ['open', 'join', 'transfer', 'reply'].includes(c.method)
       const auth = signed ? [asks(world.askAs ?? from, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
       // `_parsed` tells the SDK this is already the shape it hands back, not the raw wire answer.
       return {
@@ -147,6 +172,7 @@ const network = (set: { token?: string } = {}) => {
     FEE_PAYER_SECRET: payer.secret(),
     HOUSE_SECRET: house.secret(),
     USDC_CONTRACT_ID: world.token,
+    ...(set.issuer ? { USDC_ISSUER: ISSUER } : {}),
     STAKE: String(STAKE),
   })
   return { world, chain: createChain(env, server as never)! }
@@ -271,7 +297,7 @@ test('a call the contract refuses never takes a place in the queue, and a full q
   const { chain, world } = network()
   world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
   const flood = await Promise.allSettled(Array.from({ length: 200 }, () => chain.claim(7)))
-  expect(flood.every((f) => f.status === 'rejected')).toBe(true)
+  expect(flood.every((f) => f.status === 'rejected' && !String(f.reason).includes('busy'))).toBe(true)
   await chain.claim(0)
   expect(methods(world.sent)).toEqual(['claim'])
 
@@ -283,7 +309,7 @@ test('a call the contract refuses never takes a place in the queue, and a full q
     full.chain.claim(id).catch((e) => String(e).includes('busy') && busy++)
   }
   await new Promise((resolve) => setTimeout(resolve, 100))
-  expect(busy).toBe(10)
+  expect(busy).toBe(48)
 })
 
 test('a person finds the unclosed matches they were invited to', async () => {
@@ -297,4 +323,55 @@ test('a person finds the unclosed matches they were invited to', async () => {
     { ...row, b: who, state: 'Waiting' },
   )
   expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([0, 3])
+})
+
+test('joining and opening are approved with one stake going in, and nothing else', async () => {
+  const { chain, world } = network()
+  const [who, other] = [someone(), someone()]
+  world.matches.push({ a: house.publicKey(), b: who, state: 'Waiting', turnA: false, deadline: 1e12, repliesA: 0 })
+  const join = { method: 'join' as const, who, id: 0 }
+  const open = { method: 'open' as const, who, other }
+  expect((await chain.prepare(join)).payload).toMatch(/^[0-9a-f]{64}$/)
+  expect((await chain.prepare(open)).payload).toMatch(/^[0-9a-f]{64}$/)
+  world.asked = STAKE + 1n
+  await expect(chain.prepare(join)).rejects.toThrow('something other than the call')
+  await expect(chain.prepare(open)).rejects.toThrow('something other than the call')
+})
+
+test('test money that was never sent can be asked for again', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.down = true
+  await expect(chain.faucet(who)).rejects.toThrow('timeout')
+  world.down = false
+  await chain.faucet(who)
+  expect(world.balance.get(who)).toBe(STAKE * 5n)
+})
+
+test('preparing an account setup takes no place in the queue', async () => {
+  const { chain, world } = network({ issuer: true })
+  world.stall = true
+  for (let id = 0; id < 12; id++) {
+    world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+    chain.claim(id).catch(() => null)
+  }
+  const soon = (ms: number) => new Promise<string>((resolve) => setTimeout(() => resolve('still waiting'), ms))
+  await soon(100)
+  await expect(chain.claim(0)).rejects.toThrow('busy')
+  // It waits for the call in flight and is not turned away, however full the queue is.
+  const setup = chain.prepareSetup(someone()).then(
+    () => 'done',
+    (e) => String(e),
+  )
+  expect(await Promise.race([setup, soon(100)])).toBe('still waiting')
+})
+
+test('a match that cannot be read does not hide the ones after it from the house', async () => {
+  const { chain, world } = network()
+  const me = house.publicKey()
+  const row = { a: me, b: someone(), state: 'Open', turnA: true, deadline: Math.floor(Date.now() / 1000) + 100 }
+  world.matches.push({ ...row, repliesA: 1 }, { ...row, repliesA: 2 }, { ...row, repliesA: 3 })
+  world.broken = 1
+  await chain.sweep()
+  expect(world.sent.map((s) => s.args[0])).toEqual([0n, 2n])
 })

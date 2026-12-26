@@ -21,6 +21,8 @@ import type { AccountResponse, Call, MatchResponse, PrepareResponse, SetupRespon
 import type { Env } from './env'
 
 export class BadCall extends Error {}
+/** The transaction was handed to the network and its fate could not be read. It may still have landed. */
+class Unclear extends Error {}
 
 /** About ten minutes of ledgers: long enough to approve on a phone, short enough that a leaked approval dies. */
 const APPROVAL_LEDGERS = 120
@@ -113,10 +115,11 @@ export const houseMove = (match: Turn, house: string, now: number) => {
 
 const MOST_WAITING = 20
 const MOST_GIFTS = 50
-/** At a few seconds a call, more than this could not be sent before the approvals in it expire. */
-const MOST_QUEUED = 50
+/** At a few seconds a call, the last of these still lands inside the 90 seconds the app waits for an answer. */
+const MOST_QUEUED = 12
 
-const noSuchMatch = (e: unknown) => e instanceof BadCall && /#1\)|NoSuchMatch/.test(e.message)
+// Contract error 1, as the host words it.
+const noSuchMatch = (e: unknown) => e instanceof BadCall && /#1\)/.test(e.message)
 
 type Server = Pick<
   rpc.Server,
@@ -136,8 +139,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   // ponytail: one source account means one transaction at a time. Use a pool of accounts when traffic needs it.
   let last: Promise<unknown> = Promise.resolve()
   let queued = 0
-  const oneAtATime = async <T>(job: () => Promise<T>): Promise<T> => {
-    if (queued >= MOST_QUEUED) throw new BadCall('Kite is busy, try again in a moment')
+  // `ours` is work the backend started itself. It is bounded by what really happened, so a crowd cannot shut it out.
+  const oneAtATime = async <T>(job: () => Promise<T>, ours = false): Promise<T> => {
+    if (!ours && queued >= MOST_QUEUED) throw new BadCall('Kite is busy, try again in a moment')
     queued++
     const run = last.then(job, job).finally(() => queued--)
     last = run.catch(() => null)
@@ -183,10 +187,10 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
       return { hash, result: typeof result === 'bigint' ? Number(result) : null }
     }
-    throw new Error(`transaction ${hash} did not land`)
+    throw new Unclear(`transaction ${hash} did not land`)
   }
 
-  const send = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) => {
+  const send = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId, ours = false) => {
     // A call the contract refuses is turned away here, so it never holds up the people behind it.
     await simulate(method, values, auth, contract)
     return oneAtATime(async () => {
@@ -198,7 +202,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       if (BigInt(ready.fee) > MAX_RESOURCE_FEE) throw new Error(`refusing a fee of ${ready.fee}`)
       ready.sign(payer)
       return land(ready)
-    })
+    }, ours)
   }
 
   const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
@@ -238,8 +242,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     (asked ??= read<Rule>('config')
       .then((found) => {
         // The backend signs and hands out transfers of this token and amount, so the network alone does not set them.
-        if (env.tokenId && found.token !== env.tokenId)
-          throw new Error('USDC_CONTRACT_ID is not the token the contract holds')
+        if (found.token !== env.tokenId) throw new Error('USDC_CONTRACT_ID is not the token the contract holds')
         if (found.stake !== env.stake) throw new Error('STAKE is not the stake the contract takes')
         return found
       })
@@ -285,7 +288,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     mustBeApprovedBy(entry, house.publicKey())
     mustBeExactly(entry, invocation(contract, method, values, beneath))
     const signed = await authorizeEntry(entry, house, sim.latestLedger + APPROVAL_LEDGERS, passphrase)
-    return send(method, values, [signed], contract)
+    return send(method, values, [signed], contract, true)
   }
 
   /** Does what the house owes this match, if anything. Anyone may ask. */
@@ -295,17 +298,16 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     if (!todo) return null
     const sent =
       todo === 'claim'
-        ? await send('claim', [matchId(id)])
+        ? await send('claim', [matchId(id)], undefined, contractId, true)
         : await asHouse('reply', [matchId(id), account(m.a), nativeToScVal(m.repliesA, { type: 'u32' })])
     collect(id)
     return sent
   }
 
-  // ponytail: reads every match that is not closed, one call each. Keep a list of the house's own once there are many.
   const closed = new Set<number>()
   let waitingNow = 0
-  /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
   let sweeping = false
+  /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
   const sweep = async () => {
     // A pass can outlast the timer that starts the next one.
     if (!house || sweeping) return
@@ -318,11 +320,18 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   }
   // ponytail: reads the unclosed matches one call each. Keep an index once there are many.
   const live = async function* (skip?: Set<number>) {
+    let failed = 0
     for (let id = 0; ; id++) {
       if (closed.has(id) || skip?.has(id)) continue
-      // Only "no such match" marks the end. Any other failure must not pass for it.
-      const m = await match(id).catch((e) => (noSuchMatch(e) ? null : Promise.reject(e)))
-      if (!m) return
+      const m = await match(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))
+      if (m instanceof Error) {
+        // Only "no such match" marks the end. One match that cannot be read must not hide the ones after it.
+        if (noSuchMatch(m)) return
+        if (++failed === 3) throw m
+        console.error(m)
+        continue
+      }
+      failed = 0
       if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
       else yield m
     }
@@ -352,7 +361,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const m = await match(id)
       if (m.state === 'open' || m.state === 'waiting') return
       // One person's payout failing must not stop the other's.
-      const payOut = async (who: string) => (await owed(who)) > 0n && send('withdraw', [account(who)])
+      const payOut = async (who: string) =>
+        (await owed(who)) > 0n && send('withdraw', [account(who)], undefined, contractId, true)
       for (const who of [m.a, m.b]) await payOut(who).catch(console.error)
     })().catch(console.error)
 
@@ -514,8 +524,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         const values = [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })]
         return await asHouse('transfer', values, token)
       } catch (error) {
-        // Only a refusal proves nothing was sent. After anything else the money may still arrive.
-        if (error instanceof BadCall && !error.message.includes('already')) gifted.delete(who)
+        // The mark stays only when the money may still arrive, or is already there.
+        const keep = error instanceof Unclear || (error instanceof BadCall && error.message.includes('already'))
+        if (!keep) gifted.delete(who)
         throw error
       }
     },
@@ -526,27 +537,27 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       if (who === payer.publicKey()) throw new BadCall('the fee payer cannot be set up')
       const done = (need: { account: boolean; trustline: boolean }) => !need.account && !need.trustline
       if (done(await missing(who, usdc))) return { ready: true }
-      // Queued so the sequence number and the missing pieces are read after any call still in flight.
-      return oneAtATime(async () => {
-        const need = await missing(who, usdc)
-        if (done(need)) return { ready: true }
-        const source = await server.getAccount(payer.publicKey())
-        const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
-        tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
-        if (need.account) tx.addOperation(Operation.createAccount({ destination: who, startingBalance: '0' }))
-        if (need.trustline) tx.addOperation(Operation.changeTrust({ asset: usdc, source: who }))
-        const ready = tx
-          .addOperation(Operation.endSponsoringFutureReserves({ source: who }))
-          .setTimeout(SETUP_SECONDS)
-          .build()
-        // Handed out unsigned: with the backend's signature on it, the person could send it around the queue.
-        return {
-          ready: false,
-          tx: ready.toXDR(),
-          tag: tagFor(ready).toString('hex'),
-          payload: Buffer.from(ready.hash()).toString('hex'),
-        }
-      })
+      // Nothing is sent here, so it takes no place in the queue. It only waits out the call in flight, so the
+      // sequence number is the next one. A setup overtaken anyway is refused when it comes back.
+      await last
+      const need = await missing(who, usdc)
+      if (done(need)) return { ready: true }
+      const source = await server.getAccount(payer.publicKey())
+      const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
+      tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
+      if (need.account) tx.addOperation(Operation.createAccount({ destination: who, startingBalance: '0' }))
+      if (need.trustline) tx.addOperation(Operation.changeTrust({ asset: usdc, source: who }))
+      const ready = tx
+        .addOperation(Operation.endSponsoringFutureReserves({ source: who }))
+        .setTimeout(SETUP_SECONDS)
+        .build()
+      // Handed out unsigned: with the backend's signature on it, the person could send it around the queue.
+      return {
+        ready: false,
+        tx: ready.toXDR(),
+        tag: tagFor(ready).toString('hex'),
+        payload: Buffer.from(ready.hash()).toString('hex'),
+      }
     },
 
     /** Sends a prepared setup once `who` has signed it. The tag proves the backend built the transaction. */
@@ -566,14 +577,19 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       } catch {
         throw new BadCall('the signature does not match the setup')
       }
-      return oneAtATime(async () => {
+      // Another call used the sequence number, or the time ran out. Sending would only be refused.
+      const fresh = async () => {
         const source = await server.getAccount(payer.publicKey())
-        // Another call used the sequence number, or the time ran out. Sending would only be refused.
         if (
           BigInt(source.sequenceNumber()) + 1n !== BigInt(tx.sequence) ||
           Number(tx.timeBounds!.maxTime) * 1000 < Date.now()
         )
           throw new BadCall('the setup is out of date: prepare it again')
+      }
+      // Checked before the queue too, so copies of a spent setup never take a place in it.
+      await fresh()
+      return oneAtATime(async () => {
+        await fresh()
         tx.sign(payer)
         return land(tx)
       })
