@@ -42,6 +42,8 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
     vanish: false,
     /** Makes a sent transaction never come back, so the queue stays full. */
     stall: false,
+    /** Ledger keys that exist, as base64. */
+    accounts: new Set<string>(),
     /** A match number the network cannot read, for a reason other than it not existing. */
     broken: null as number | null,
     /** The stake the network asks a person to approve when they join or open. */
@@ -120,7 +122,9 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
   const landed = new Map<string, xdr.ScVal>()
   const server = {
     getAccount: async (id: string) => new Account(id, '1'),
-    getLedgerEntries: async () => ({ entries: [] }),
+    getLedgerEntries: async (...keys: xdr.LedgerKey[]) => ({
+      entries: keys.filter((k) => world.accounts.has(k.toXDR('base64'))).map((key) => ({ key })),
+    }),
     simulateTransaction: async (tx: never) => {
       if (world.down) throw new Error('timeout')
       const c = read(tx)
@@ -401,3 +405,12 @@ test('test money that may still arrive is not handed out a second time', async (
   world.vanish = false
   await expect(chain.faucet(who)).rejects.toThrow('already has test money')
 }, 60_000)
+
+test('with no USDC issuer, an account that exists has nothing to set up and a new one is refused', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  const accountId = Keypair.fromPublicKey(who).xdrAccountId()
+  world.accounts.add(xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })).toXDR('base64'))
+  expect(await chain.prepareSetup(who)).toEqual({ ready: true })
+  await expect(chain.prepareSetup(someone())).rejects.toThrow('account setup is off')
+})
