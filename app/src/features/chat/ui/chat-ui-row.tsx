@@ -2,6 +2,7 @@ import { payout, type Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { usdc, YOU, type Chat } from '@/features/match/util/match-book'
+import { closedLine } from '@/features/match/util/match-copy'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -22,10 +23,11 @@ export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Pr
   const open = chat.match.state === 'open'
   const yourTurn = open && chat.match.turn === YOU
   const line = preview(chat, person.name)
+  const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const back = usdc(payout(chat.match, rule)[YOU])
   const status = open
     ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${hours} hours left`
-    : `$${back} came back`
+    : closedLine(chat.match, rule, person.name)
   return (
     <Pressable
       accessibilityLabel={`${person.name}. ${line}. ${status}`}
@@ -44,7 +46,7 @@ export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Pr
       </View>
       <View style={styles.side}>
         <Text maxFontSizeMultiplier={1.4} style={[styles.amount, yourTurn && styles.amountTurn]}>
-          {open ? `${hours}h` : `+$${back}`}
+          {open ? `${hours}h` : lost ? `−$${usdc(rule.stake)}` : `+$${back}`}
         </Text>
         {yourTurn ? <View style={styles.dot} /> : null}
       </View>
