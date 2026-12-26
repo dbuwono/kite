@@ -81,6 +81,14 @@ fn both_stakes_are_held_once_both_joined() {
 }
 
 #[test]
+fn joining_twice_takes_no_second_stake() {
+    let w = world();
+    let id = opened(&w);
+    assert_eq!(w.kite.try_join(&id), Err(Ok(Error::NotWaiting)));
+    assert_eq!(w.token.balance(&w.b), STAKE * 4);
+}
+
+#[test]
 fn replies_to_the_goal_return_both_stakes() {
     let w = world();
     let id = opened(&w);
