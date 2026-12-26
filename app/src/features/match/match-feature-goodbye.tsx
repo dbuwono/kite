@@ -18,7 +18,7 @@ import { bothBack } from './util/match-copy'
 
 const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
 
-/** Asks which last words to send, in a sheet over the chat it ends. The sheet is as tall as this. */
+/** The sheet is only as tall as this content. */
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()

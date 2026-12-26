@@ -5,7 +5,6 @@ import { UiIcon, type IconName } from '@/ui/ui-icon'
 
 type Props = { amount: string; came: boolean; icon: IconName; last: boolean; onPress?: () => void; title: string }
 
-/** One time your money moved. Green when it came to you. */
 export function WalletUiEntry({ amount, came, icon, last, onPress, title }: Props) {
   return (
     <Pressable

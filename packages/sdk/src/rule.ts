@@ -1,7 +1,4 @@
-/**
- * The stake rule, mirrored from the Soroban contract so the app and the backend can show what the
- * contract will do before asking it. The contract is the authority: when the two disagree, this file is wrong.
- */
+/** Mirrors the Soroban contract. When the two disagree, this file is wrong. */
 
 export type Side = 'a' | 'b'
 
@@ -29,8 +26,6 @@ export type Rule = {
 export const USDC_DECIMALS = 7
 
 export const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
-
-export const secondsLeft = (match: Match, now: number) => Math.max(0, match.deadline - now)
 
 /** A reply counts only from the side whose turn it is, and only before the deadline. */
 export const canReply = (match: Match, side: Side, now: number) =>

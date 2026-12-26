@@ -15,7 +15,6 @@ type Store = {
   /** Signs 32 bytes, given and returned as hex. */
   sign: (payload: string) => Promise<string>
   logout: () => Promise<void>
-  /** Tries the account setup again after a problem. */
   retry: () => void
 }
 
@@ -26,7 +25,6 @@ type Linked = { type?: string; chain_type?: string; address?: string }
 const stellarOf = (user: { linked_accounts?: unknown[] } | null) =>
   ((user?.linked_accounts ?? []) as Linked[]).find((a) => a.type === 'wallet' && a.chain_type === 'stellar')?.address
 
-/** Makes the account able to hold USDC, with the backend paying. Answers with the account once it is. */
 const setUp = async (who: string, sign: (who: string, payload: string) => Promise<string>) => {
   // Another call can get in between the two steps, and then the backend asks for both again.
   for (let tries = 0; tries < 3; tries++) {
@@ -119,7 +117,6 @@ function Account({ children }: { children: ReactNode }) {
   return <AccountContext value={store}>{children}</AccountContext>
 }
 
-/** Who you are on the chain: a Privy sign-in and the Stellar wallet that comes with it. */
 export function AccountProvider({ children }: { children: ReactNode }) {
   return (
     <PrivyProvider

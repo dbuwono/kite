@@ -27,7 +27,6 @@ export function useProfile() {
 // Nobody has marked where your face is, so show most of the photo, a little above its middle.
 const FACE = { focus: { x: 0.5, y: 0.42 }, zoom: 1.2 }
 
-/** You, on the screens that only open once your card is made. */
 export function useMe() {
   const { profile } = useProfile()
   if (!profile) throw new Error('useMe needs a finished profile')

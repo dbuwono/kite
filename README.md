@@ -10,14 +10,16 @@ Built on Stellar for Stellar Hacks: Full Orbit.
 
 ## Status
 
-This is a scaffold. What exists and what does not:
+What exists, and what is a stand-in:
 
-| Part             | State                                                                                                                                                                                                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on testnet as `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A`. No match has been played on it yet.                                                                                                                                                              |
-| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                                                                                                                                                                                  |
-| `backend`        | Bun and Hono. Builds each contract call, takes the person's signed approval, and sends the transaction as the source account, so the backend pays the network fee and the person pays only the stake. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. Keep the fee payer's balance of the stake token at zero. |
-| `app`            | An Expo app with the whole flow on sample people and sample money: discover, match, chat, goodbye, balance. No sign-in, no wallet, no payments.                                                                                                                                                                                       |
+| Part             | State                                                                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts/kite` | The stake rule as a Soroban contract, with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed.                                                                                                                                      |
+| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                                                                                                                                |
+| `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account, so the backend pays the network fee and the person pays only the stake. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
+| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                                                                                              |
+
+**Stand-ins, so the app can be tried alone:** the people in Discover are sample people. One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Deposit hands out test money from that same account. Chat messages stay on the phone; only the turns are on the chain.
 
 ## Layout
 

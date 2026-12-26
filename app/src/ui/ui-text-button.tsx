@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native'
 
 import { color, font } from './theme'
 
-/** Red words you can tap, for the way out of something. */
+/** For the way out of something. */
 export function UiTextButton({ label, onPress, title }: { label?: string; onPress: () => void; title: string }) {
   return (
     <Pressable

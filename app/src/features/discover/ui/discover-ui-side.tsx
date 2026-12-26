@@ -12,7 +12,6 @@ type Props = {
   title: string
 }
 
-/** One way out: its name over a thin curved arrow, which steps forward when the card leans that way. */
 export function DiscoverUiSide({ big, lean, side, title }: Props) {
   const step = big ? 12 : 6
   const width = big ? 136 : 97

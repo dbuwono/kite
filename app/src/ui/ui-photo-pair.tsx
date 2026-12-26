@@ -7,7 +7,6 @@ import { UiPhoto } from './ui-photo'
 
 type Photo = { alt: string; blur?: number; focus: { x: number; y: number }; source: ImageSourcePropType; dim?: boolean }
 
-/** Two tilted portraits joined by the kite. */
 export function UiPhotoPair({ left, right }: { left: Photo; right: Photo }) {
   return (
     <View style={styles.pair}>

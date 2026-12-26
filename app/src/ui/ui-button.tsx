@@ -14,7 +14,6 @@ type Props = {
   title?: string
 }
 
-/** A flat red pill, a little darker while pressed. */
 export function UiButton({ children, disabled, height = 58, label, onPress, style, title }: Props) {
   return (
     <Pressable

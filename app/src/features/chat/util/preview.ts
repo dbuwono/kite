@@ -1,6 +1,5 @@
 import { YOU, type Chat } from '../../match/util/match-book.ts'
 
-/** The one line under a name in the list of chats. */
 export const preview = ({ match, messages }: Chat, name: string) => {
   if (match.state === 'forfeited') return match.turn === YOU ? 'You went quiet' : 'Went quiet'
   if (match.state === 'ended') return 'A kind goodbye'

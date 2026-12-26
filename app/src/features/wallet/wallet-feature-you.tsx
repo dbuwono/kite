@@ -73,6 +73,9 @@ export function WalletFeatureYou() {
           })}
         </View>
       ) : null}
+      <Text style={styles.notice}>
+        Kite runs on the Stellar test network. The people here are sample people and the money is test money.
+      </Text>
     </ScrollView>
   )
 }
@@ -81,6 +84,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
   heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, marginBottom: 6 },
   history: { marginTop: 8 },
+  notice: { color: color.muted, fontFamily: font.body, fontSize: 13, marginTop: 8, textAlign: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },
   // As tall as the title of Chats.
   title: { lineHeight: 46, marginBottom: -8 },

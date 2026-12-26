@@ -5,10 +5,8 @@ import { color, font } from '@/ui/theme'
 
 import { DiscoverUiSide } from './discover-ui-side'
 
-/** How far the card leans while it shows how to swipe. */
 export const LEAN = 44
 
-/** Lies on the first card you ever see and says what each side means, until you touch it. */
 export function DiscoverUiIntro({ onClose, x }: { onClose: () => void; x: SharedValue<number> }) {
   const lean = useDerivedValue(() => x.get() / LEAN)
   // The words follow the card halfway, so neither its edge nor the edge of the screen cuts them off.

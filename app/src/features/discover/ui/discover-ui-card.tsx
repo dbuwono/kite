@@ -51,7 +51,6 @@ const NUDGE = 56
 
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
-/** One person. Throw the card right to like them, left to pass. */
 export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIntroDone, onMore, person }: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
@@ -59,7 +58,6 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
   const y = useSharedValue(0)
   const leaning = front && nudge && !still
 
-  // Lean each way once, so people see that the card moves and what each side means.
   useEffect(() => {
     if (!leaning) return
     const lean = { duration: 420, easing: Easing.inOut(Easing.quad) }
@@ -214,7 +212,6 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
   )
 }
 
-/** What letting go now would do. */
 function Stamp({ children, side, x }: { children: ReactNode; side: 1 | -1; x: SharedValue<number> }) {
   const shown = useAnimatedStyle(() => {
     const amount = Math.min(1, Math.max(0, (x.get() * side) / FAR))
@@ -261,6 +258,5 @@ const styles = StyleSheet.create({
   rate: { left: 18, position: 'absolute', top: 18 },
   stamp: { alignItems: 'center', borderRadius: 56, height: 112, justifyContent: 'center', width: 112 },
   stampBox: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  // The age stands on the same line as the name.
   who: { alignItems: 'baseline', flexDirection: 'row', gap: 8 },
 })

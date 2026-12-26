@@ -14,12 +14,10 @@ type Props = {
 // Room for the number beside the picture, and how wide a digit is next to its height.
 const ROOM = 210
 const DIGIT = 0.63
-// The cents next to the dollars.
 const CENTS = 0.62
 
 const sizeOf = (text: string) => Math.min(56, Math.floor(ROOM / (text.length * DIGIT)))
 
-/** Your wallet, right on the page: what you can use now and the two ways to move it. */
 export function WalletUiCard({ amount, onDeposit, onWithdraw }: Props) {
   const dollars = `$${amount}`
   const size = sizeOf(dollars)
@@ -71,7 +69,6 @@ function Action({ icon, onPress, primary, title }: ActionProps) {
 }
 
 const styles = StyleSheet.create({
-  // Both share the row equally.
   action: { flex: 1 },
   actionText: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.2 },
   actions: { flexDirection: 'row', gap: 10 },

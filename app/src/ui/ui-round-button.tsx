@@ -4,7 +4,6 @@ import { color } from './theme'
 import { UiGlass } from './ui-glass'
 import { UiIcon, type IconName } from './ui-icon'
 
-/** A round glass button with one icon, for back and close at the top of a page. */
 export function UiRoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" hitSlop={4} onPress={onPress}>

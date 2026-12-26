@@ -19,7 +19,6 @@ const jump = (delay: number) => () => {
   }
 }
 
-/** The headline, with its letters jumping up one after another. */
 export function MatchUiTitle({ children, still }: { children: string; still: boolean }) {
   return (
     <View accessibilityLabel={children} accessibilityRole="header" accessible style={styles.line}>

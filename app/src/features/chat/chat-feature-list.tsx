@@ -14,7 +14,6 @@ import { ChatUiRow } from './ui/chat-ui-row'
 
 const theyVanished = ({ match }: Chat) => match.state === 'forfeited' && match.turn !== YOU
 
-/** Whoever is waiting for you comes first, then the other open chats, then the closed ones. */
 const rank = ({ match }: Chat) => (match.state !== 'open' ? 2 : match.turn === YOU ? 0 : 1)
 
 export function ChatFeatureList() {

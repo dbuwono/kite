@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 
-/** The longer story under the photo: a few lines about them, then what they answered. */
 export function DiscoverUiStory({ person }: { person: Person }) {
   return (
     <View style={styles.box}>

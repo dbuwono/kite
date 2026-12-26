@@ -17,7 +17,6 @@ const WIDTH = 252
 const TIP = 16
 const CORNER = 22
 
-/** A small bubble under a thing on the screen that says more about it. Touches go through it. */
 export function UiTooltip({ detail, room, title, x, y }: Props) {
   const width = Math.min(WIDTH, room)
   const left = Math.min(Math.max(0, x - width / 2), room - width)
