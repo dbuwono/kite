@@ -19,6 +19,8 @@ What exists, and what is a stand-in:
 | `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account, so the backend pays the network fee and the person pays only the stake. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
 | `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                                                                                              |
 
+The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A`.
+
 **Stand-ins, so the app can be tried alone:** the people in Discover are sample people. One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Deposit hands out test money from that same account. Chat messages stay on the phone; only the turns are on the chain.
 
 ## Layout
