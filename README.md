@@ -18,6 +18,7 @@ What exists, and what is a stand-in:
 | `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                                                                                                                                |
 | `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account, so the backend pays the network fee and the person pays only the stake. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
 | `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                                                                                              |
+| `landing`        | The landing page: Next.js, one static page. The people on it are made up and nothing on it calls the backend.                                                                                                                                                                       |
 
 The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A`.
 
@@ -28,6 +29,7 @@ The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS
 ```
 app/            Expo (React Native) app
 backend/        Bun + Hono service
+landing/        Next.js landing page
 packages/sdk/   @kite/sdk: types and the rule, shared by app and backend
 contracts/      Soroban contracts (Rust)
 ```
@@ -55,6 +57,7 @@ npm run contracts                # contract tests
 npm run ci --workspace @kite/sdk # SDK checks
 cd backend && cp .env.example .env && bun run dev
 cd app && npm run dev
+cd landing && npm run dev       # http://localhost:3000
 ```
 
 `npm run check` at the root runs every check.
