@@ -58,6 +58,7 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
   const y = useSharedValue(0)
   const leaning = front && nudge && !still
 
+  // Lean each way once, so people see that the card moves and what each side means.
   useEffect(() => {
     if (!leaning) return
     const lean = { duration: 420, easing: Easing.inOut(Easing.quad) }
