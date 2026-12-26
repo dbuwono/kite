@@ -6,7 +6,6 @@ import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiAvatar } from '@/ui/ui-photo'
 
-/** Who you are to other people: your face, and how your chats ended. Your name opens your card. */
 export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record: Book['record'] }) {
   const me = useMe()
   const facts = [

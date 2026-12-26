@@ -17,10 +17,7 @@ const STAY_MS = 5000
 
 type Props = { blur: number; detail: string; person: Person; progress: number; title: string }
 
-/**
- * The string between you two. The kite travels along it as you both reply. It says where you stand when the chat
- * opens, and again when tapped.
- */
+/** Says where you stand when the chat opens, and again on tap. */
 export function ChatUiProgress({ blur, detail, person, progress, title }: Props) {
   const me = useMe()
   const [open, setOpen] = useState(true)

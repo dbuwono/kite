@@ -13,7 +13,6 @@ const ASK: Record<Part, string> = {
   bio: 'Write one line about you',
 }
 
-/** Lilt tells you what to fill in now, and a mark turns red for every part that is done. */
 export function ProfileUiHint({ active, draft }: { active: Part | null; draft: Draft }) {
   const left = unfinished(draft)
   const part = active ?? left[0]

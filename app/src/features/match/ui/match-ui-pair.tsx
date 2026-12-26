@@ -23,7 +23,6 @@ type Photo = { alt: string; blur?: number; focus: { x: number; y: number }; sour
 
 const AWAY = 420
 
-/** Two photos fly in, bump into each other, and Lilt pops out from between them. */
 export function MatchUiPair({ left, right }: { left: Photo; right: Photo }) {
   const enter = useSharedValue(0)
   const bump = useSharedValue(0)

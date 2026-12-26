@@ -4,7 +4,6 @@ import { color, font } from '@/ui/theme'
 
 type Props = { on: boolean; onChange: (on: boolean) => void }
 
-/** Meet people by what they write first. */
 export function WalletUiBlind({ on, onChange }: Props) {
   return (
     <View style={styles.box}>

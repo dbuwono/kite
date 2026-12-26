@@ -2,7 +2,7 @@ import { formatUsdc } from '@kite/sdk'
 
 import type { Entry } from '@/features/match/util/match-book'
 
-/** What happened, in a few words. `open` is whether the chat still holds the money. */
+/** `open`: the chat still holds the money. */
 export const entryTitle = (entry: Entry, name: string, open: boolean) => {
   switch (entry.kind) {
     case 'deposit':

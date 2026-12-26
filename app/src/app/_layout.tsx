@@ -65,7 +65,6 @@ const sheet = () =>
     sheetGrabberVisible: true,
   }) as const
 
-/** Sign in first, then your own card. Everything else opens once both are done. */
 function Screens() {
   const { profile } = useProfile()
   const { address, ready } = useAccount()

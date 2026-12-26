@@ -6,7 +6,6 @@ export type ConfigResponse = {
   network: 'testnet' | 'mainnet'
   /** The Kite contract, or null while none is deployed. */
   contractId: string | null
-  /** The USDC asset contract. */
   tokenId: string | null
   stake: string
   windowSeconds: number
@@ -35,14 +34,12 @@ export type SubmitRequest = Call & { entry: string; validUntil: number; signatur
 
 export type SubmitResponse = {
   hash: string
-  /** The new match number after `open`, otherwise null. */
+  /** The match number after an open, otherwise null. */
   result: number | null
 }
 
 /** What the contract still owes an account, in the token's smallest unit. Normally zero: the backend collects. */
 export type OwedResponse = { owed: string }
-
-export type WithdrawRequest = { who: string }
 
 /** `ready: true` means the account can already hold USDC. Otherwise sign `payload` and send the rest back. */
 export type SetupResponse =
@@ -71,9 +68,6 @@ export type AccountResponse = {
   ready: boolean | null
   record: { keptGoing: number; goodbyes: number; vanished: number }
 }
-
-/** `POST /house/open` and `/house/faucet` take this. A sample person opens a match with `who`, or sends test money. */
-export type HouseRequest = { who: string }
 
 /** `POST /house/nudge`: asks the sample person to answer if the clock is on them. `hash` is null when it was not. */
 export type NudgeResponse = { hash: string | null; result: number | null }

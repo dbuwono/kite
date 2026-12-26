@@ -18,7 +18,6 @@ type Props = {
   rule: Rule
 }
 
-/** One chat. Open ones show the hours left, red while the clock is on you; closed ones show what came back. */
 export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Props) {
   const open = chat.match.state === 'open'
   const yourTurn = open && chat.match.turn === YOU

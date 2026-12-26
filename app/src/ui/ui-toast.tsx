@@ -18,7 +18,7 @@ const TAB_BAR = Platform.OS === 'ios' ? 49 : 80
 
 const ToastContext = createContext<((toast: Toast) => void) | null>(null)
 
-/** Shows one short message at a time, above the tab bar, after something is done. A tap sends it away. */
+/** One message at a time; a tap sends it away. */
 export function UiToastProvider({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets()
   const [toast, setToast] = useState<Toast | null>(null)

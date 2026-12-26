@@ -32,7 +32,7 @@ const nameSize = (name: string) => Math.min(60, Math.floor(430 / Math.max(name.l
 // Puts the age on the same line as the name, whose letters sit in the middle of a box 76 high.
 const ageDrop = (size: number) => 13.8 + size * 0.33
 
-/** Your own card, which you fill in where people will read it. The first time you must finish it to go on. */
+/** The first time, you must finish the card to go on. */
 export function ProfileFeatureCard() {
   const insets = useSafeAreaInsets()
   const router = useRouter()

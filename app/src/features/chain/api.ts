@@ -12,6 +12,8 @@ import type {
 } from '@kite/sdk'
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787'
+// The phone signs what the backend hands it, so outside development nobody may sit in between.
+if (!__DEV__ && !BASE.startsWith('https://')) throw new Error('EXPO_PUBLIC_API_URL must be https in a release build')
 
 /** The backend understood the request and said no. Its words are safe to show. */
 export class Refused extends Error {}

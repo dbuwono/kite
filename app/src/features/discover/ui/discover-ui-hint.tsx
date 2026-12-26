@@ -18,10 +18,8 @@ import { DiscoverUiSide } from './discover-ui-side'
 
 const ease = Easing.inOut(Easing.quad)
 
-/** Shows how to swipe: a small card leans to Like, then to Pass, again and again. */
 export function DiscoverUiHint() {
   const still = useReducedMotion()
-  // 1 leans right to Like, -1 leans left to Pass.
   const lean = useSharedValue(0)
 
   useEffect(() => {

@@ -13,7 +13,6 @@ import { UiScreen } from '@/ui/ui-screen'
 import { useMatches } from './data-access/match-provider'
 import { chatWith, usdc, YOU } from './util/match-book'
 
-/** The other person went silent, so both stakes are yours. */
 export function MatchFeatureVanished({ personId }: { personId: string }) {
   const router = useRouter()
   const me = useMe()

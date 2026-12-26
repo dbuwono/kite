@@ -59,7 +59,6 @@ const LOOKS: ReactNode[] = [
   <UiMiniKite key="gold" tint={color.gold} />,
 ]
 
-/** Kites, hearts and coins thrown up from `top` once, then gone. */
 export function MatchUiBurst({ top }: { top: number }) {
   const time = useSharedValue(0)
   useEffect(() => {

@@ -8,7 +8,6 @@ const BLUR = 45
 
 type Focus = { x: number; y: number }
 
-/** A round crop centred on the face. */
 export function UiAvatar({
   blur = 0,
   dim,
@@ -44,7 +43,7 @@ export function UiAvatar({
   )
 }
 
-/** Fills its box. The photo is drawn a little larger so the film border at its edge never shows. */
+/** Drawn a little larger so the film border never shows. */
 export function UiPhoto({
   alt,
   blur = 0,
