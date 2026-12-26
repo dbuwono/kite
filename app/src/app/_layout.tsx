@@ -54,6 +54,17 @@ function Matches({ children }: { children: ReactNode }) {
   return <MatchProvider key={address ?? 'nobody'}>{children}</MatchProvider>
 }
 
+/** A sheet over the page it belongs to, as tall as what is in it. */
+const sheet = () =>
+  ({
+    // See-through, so iOS shows its own glass sheet.
+    contentStyle: { backgroundColor: isLiquidGlassAvailable() ? 'transparent' : color.ground },
+    presentation: 'formSheet',
+    sheetAllowedDetents: 'fitToContents',
+    sheetCornerRadius: isLiquidGlassAvailable() ? undefined : 32,
+    sheetGrabberVisible: true,
+  }) as const
+
 /** Sign in first, then your own card. Everything else opens once both are done. */
 function Screens() {
   const { profile } = useProfile()
@@ -69,17 +80,8 @@ function Screens() {
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="vanished/[id]" />
         <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
-        <Stack.Screen
-          name="goodbye/[id]"
-          options={{
-            // See-through, so iOS shows its own glass sheet.
-            contentStyle: { backgroundColor: isLiquidGlassAvailable() ? 'transparent' : color.ground },
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetCornerRadius: isLiquidGlassAvailable() ? undefined : 32,
-            sheetGrabberVisible: true,
-          }}
-        />
+        <Stack.Screen name="goodbye/[id]" options={sheet()} />
+        <Stack.Screen name="withdraw" options={sheet()} />
       </Stack.Protected>
       <Stack.Protected guard={!!address}>
         <Stack.Screen name="card" />

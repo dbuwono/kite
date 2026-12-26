@@ -11,9 +11,9 @@ export type Message = { from: Side; text: string }
 /** `id` is the match number on the chain. Sample chats have none. */
 export type Chat = { personId: string; id?: number; match: Match; messages: Message[] }
 
-/** One time your money moved. `held` and `deposit` say it all; the other three are the ways a stake comes back. */
+/** One time your money moved. `keptGoing`, `goodbye` and `wentQuiet` are the ways a stake comes back. */
 export type Entry =
-  | { kind: 'deposit'; amount: bigint }
+  | { kind: 'deposit' | 'withdrawal'; amount: bigint }
   | { kind: 'held' | 'keptGoing' | 'goodbye' | 'wentQuiet'; amount: bigint; personId: string }
 
 /** Everything the screens show: your money, your chats and your record. */

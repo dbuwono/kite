@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { canClaim, canReply, canSayGoodbye, formatUsdc, payout, reply, type Match, type Rule } from './rule.ts'
+import {
+  canClaim,
+  canReply,
+  canSayGoodbye,
+  formatUsdc,
+  parseUsdc,
+  payout,
+  reply,
+  type Match,
+  type Rule,
+} from './rule.ts'
 
 const rule: Rule = { stake: 20_000_000n, window: 48 * 3600, goal: 2 }
 const open = (over: Partial<Match> = {}): Match => ({
@@ -46,4 +56,11 @@ test('the side on the clock cannot say goodbye after it ran out', () => {
 test('USDC amounts print with two decimals', () => {
   assert.equal(formatUsdc(20_000_000n), '2.00')
   assert.equal(formatUsdc(5_000_000n), '0.50')
+})
+
+test('an amount is read the way a person types it, or not at all', () => {
+  assert.equal(parseUsdc('2'), 20_000_000n)
+  assert.equal(parseUsdc(' 2.5 '), 25_000_000n)
+  assert.equal(parseUsdc('0.0000001'), 1n)
+  for (const bad of ['', '.5', '2.', '1,5', '-1', '1e3', '0.00000001']) assert.equal(parseUsdc(bad), null)
 })

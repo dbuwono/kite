@@ -19,6 +19,8 @@ export type Call =
   | { method: 'join' | 'goodbye'; who: string; id: number }
   /** `turn` is the number of replies this person has already made in the match. */
   | { method: 'reply'; who: string; id: number; turn: number }
+  /** Moves `amount` of the stake token, in its smallest unit, from `who` to another account. */
+  | { method: 'send'; who: string; to: string; amount: string }
 
 export type PrepareResponse = {
   /** The unsigned approval, base64 XDR. Send it back unchanged. */
