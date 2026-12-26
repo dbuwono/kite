@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { canWrite, chatWith, repliesToGo, RULE, usdc, YOU } from '@/features/match/util/match-book'
+import { canWrite, chatWith, repliesToGo, usdc, YOU } from '@/features/match/util/match-book'
 import { repliesLine, timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -22,7 +22,7 @@ const openers = (name: string) => [`Hi ${name}!`, 'How was your day?', 'Any plan
 export function ChatFeatureThread({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { blurOf, book, now, say } = useMatches()
+  const { blurOf, book, now, say, rule } = useMatches()
   const [draft, setDraft] = useState('')
   const [writing, setWriting] = useState(false)
   const thread = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -35,8 +35,8 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   const live = match.state === 'open'
   const open = canWrite(match, now)
   const yourTurn = open && match.turn === YOU
-  const progress = 1 - repliesToGo(match, RULE) / (RULE.goal * 2)
-  const back = `$${usdc(payout(match, RULE)[YOU])} came back to you`
+  const progress = 1 - repliesToGo(match, rule) / (rule.goal * 2)
+  const back = `$${usdc(payout(match, rule)[YOU])} came back to you`
 
   const send = () => {
     if (!open || !draft.trim()) return
@@ -75,7 +75,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
       {live ? (
         <ChatUiProgress
           blur={blurOf(personId)}
-          detail={repliesLine(match, RULE)}
+          detail={repliesLine(match, rule)}
           person={person}
           progress={progress}
           title={`${match.turn === YOU ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(match, now)}`}

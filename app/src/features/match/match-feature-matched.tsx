@@ -16,7 +16,7 @@ import { MatchUiBurst } from './ui/match-ui-burst'
 import { MatchUiPair } from './ui/match-ui-pair'
 import { AT } from './ui/match-ui-timing'
 import { MatchUiTitle } from './ui/match-ui-title'
-import { chatWith, RULE, usdc } from './util/match-book'
+import { chatWith, usdc } from './util/match-book'
 import { matchTerms } from './util/match-copy'
 
 // Where Lilt sits on the page: below the header, in the middle of the two photos.
@@ -28,12 +28,12 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { blurOf, book, joining, joinMatch } = useMatches()
+  const { blurOf, book, joining, joinMatch, rule } = useMatches()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
-  const enough = book.balance >= RULE.stake
+  const enough = book.balance >= rule.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
   const label = joining ? 'Putting in your stake…' : `Say hi to ${person.name}`
@@ -53,7 +53,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
         {still ? <UiPhotoPair left={left} right={right} /> : <MatchUiPair left={left} right={right} />}
         <MatchUiTitle still={still}>You matched!</MatchUiTitle>
         <Animated.Text entering={still ? undefined : FadeInDown.delay(AT.terms).duration(350)} style={styles.terms}>
-          {matchTerms(RULE, person.name)}
+          {matchTerms(rule, person.name)}
         </Animated.Text>
         {enough ? null : <Text style={styles.short}>You have ${usdc(book.balance)} right now.</Text>}
       </UiScreen>

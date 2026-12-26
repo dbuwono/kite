@@ -1,21 +1,29 @@
-import { payout } from '@kite/sdk'
+import { payout, type Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { RULE, usdc, YOU, type Chat } from '@/features/match/util/match-book'
+import { usdc, YOU, type Chat } from '@/features/match/util/match-book'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiAvatar } from '@/ui/ui-photo'
 
 import { preview } from '../util/preview'
 
-type Props = { blur: number; chat: Chat; hours: number; last: boolean; onPress: () => void; person: Person }
+type Props = {
+  blur: number
+  chat: Chat
+  hours: number
+  last: boolean
+  onPress: () => void
+  person: Person
+  rule: Rule
+}
 
 /** One chat. Open ones show the hours left, red while the clock is on you; closed ones show what came back. */
-export function ChatUiRow({ blur, chat, hours, last, onPress, person }: Props) {
+export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Props) {
   const open = chat.match.state === 'open'
   const yourTurn = open && chat.match.turn === YOU
   const line = preview(chat, person.name)
-  const back = usdc(payout(chat.match, RULE)[YOU])
+  const back = usdc(payout(chat.match, rule)[YOU])
   const status = open
     ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${hours} hours left`
     : `$${back} came back`

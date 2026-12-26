@@ -11,13 +11,13 @@ import { UiRoundButton } from '@/ui/ui-round-button'
 import { UiScreen } from '@/ui/ui-screen'
 
 import { useMatches } from './data-access/match-provider'
-import { chatWith, RULE, usdc, YOU } from './util/match-book'
+import { chatWith, usdc, YOU } from './util/match-book'
 
 /** The other person went silent, so both stakes are yours. */
 export function MatchFeatureVanished({ personId }: { personId: string }) {
   const router = useRouter()
   const me = useMe()
-  const { blurOf, book } = useMatches()
+  const { blurOf, book, rule } = useMatches()
   const person = personOf(personId)
   const chat = chatWith(book, personId)
   if (!person || !chat || chat.match.state !== 'forfeited' || chat.match.turn === YOU) return <Redirect href="/chats" />
@@ -34,9 +34,9 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         {person.name} went quiet
       </Text>
-      <Text style={styles.number}>+${usdc(payout(chat.match, RULE)[YOU])}</Text>
+      <Text style={styles.number}>+${usdc(payout(chat.match, rule)[YOU])}</Text>
       <Text style={styles.detail}>
-        Your ${usdc(RULE.stake)} came back,{'\n'}plus the ${usdc(RULE.stake)} {person.name} left behind.
+        Your ${usdc(rule.stake)} came back,{'\n'}plus the ${usdc(rule.stake)} {person.name} left behind.
       </Text>
     </UiScreen>
   )

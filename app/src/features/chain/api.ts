@@ -38,6 +38,7 @@ export const api = {
   config: () => ask<ConfigResponse>('/config'),
   account: (who: string) => ask<AccountResponse>(`/accounts/${who}`),
   match: (id: number) => ask<MatchResponse>(`/matches/${id}`),
+  matchesOf: (who: string) => ask<MatchResponse[]>(`/accounts/${who}/matches`),
   setupPrepare: (who: string) => ask<SetupResponse>('/setup/prepare', { who }),
   setupSubmit: (body: SetupSubmitRequest) => ask<SubmitResponse>('/setup/submit', body),
   prepare: (call: Call) => ask<PrepareResponse>('/calls/prepare', call),
