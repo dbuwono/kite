@@ -6,8 +6,12 @@ import { pack, unpack, type Saved } from '../util/saved'
 const saved = (address: string) => new File(Paths.document, `matches-${address}.json`)
 
 export const readMatches = (address: string): Saved => {
-  const file = saved(address)
-  return file.exists ? unpack(file.textSync()) : { chats: [], history: [] }
+  try {
+    const file = saved(address)
+    return file.exists ? unpack(file.textSync()) : { chats: [], history: [] }
+  } catch {
+    return { chats: [], history: [] }
+  }
 }
 
 export const writeMatches = (address: string, data: Saved) => saved(address).writeSync(pack(data))

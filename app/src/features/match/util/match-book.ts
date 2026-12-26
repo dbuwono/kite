@@ -64,8 +64,9 @@ export const advance = (book: Book, id: number, next: Match, lines: string[], ru
   const chat = book.chats.find((c) => c.id === id)
   if (!chat) return book
   const before = chat.match
-  // Reads can arrive out of order; an older one must not replay answers or money.
-  if (before.state !== 'open' || next.repliesA + next.repliesB < before.repliesA + before.repliesB) return book
+  // Reads can arrive out of order; an older one must not replay answers or money, or undo the join.
+  if (before.state !== 'open' || next.state === 'waiting') return book
+  if (next.repliesA + next.repliesB < before.repliesA + before.repliesB) return book
   // The same book back means nothing to draw and nothing to save.
   if (same(before, next)) return book
   // Each reply the sample person made on the chain shows as their next line.
@@ -91,6 +92,8 @@ export const adopt = (
   rule: Rule,
 ): Book =>
   staked.reduce((b, { id, match }) => {
+    // No stake of yours is in a match you have not joined, or in one that ran out before you did.
+    if (match.state === 'waiting' || match.state === 'expired') return b
     if (b.chats.some((c) => c.id === id)) return b
     const named = label?.id === id && !chatWith(b, label.personId) ? label.personId : undefined
     const personId = named ?? spare.find((p) => !chatWith(b, p))
