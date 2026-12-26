@@ -16,6 +16,8 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   // Signs for anyone who asks, which is the point: a script can then play a person. So it may never hold real money.
   if (env.testAccountSecret) {
     if (env.network !== 'testnet') throw new Error('TEST_ACCOUNT_SECRET is for testnet only')
+    if (env.testAccountSecret === env.feePayerSecret || env.testAccountSecret === env.houseSecret)
+      throw new Error('TEST_ACCOUNT_SECRET must be a key of its own')
     const stand = Keypair.fromSecret(env.testAccountSecret)
     app.get('/test/account', (c) => c.json({ address: stand.publicKey() }))
     app.post('/test/sign', async (c) => {
@@ -52,6 +54,9 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
 
   app.get('/accounts/:who', async (c) =>
     chain ? c.json(await chain.account(person(c.req.param('who')))) : c.json(off, 503),
+  )
+  app.get('/accounts/:who/matches', async (c) =>
+    chain ? c.json(await chain.matchesOf(person(c.req.param('who')))) : c.json(off, 503),
   )
   app.get('/matches/:id', async (c) => (chain ? c.json(await chain.match(count(c.req.param('id')))) : c.json(off, 503)))
 

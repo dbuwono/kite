@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import {
+  Account,
   Address,
   Asset,
   authorizeEntry,
@@ -112,6 +113,10 @@ export const houseMove = (match: Turn, house: string, now: number) => {
 
 const MOST_WAITING = 20
 const MOST_GIFTS = 50
+/** At a few seconds a call, more than this could not be sent before the approvals in it expire. */
+const MOST_QUEUED = 50
+
+const noSuchMatch = (e: unknown) => e instanceof BadCall && /#1\)|NoSuchMatch/.test(e.message)
 
 type Server = Pick<
   rpc.Server,
@@ -130,15 +135,19 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
 
   // ponytail: one source account means one transaction at a time. Use a pool of accounts when traffic needs it.
   let last: Promise<unknown> = Promise.resolve()
-  const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
-    const run = last.then(job, job)
+  let queued = 0
+  const oneAtATime = async <T>(job: () => Promise<T>): Promise<T> => {
+    if (queued >= MOST_QUEUED) throw new BadCall('Kite is busy, try again in a moment')
+    queued++
+    const run = last.then(job, job).finally(() => queued--)
     last = run.catch(() => null)
     return run
   }
 
   type Auth = xdr.SorobanAuthorizationEntry[]
-  const simulate = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) => {
-    const source = await server.getAccount(payer.publicKey())
+  // Only a transaction that will be sent needs the real sequence number; a simulation does not check it.
+  const simulate = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId, toSend = false) => {
+    const source = toSend ? await server.getAccount(payer.publicKey()) : new Account(payer.publicKey(), '0')
     const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
       .addOperation(Operation.invokeContractFunction({ contract, function: method, args: values, auth }))
       .setTimeout(VALID_SECONDS)
@@ -177,17 +186,20 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     throw new Error(`transaction ${hash} did not land`)
   }
 
-  const send = (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) =>
-    oneAtATime(async () => {
-      const { tx, sim } = await simulate(method, values, auth, contract)
+  const send = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId) => {
+    // A call the contract refuses is turned away here, so it never holds up the people behind it.
+    await simulate(method, values, auth, contract)
+    return oneAtATime(async () => {
+      const { tx, sim } = await simulate(method, values, auth, contract, true)
       // Sent with no approval, the fee payer's signature would cover any the network slipped in.
       if (!auth && sim.result?.auth?.length) throw new Error(`${method} came back asking for an approval`)
-      if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE)
-        throw new Error(`refusing a resource fee of ${sim.minResourceFee}`)
       const ready = rpc.assembleTransaction(tx, sim).build()
+      // Read off the transaction itself: that is the number the signature commits to.
+      if (BigInt(ready.fee) > MAX_RESOURCE_FEE) throw new Error(`refusing a fee of ${ready.fee}`)
       ready.sign(payer)
       return land(ready)
     })
+  }
 
   const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
 
@@ -219,10 +231,19 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const read = async <T>(method: string, values: xdr.ScVal[] = [], contract = contractId) =>
     scValToNative((await simulate(method, values, undefined, contract)).sim.result!.retval) as T
 
-  // The contract is the authority on its own rule, so it is asked once instead of trusting the environment.
-  let asked: Promise<{ token: string; stake: bigint; window: bigint; goal: number }> | null = null
+  type Rule = { token: string; stake: bigint; window: bigint; goal: number }
+  // The contract is the authority on its window and goal, so it is asked once.
+  let asked: Promise<Rule> | null = null
   const rule = () =>
-    (asked ??= read<Awaited<NonNullable<typeof asked>>>('config').catch((e) => ((asked = null), Promise.reject(e))))
+    (asked ??= read<Rule>('config')
+      .then((found) => {
+        // The backend signs and hands out transfers of this token and amount, so the network alone does not set them.
+        if (env.tokenId && found.token !== env.tokenId)
+          throw new Error('USDC_CONTRACT_ID is not the token the contract holds')
+        if (found.stake !== env.stake) throw new Error('STAKE is not the stake the contract takes')
+        return found
+      })
+      .catch((e) => ((asked = null), Promise.reject(e))))
 
   const match = async (id: number): Promise<MatchResponse> => {
     const m = await read<Record<string, unknown>>('get_match', [matchId(id)])
@@ -268,8 +289,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   }
 
   /** Does what the house owes this match, if anything. Anyone may ask. */
-  const move = async (id: number) => {
-    const m = await match(id)
+  const move = async (id: number, known?: MatchResponse) => {
+    const m = known ?? (await match(id))
     const todo = house && houseMove(m, house.publicKey(), Math.floor(Date.now() / 1000))
     if (!todo) return null
     const sent =
@@ -295,17 +316,28 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       sweeping = false
     }
   }
+  // ponytail: reads the unclosed matches one call each. Keep an index once there are many.
+  const live = async function* (skip?: Set<number>) {
+    for (let id = 0; ; id++) {
+      if (closed.has(id) || skip?.has(id)) continue
+      // Only "no such match" marks the end. Any other failure must not pass for it.
+      const m = await match(id).catch((e) => (noSuchMatch(e) ? null : Promise.reject(e)))
+      if (!m) return
+      if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
+      else yield m
+    }
+  }
+  // Who opened a match never changes, so other people's are read once.
+  const notMine = new Set<number>()
   const pass = async (me: string) => {
     let waiting = 0
-    for (let id = 0; ; id++) {
-      if (closed.has(id)) continue
-      const m = await match(id).catch((e) => (e instanceof BadCall ? null : Promise.reject(e)))
-      if (!m) break
-      if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
-      else if (m.a === me) {
-        if (m.state === 'waiting') waiting++
-        await move(id).catch(console.error)
+    for await (const m of live(notMine)) {
+      if (m.a !== me) {
+        notMine.add(m.id)
+        continue
       }
+      if (m.state === 'waiting') waiting++
+      await move(m.id, m).catch(console.error)
     }
     waitingNow = waiting
   }
@@ -317,11 +349,11 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
   const collect = (id: number) =>
     void (async () => {
-      const { sim } = await simulate('get_match', [matchId(id)])
-      const match = scValToNative(sim.result!.retval) as { a: string; b: string }
+      const m = await match(id)
+      if (m.state === 'open' || m.state === 'waiting') return
       // One person's payout failing must not stop the other's.
       const payOut = async (who: string) => (await owed(who)) > 0n && send('withdraw', [account(who)])
-      for (const who of [match.a, match.b]) await payOut(who).catch(console.error)
+      for (const who of [m.a, m.b]) await payOut(who).catch(console.error)
     })().catch(console.error)
 
   // Sending money out is a call on the token, not on Kite.
@@ -347,8 +379,20 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const entry = sim.result?.auth?.[0]
       if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
       mustBeApprovedBy(entry, call.who)
-      // The person signs bytes they cannot read, so a transfer is checked here to be this one and nothing more.
-      if (call.method === 'send') mustBeExactly(entry, invocation(contract, method, args(call)))
+      // The person signs bytes they cannot read, so the approval is checked here to be this call and nothing more.
+      const stakeIn =
+        call.method === 'open' || call.method === 'join'
+          ? [
+              await rule().then((r) =>
+                invocation(r.token, 'transfer', [
+                  account(call.who),
+                  account(contractId),
+                  nativeToScVal(r.stake, { type: 'i128' }),
+                ]),
+              ),
+            ]
+          : []
+      mustBeExactly(entry, invocation(contract, method, args(call), stakeIn))
       const validUntil = sim.latestLedger + APPROVAL_LEDGERS
       // The SDK only hands out the bytes to sign through its signing callback, so stop it there.
       let payload: Uint8Array | null = null
@@ -401,12 +445,23 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     rule,
     match,
 
+    /** The unclosed matches `who` was invited to, so a phone that lost its notes can find its stakes again. */
+    matchesOf: async (who: string) => {
+      const found: MatchResponse[] = []
+      for await (const m of live()) if (m.b === who) found.push(m)
+      return found
+    },
+
     account: async (who: string): Promise<AccountResponse> => {
-      const record = await read<{ kept_going: number; goodbyes: number; vanished: number }>('record', [account(who)])
-      const need = usdc ? await missing(who, usdc) : null
+      const [record, need, held, due] = await Promise.all([
+        read<{ kept_going: number; goodbyes: number; vanished: number }>('record', [account(who)]),
+        usdc ? missing(who, usdc) : null,
+        balance(who),
+        owed(who),
+      ])
       return {
-        balance: (await balance(who)).toString(),
-        owed: (await owed(who)).toString(),
+        balance: held.toString(),
+        owed: due.toString(),
         ready: need ? !need.account && !need.trustline : null,
         record: { keptGoing: record.kept_going, goodbyes: record.goodbyes, vanished: record.vanished },
       }
@@ -459,7 +514,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         const values = [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })]
         return await asHouse('transfer', values, token)
       } catch (error) {
-        if (!(error instanceof BadCall && error.message.includes('already'))) gifted.delete(who)
+        // Only a refusal proves nothing was sent. After anything else the money may still arrive.
+        if (error instanceof BadCall && !error.message.includes('already')) gifted.delete(who)
         throw error
       }
     },
