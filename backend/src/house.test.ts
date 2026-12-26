@@ -38,6 +38,8 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
     lieTo: null as string | null,
     /** Makes the network ask this account to approve, whoever the call names. */
     askAs: null as string | null,
+    /** Makes a sent transaction untraceable: taken by the network, then never found. */
+    vanish: false,
     /** Makes a sent transaction never come back, so the queue stays full. */
     stall: false,
     /** A match number the network cannot read, for a reason other than it not existing. */
@@ -165,7 +167,8 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
       landed.set(Buffer.from((tx as { hash: () => Uint8Array }).hash()).toString('hex'), run(c, true))
       return { status: 'PENDING' }
     },
-    getTransaction: async (hash: string) => ({ status: 'SUCCESS', returnValue: landed.get(hash) }),
+    getTransaction: async (hash: string) =>
+      world.vanish ? { status: 'NOT_FOUND' } : { status: 'SUCCESS', returnValue: landed.get(hash) },
   }
   const env = loadEnv({
     KITE_CONTRACT_ID: KITE,
@@ -375,3 +378,26 @@ test('a match that cannot be read does not hide the ones after it from the house
   await chain.sweep()
   expect(world.sent.map((s) => s.args[0])).toEqual([0n, 2n])
 })
+
+test('asking the house for the same move many times queues it once, and nobody else is turned away', async () => {
+  const { chain, world } = network()
+  const me = house.publicKey()
+  const soon = Math.floor(Date.now() / 1000) + 100
+  world.matches.push(
+    { a: me, b: someone(), state: 'Open', turnA: true, deadline: soon, repliesA: 0 },
+    { a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 },
+  )
+  const nudges = Array.from({ length: 100 }, () => chain.nudge(0))
+  await chain.claim(1)
+  await Promise.all(nudges)
+  expect(methods(world.sent).sort()).toEqual(['claim', 'reply'])
+})
+
+test('test money that may still arrive is not handed out a second time', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.vanish = true
+  await expect(chain.faucet(who)).rejects.toThrow('did not land')
+  world.vanish = false
+  await expect(chain.faucet(who)).rejects.toThrow('already has test money')
+}, 60_000)

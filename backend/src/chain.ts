@@ -292,10 +292,16 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   }
 
   /** Does what the house owes this match, if anything. Anyone may ask. */
+  // The house's calls skip the queue's cap, so anyone asking for the same move again must not add another.
+  const moving = new Set<number>()
   const move = async (id: number, known?: MatchResponse) => {
     const m = known ?? (await match(id))
     const todo = house && houseMove(m, house.publicKey(), Math.floor(Date.now() / 1000))
-    if (!todo) return null
+    if (!todo || moving.has(id)) return null
+    moving.add(id)
+    return act(id, m, todo).finally(() => moving.delete(id))
+  }
+  const act = async (id: number, m: MatchResponse, todo: 'reply' | 'claim') => {
     const sent =
       todo === 'claim'
         ? await send('claim', [matchId(id)], undefined, contractId, true)
