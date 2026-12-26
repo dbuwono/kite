@@ -1,12 +1,11 @@
-import { payout } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
 import { useRef, useState, type ComponentRef } from 'react'
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { canWrite, chatWith, repliesToGo, usdc, YOU } from '@/features/match/util/match-book'
-import { repliesLine, timeLeft } from '@/features/match/util/match-copy'
+import { canWrite, chatWith, repliesToGo, YOU } from '@/features/match/util/match-book'
+import { closedLine, repliesLine, timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
@@ -36,7 +35,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   const open = canWrite(match, now)
   const yourTurn = open && match.turn === YOU
   const progress = 1 - repliesToGo(match, rule) / (rule.goal * 2)
-  const back = `$${usdc(payout(match, rule)[YOU])} came back to you`
+  const back = closedLine(match, rule, person.name)
 
   const send = () => {
     if (!open || !draft.trim()) return

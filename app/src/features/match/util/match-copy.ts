@@ -1,4 +1,4 @@
-import type { Match, Rule } from '@kite/sdk'
+import { payout, type Match, type Rule } from '@kite/sdk'
 
 import { hoursLeft, repliesToGo, usdc } from './match-book.ts'
 
@@ -19,3 +19,9 @@ export const timeLeft = (match: Match, now: number) => {
   const hours = hoursLeft(match, now)
   return hours === 1 ? '1 hour left' : `${hours} hours left`
 }
+
+/** What happened to your stake when the match closed. */
+export const closedLine = (match: Match, rule: Rule, name: string) =>
+  match.state === 'forfeited' && match.turn === 'b'
+    ? `Your $${usdc(rule.stake)} went to ${name}`
+    : `$${usdc(payout(match, rule).b)} came back to you`
