@@ -1,7 +1,7 @@
 # Each folder (app/, backend/, contracts/) has its own .gitignore. These rules hold for the whole repo.
 
 node_modules
-.env
-.env*.local
+.env*
+!.env.example
 *.pem
 .DS_Store

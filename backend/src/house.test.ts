@@ -22,15 +22,23 @@ const record = (fields: Record<string, xdr.ScVal>) =>
   )
 
 /** A network that keeps matches and balances in memory and answers the way the contract would. */
-const network = () => {
+const network = (set: { token?: string } = {}) => {
   const world = {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
     sent: [] as Sent[],
+    /** What the backend is told to expect. The contract itself always answers TOKEN. */
+    token: set.token ?? TOKEN,
+    /** What the network says the transaction costs, whatever it says the minimum is. */
+    fee: '0',
     /** The contract each sent call went to. */
     sentTo: [] as string[],
     /** Makes the network ask the house to approve a transfer to this account instead of the real call. */
     lieTo: null as string | null,
+    /** Makes the network ask this account to approve, whoever the call names. */
+    askAs: null as string | null,
+    /** Makes a sent transaction never come back, so the queue stays full. */
+    stall: false,
     /** Makes a call that needs no approval come back asking for one. */
     slipIn: false,
   }
@@ -110,21 +118,22 @@ const network = () => {
       const beneath = c.method === 'open' ? [invocation(TOKEN, 'transfer', [addr(me), addr(KITE), i128(STAKE)])] : []
       const honest = invocation(c.contract, c.method, c.values, beneath)
       // A transfer is approved by whoever the money leaves; everything else here is the house's.
-      const from = c.method === 'transfer' ? (c.args[0] as string) : me
+      const from = (c.method === 'transfer' ? c.args[0] : c.method === 'reply' ? c.args[1] : me) as string
       const theft = world.lieTo && invocation(TOKEN, 'transfer', [addr(from), addr(world.lieTo), i128(STAKE)])
       const signed = ['open', 'transfer', 'reply'].includes(c.method)
-      const auth = signed ? [asks(from, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
+      const auth = signed ? [asks(world.askAs ?? from, theft || honest)] : world.slipIn ? [asks(me, honest)] : []
       // `_parsed` tells the SDK this is already the shape it hands back, not the raw wire answer.
       return {
         _parsed: true,
         events: [],
-        transactionData: new SorobanDataBuilder(),
+        transactionData: new SorobanDataBuilder().setResourceFee(world.fee),
         minResourceFee: '1',
         latestLedger: 100,
         result: { retval, auth },
       }
     },
     sendTransaction: async (tx: never) => {
+      if (world.stall) return new Promise(() => {})
       const c = read(tx)
       world.sent.push({ method: c.method, args: c.args })
       world.sentTo.push(c.contract)
@@ -133,7 +142,13 @@ const network = () => {
     },
     getTransaction: async (hash: string) => ({ status: 'SUCCESS', returnValue: landed.get(hash) }),
   }
-  const env = loadEnv({ KITE_CONTRACT_ID: KITE, FEE_PAYER_SECRET: payer.secret(), HOUSE_SECRET: house.secret() })
+  const env = loadEnv({
+    KITE_CONTRACT_ID: KITE,
+    FEE_PAYER_SECRET: payer.secret(),
+    HOUSE_SECRET: house.secret(),
+    USDC_CONTRACT_ID: world.token,
+    STAKE: String(STAKE),
+  })
   return { world, chain: createChain(env, server as never)! }
 }
 
@@ -223,4 +238,63 @@ test('a send needs another account and a whole amount above zero', () => {
   const wrong = [{ to: who }, { to: KITE }, { to: muxed }, { amount: '0' }, { amount: '1.5' }, { amount: 1 }]
   for (const bad of [...wrong, { amount: -1 }, { amount: '9'.repeat(20) }])
     expect(() => parseCall({ method: 'send', who, to: someone(), amount: '1', ...bad })).toThrow()
+})
+
+test('a person is only handed an approval for the call they asked for', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.matches.push({ a: who, b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  const call = { method: 'reply' as const, who, id: 0, turn: 0 }
+  world.lieTo = someone()
+  await expect(chain.prepare(call)).rejects.toThrow('something other than the call')
+  world.lieTo = null
+  expect((await chain.prepare(call)).payload).toMatch(/^[0-9a-f]{64}$/)
+  world.askAs = someone()
+  await expect(chain.prepare(call)).rejects.toThrow('not from the person')
+})
+
+test('a token or stake other than the configured one stops every call that moves money', async () => {
+  const { chain, world } = network({ token: KITE })
+  await expect(chain.faucet(someone())).rejects.toThrow('not the token the contract holds')
+  expect(world.sent).toEqual([])
+})
+
+test('a transaction is not signed when its fee is above the cap, whatever minimum the network quotes', async () => {
+  const { chain, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  world.fee = '4000000000'
+  await expect(chain.claim(0)).rejects.toThrow('refusing a fee')
+  expect(world.sent).toEqual([])
+})
+
+test('a call the contract refuses never takes a place in the queue, and a full queue turns new work away', async () => {
+  const { chain, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  const flood = await Promise.allSettled(Array.from({ length: 200 }, () => chain.claim(7)))
+  expect(flood.every((f) => f.status === 'rejected')).toBe(true)
+  await chain.claim(0)
+  expect(methods(world.sent)).toEqual(['claim'])
+
+  const full = network()
+  full.world.stall = true
+  let busy = 0
+  for (let id = 0; id < 60; id++) {
+    full.world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+    full.chain.claim(id).catch((e) => String(e).includes('busy') && busy++)
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(busy).toBe(10)
+})
+
+test('a person finds the unclosed matches they were invited to', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  const row = { a: someone(), turnA: true, deadline: 0, repliesA: 0 }
+  world.matches.push(
+    { ...row, b: who, state: 'Open' },
+    { ...row, b: someone(), state: 'Open' },
+    { ...row, b: who, state: 'Ended' },
+    { ...row, b: who, state: 'Waiting' },
+  )
+  expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([0, 3])
 })
