@@ -4,8 +4,7 @@ import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
 import { api, Refused } from '@/features/chain/api'
-import { personOf } from '@/features/people/people'
-import { deckOrder } from '@/features/people/sample-people'
+import { matchable, personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
 import { adopt, advance, canWrite, chatWith, hiddenShare, RULE, YOU, type Book, type Label } from '../util/match-book'
@@ -159,7 +158,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       else if (m.b === who) staked.push({ id: m.id, match: plain(m) })
     }
     const before = live.current.book
-    change((b) => adopt(b, staked, named, deckOrder, rule))
+    change((b) => adopt(b, staked, named, matchable, rule))
     // A new chat counts its hours from now, not from the last pass.
     if (live.current.book !== before) setNow(seconds())
     if (named && !waiting && live.current.label?.id === named.id) note(null)
