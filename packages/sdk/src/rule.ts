@@ -74,3 +74,13 @@ export const parseUsdc = (text: string) => {
   if (!found) return null
   return BigInt(found[1]!) * 10n ** BigInt(USDC_DECIMALS) + BigInt((found[2] ?? '').padEnd(USDC_DECIMALS, '0'))
 }
+
+/** The whole amount as a person would type it, so nothing is left behind: at least two decimals, at most seven. */
+export const typedUsdc = (amount: bigint) => {
+  const unit = 10n ** BigInt(USDC_DECIMALS)
+  const rest = (amount % unit)
+    .toString()
+    .padStart(USDC_DECIMALS, '0')
+    .replace(/0{0,5}$/, '')
+  return `${amount / unit}.${rest}`
+}

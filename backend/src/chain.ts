@@ -338,7 +338,12 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         if (usdc && (await missing(call.to, usdc)).trustline) throw new BadCall('that account cannot hold USDC yet')
         if ((await balance(call.who)) < BigInt(call.amount)) throw new BadCall('that is more than this account holds')
       }
-      const { sim } = await simulate(method, args(call), undefined, contract)
+      const { sim } = await simulate(method, args(call), undefined, contract).catch((e) => {
+        // The token's own refusal is a host error nobody can read.
+        if (call.method === 'send' && e instanceof BadCall)
+          throw new BadCall('the transfer was refused: check that the address can receive this money')
+        throw e
+      })
       const entry = sim.result?.auth?.[0]
       if (!entry || sim.result?.auth?.length !== 1) throw new BadCall('expected exactly one approval')
       mustBeApprovedBy(entry, call.who)
