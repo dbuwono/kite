@@ -208,15 +208,17 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
 
   /** Which of the two things a person needs before they can hold USDC is still missing. */
-  const missing = async (who: string, asset: Asset) => {
+  const missing = async (who: string, asset?: Asset) => {
     const accountId = Keypair.fromPublicKey(who).xdrAccountId()
     const keys = [
       xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })),
-      xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: asset.toTrustLineXDRObject() })),
+      ...(asset
+        ? [xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: asset.toTrustLineXDRObject() }))]
+        : []),
     ]
     const found = new Set((await server.getLedgerEntries(...keys)).entries.map((e) => e.key.toXDR('base64')))
     const [account, trustline] = keys.map((key) => !found.has(key.toXDR('base64')))
-    return { account, trustline }
+    return { account: !!account, trustline: !!trustline }
   }
 
   const account = (who: string) => new Address(who).toScVal()
@@ -539,6 +541,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
 
     /** Builds the one transaction that lets `who` hold USDC, with the backend lending both reserves. */
     prepareSetup: async (who: string): Promise<SetupResponse> => {
+      // A test copy on another token needs no trustline, so an account that exists has nothing left to set up.
+      if (!usdc && !(await missing(who)).account) return { ready: true }
       if (!usdc) throw new BadCall('account setup is off: set USDC_ISSUER')
       if (who === payer.publicKey()) throw new BadCall('the fee payer cannot be set up')
       const done = (need: { account: boolean; trustline: boolean }) => !need.account && !need.trustline
