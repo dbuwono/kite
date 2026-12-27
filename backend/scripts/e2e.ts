@@ -35,6 +35,9 @@ const xlm = async (account: string) => {
   const { balances } = (await res.json()) as { balances: { asset_type: string; balance: string }[] }
   return BigInt(balances.find((x) => x.asset_type === 'native')!.balance.replace('.', ''))
 }
+const get = async (path: string) => (await (await app.request(path)).json()) as Record<string, unknown>
+/** The balance of the token the contract stakes, which is XLM only on a test copy. */
+const held = async (account: string) => BigInt((await get(`/accounts/${account}`)).balance as string)
 
 const [A, B] = [a.publicKey(), b.publicKey()]
 
@@ -62,7 +65,6 @@ if (env.usdcIssuer) {
   check((await post('/setup/prepare', { who })).body.ready === true, 'an account that is set up is not set up twice')
 
   if (env.houseSecret) {
-    const get = async (path: string) => (await (await app.request(path)).json()) as Record<string, unknown>
     check((await get(`/accounts/${who}`)).ready === true, 'the new account reads as ready')
     check((await post('/house/faucet', { who })).status === 200, 'the house sends test money')
     const funded = (await get(`/accounts/${who}`)).balance
@@ -95,9 +97,11 @@ const collected = async () => {
 }
 const late = Keypair.random()
 const stale = env.usdcIssuer ? await post('/setup/prepare', { who: late.publicKey() }) : null
-const before = await xlm(A)
+const [before, lumens] = [await held(A), await xlm(A)]
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
-check((await xlm(A)) === before - env.stake, 'opening cost the person exactly the stake and no fee')
+check((await held(A)) === before - env.stake, 'opening cost the person exactly the stake')
+// The stake itself is the only XLM that may leave, and only when XLM is the token.
+check([0n, env.stake].includes(lumens - (await xlm(A))), 'and no fee')
 if (stale) {
   const { tx, tag, payload } = stale.body as { tx: string; tag: string; payload: string }
   const out = await post('/setup/submit', { who: late.publicKey(), tx, tag, signature: sign(late, payload) })
@@ -118,7 +122,7 @@ for (let turn = 0; turn < env.goal; turn++) {
   await act(a, { method: 'reply', who: A, id, turn })
 }
 await collected()
-check((await xlm(A)) === before, 'after the goal the person has every unit back')
+check((await held(A)) === before, 'after the goal the person has every unit back')
 
 const silent = (await act(a, { method: 'open', who: A, other: B })).result!
 await act(b, { method: 'join', who: B, id: silent })
@@ -130,5 +134,5 @@ check(
   'a claim after the window is paid for by the backend',
 )
 await collected()
-check((await xlm(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
+check((await held(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
 check((await post('/calls/withdraw', { who: A })).status === 400, 'a withdrawal with nothing owed is refused')
