@@ -66,7 +66,8 @@ export type AccountResponse = {
   owed: string
   /** Whether the account can hold USDC yet. Null when the backend has account setup off. */
   ready: boolean | null
-  record: { keptGoing: number; goodbyes: number; vanished: number }
+  /** `chats` is every joined match that closed; the other three count only what this person did. */
+  record: { keptGoing: number; goodbyes: number; vanished: number; chats: number }
 }
 
 /** `POST /house/nudge`: asks the sample person to answer if the clock is on them. `hash` is null when it was not. */
