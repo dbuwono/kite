@@ -21,10 +21,10 @@ You match, you say hi, and nobody answers. Ghosting costs the person who does it
 
 ## The rule
 
-Kite is swipe and match as you know it, with one rule changed:
+Kite is swipe and match as you know it, with one rule changed. With the numbers of the testnet deploy:
 
 1. At a match, each person puts in **$2** (2 USDC). A contract on Stellar holds both.
-2. You take turns. Each reply gives the other person a fresh **48 hours**.
+2. You take turns, and the person who joined second writes first. Each reply gives the other person a fresh **48 hours**.
 3. Not feeling it? Say a kind goodbye and the chat ends.
 4. Go silent past your 48 hours and your $2 goes to the person you left waiting.
 
@@ -34,7 +34,7 @@ Kite is swipe and match as you know it, with one rule changed:
 | One of you says goodbye               | $2      | $2       | $0         |
 | They go silent for 48 hours           | $4      | $0       | $0         |
 
-Kite never takes a cut. Be decent and the rule costs you nothing.
+Kite never takes a cut. Be decent and the rule costs you nothing. The stake, the window and the number of replies are set when the contract is deployed.
 
 <p align="center">
   <img src=".github/readme/matched.jpg" width="250" alt="The match screen: You both put in $2. Reply within 48 hours or Lin gets yours." />
@@ -48,22 +48,22 @@ Kite never takes a cut. Be decent and the rule costs you nothing.
 stateDiagram-v2
     [*] --> Waiting: open, the first $2 goes in
     Waiting --> Open: join, the second $2 goes in
-    Waiting --> Expired: nobody joined in time, the $2 returns
+    Waiting --> Expired: claim, nobody joined in time, the $2 returns
     Open --> Open: reply, the clock moves to the other side
     Open --> Returned: 10 replies each, both get $2
     Open --> Ended: goodbye, both get $2
-    Open --> Forfeited: silence past the window, the one left waiting gets $4
+    Open --> Forfeited: claim after the window, the one left waiting gets $4
 ```
 
-The chat itself is not on the chain. Only the fact that a reply happened is.
+Anyone may send a `claim` once a clock has run out; the app and the backend do it for you. The chat itself is not on the chain. Only the fact that a reply happened is.
 
 ## Why Stellar
 
-- **Nobody needs XLM.** The backend is the source of every transaction and pays the network fee. The person signs one approval for the call, and the only money it can move is their own $2.
-- **A sign-in is enough to start.** A new person gets a Stellar account and a USDC trustline in one transaction, with the backend lending both reserves.
+- **Nobody needs XLM**, the coin Stellar charges fees in. The backend is the source of every transaction and pays the fee. To join, reply or say goodbye, the person signs one approval for that one call, and the backend checks that it covers exactly that call before handing it out. The app does not decode the approval itself yet.
+- **No wallet app and no seed phrase.** Sign in with email or Google. A new person gets a Stellar account and a USDC trustline (what an account needs before it can hold USDC) in one transaction, with the backend lending the XLM both must hold in reserve.
 - **The stake is in dollars.** USDC is an asset on Stellar itself, so $2 means $2.
-- **Every turn can afford to be a transaction.** A reply cost the fee payer about 0.0008 XLM when measured on testnet.
-- **Your record is public and nobody can edit it.** The contract counts how each of your chats ended: kept going, goodbye, or vanished. Only the contract writes it.
+- **Every turn can afford to be a transaction.** An ordinary reply cost the fee payer about 0.0008 XLM when measured on testnet.
+- **The record lives on the chain.** For each person the contract counts the chats they kept going, the goodbyes they said and the times they vanished. Only the contract writes it, so the app cannot dress it up.
 
 ## How a call reaches the chain
 
@@ -88,8 +88,8 @@ sequenceDiagram
 
 | Part             | State                                                                                                                                                                                                       |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts/kite` | The rule as a Soroban contract, with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed.                                                                    |
-| `packages/sdk`   | The same rule in TypeScript for the app and the backend, with tests.                                                                                                                                        |
+| `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed.                     |
+| `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                                                  |
 | `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
 | `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                      |
 | `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                                |
@@ -99,19 +99,21 @@ The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS
 **Stand-ins, so the app can be tried alone:**
 
 - The people in Discover and on the landing page are sample people, and their reply rates are sample numbers.
-- One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent.
+- One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Its answers are pre-written lines, and which sample people like you back is fixed.
+- Two real people cannot match or message each other yet. Chat messages and your card never leave your phone.
 - Deposit hands out test money from that same account.
-- Chat messages stay on the phone.
 
 ## The contract
+
+Closing a match only records what each side is owed. `withdraw` sends it, and the backend calls that for you.
 
 - `open(a, b)`: `a` puts in the first stake. `b` has one window to join, or `a` gets it back.
 - `join(id)`: `b` puts in the second stake. The clock starts on `b`.
 - `reply(id, who, turn)`: only the side on the clock, only in time, and only for the turn it names, so an old approval cannot be used on a later turn. The clock restarts for the other side. When both sides have replied `goal` times, both stakes return.
 - `goodbye(id, who)`: both stakes return. The side on the clock cannot use it after the clock ran out.
-- `claim(id)`: after the deadline anyone may call it. Both stakes go to the side that was left waiting.
+- `claim(id)`: after the deadline anyone may call it. In an open match both stakes go to the side that was left waiting. A match nobody joined returns the first stake.
 - `withdraw(who)`: pays out what a closed match credited to `who`.
-- `record(who)`: kept going, goodbyes, vanished.
+- `record(who)`: the chats `who` kept going, the goodbyes they said and the times they vanished.
 
 ## Repo layout
 
@@ -119,23 +121,32 @@ The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS
 app/            Expo (React Native) app
 backend/        Bun + Hono service
 landing/        Next.js landing page
-packages/sdk/   @kite/sdk: types and the rule, shared by app and backend
+packages/sdk/   @kite/sdk: the rule for the app, and types shared with the backend
 contracts/      Soroban contracts (Rust)
 ```
 
 ## Run it
 
-Needs Node 22+, npm, Bun and a Rust toolchain.
+Needs Node 22+, npm, Bun, a Rust toolchain, and Android Studio or Xcode for the app.
 
 ```bash
 npm install                      # once, at the repo root
 npm run contracts                # contract tests
 (cd contracts && stellar contract build)  # the wasm; needs the Stellar CLI and the wasm32v1-none target
 npm run ci --workspace @kite/sdk # SDK checks
-cd backend && cp .env.example .env && bun run dev
-cd app && npm run dev
-cd landing && npm run dev       # http://localhost:3000
 ```
+
+Then each of these in its own terminal:
+
+```bash
+cd backend && cp .env.example .env && bun run dev
+cd app && cp .env.example .env && npm run android   # or: npm run ios
+cd landing && npm run dev                            # http://localhost:3000
+```
+
+- The app has native modules, so it needs its own build (`npm run android` or `npm run ios`) and does not run in Expo Go.
+- The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are testnet accounts you fund yourself.
+- To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
 `npm run check` at the root runs every check.
 
