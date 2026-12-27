@@ -2,8 +2,10 @@ import { SymbolView } from 'expo-symbols'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import type { Book } from '@/features/match/util/match-book'
+import { replyLine } from '@/features/match/util/match-copy'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
+import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
 
 export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record: Book['record'] }) {
@@ -44,12 +46,19 @@ export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record
             </View>
           ))}
         </View>
+        <View accessible style={styles.card}>
+          <UiKite size={18} />
+          <Text maxFontSizeMultiplier={1.2} style={styles.says}>
+            Your card says: {replyLine(record)}
+          </Text>
+        </View>
       </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  card: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   count: { color: color.ink, fontFamily: font.number, fontSize: 21, letterSpacing: -0.4, lineHeight: 26 },
   fact: { color: color.muted, fontFamily: font.body, fontSize: 15, lineHeight: 20 },
   facts: { flexDirection: 'row', gap: 12 },
@@ -59,5 +68,6 @@ const styles = StyleSheet.create({
   next: { borderLeftColor: color.panelPressed, borderLeftWidth: 1, paddingLeft: 12 },
   pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 16 },
+  says: { color: color.muted, fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
   text: { flex: 1, gap: 10 },
 })
