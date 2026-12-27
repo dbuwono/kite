@@ -1,6 +1,6 @@
 import { payout, type Match, type Rule } from '@kite/sdk'
 
-import { repliesToGo, usdc } from './match-book.ts'
+import { repliesToGo, usdc, type Book } from './match-book.ts'
 
 // Under an hour it counts minutes, so a short window never reads as zero hours.
 const parts = (seconds: number, whole = Math.ceil): [number, string] => {
@@ -36,3 +36,10 @@ export const closedLine = (match: Match, rule: Rule, name: string) =>
   match.state === 'forfeited' && match.turn === 'b'
     ? `Your $${usdc(rule.stake)} went to ${name}`
     : `$${usdc(payout(match, rule).b)} came back to you`
+
+/** What a card says about its owner, from the contract's record: the share of closed chats they did not vanish from. */
+export const replyLine = ({ goodbyes, keptGoing, vanished }: Book['record']) => {
+  const closed = goodbyes + keptGoing + vanished
+  // Rounded down, so only someone who never vanished reads 100%.
+  return closed ? `Replies to ${Math.floor(((closed - vanished) / closed) * 100)}%` : 'New here'
+}

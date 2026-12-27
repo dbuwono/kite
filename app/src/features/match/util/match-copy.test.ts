@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { Match } from '@kite/sdk'
 
-import { closedLine, matchTerms, repliesLine, timeLeft, timeLeftShort } from './match-copy.ts'
+import { closedLine, matchTerms, repliesLine, replyLine, timeLeft, timeLeftShort } from './match-copy.ts'
 
 const RULE = { stake: 20_000_000n, window: 48 * 3600, goal: 10 }
 const match: Match = { state: 'open', turn: 'a', deadline: 7200, repliesA: 9, repliesB: 10 }
@@ -35,4 +35,12 @@ test('a closed match says where your stake went', () => {
   assert.equal(closedLine({ ...match, state: 'forfeited', turn: 'b' }, RULE, 'Lin'), 'Your $2 went to Lin')
   assert.equal(closedLine({ ...match, state: 'forfeited', turn: 'a' }, RULE, 'Lin'), '$4 came back to you')
   assert.equal(closedLine({ ...match, state: 'returned' }, RULE, 'Lin'), '$2 came back to you')
+})
+
+test('a card counts its reply rate from the record, and one vanish keeps it under 100', () => {
+  assert.equal(replyLine({ goodbyes: 0, keptGoing: 0, vanished: 0 }), 'New here')
+  assert.equal(replyLine({ goodbyes: 1, keptGoing: 1, vanished: 0 }), 'Replies to 100%')
+  assert.equal(replyLine({ goodbyes: 1, keptGoing: 1, vanished: 1 }), 'Replies to 66%')
+  assert.equal(replyLine({ goodbyes: 0, keptGoing: 199, vanished: 1 }), 'Replies to 99%')
+  assert.equal(replyLine({ goodbyes: 0, keptGoing: 0, vanished: 2 }), 'Replies to 0%')
 })
