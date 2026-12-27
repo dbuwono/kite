@@ -1,4 +1,14 @@
-import { Account, Address, Keypair, Networks, Transaction, TransactionBuilder, xdr } from '@stellar/stellar-sdk'
+import {
+  Account,
+  Address,
+  Keypair,
+  nativeToScVal,
+  Networks,
+  type Operation,
+  Transaction,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
@@ -221,4 +231,31 @@ test('the house answers on its turn, settles what ran out, and leaves the rest a
   expect(houseMove({ ...m, state: 'waiting' }, person, 101)).toBe('claim')
   expect(houseMove({ ...m, state: 'ended' }, person, 101)).toBe(null)
   expect(houseMove(m, stranger, 100)).toBe(null)
+})
+
+test('an account answer carries the record the contract keeps, closed chats included', async () => {
+  const env = loadEnv({ KITE_CONTRACT_ID: KITE, FEE_PAYER_SECRET: payer.secret(), USDC_CONTRACT_ID: USDC })
+  const u32: ['symbol', 'u32'] = ['symbol', 'u32']
+  const answers: Record<string, xdr.ScVal> = {
+    config: nativeToScVal({ token: new Address(USDC), stake: env.stake, window: 172800n, goal: 10 }),
+    record: nativeToScVal(
+      { chats: 6, goodbyes: 2, kept_going: 3, vanished: 1 },
+      { type: { chats: u32, goodbyes: u32, kept_going: u32, vanished: u32 } },
+    ),
+    balance: nativeToScVal(50_000_000n, { type: 'i128' }),
+    owed: nativeToScVal(0n, { type: 'i128' }),
+  }
+  const server = {
+    simulateTransaction: async (tx: Transaction) => {
+      const call = (tx.operations[0] as Operation.InvokeHostFunction).func.value as xdr.InvokeContractArgs
+      return { transactionData: {}, result: { retval: answers[call.functionName.toString()] } }
+    },
+  }
+  const res = await createApp(env, createChain(env, server as never)).request(`/accounts/${me}`)
+  expect(await res.json()).toEqual({
+    balance: '50000000',
+    owed: '0',
+    ready: null,
+    record: { keptGoing: 3, goodbyes: 2, vanished: 1, chats: 6 },
+  })
 })
