@@ -15,6 +15,7 @@ const android =
         backgroundColor: color.ground,
         iconColor: { default: color.muted, selected: color.red },
         indicatorColor: color.panel,
+        labelStyle: { color: color.muted, fontFamily: font.bold },
         rippleColor: color.panelPressed,
       }
     : null
