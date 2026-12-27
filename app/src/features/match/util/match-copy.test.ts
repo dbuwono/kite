@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { Match } from '@kite/sdk'
 
-import { closedLine, matchTerms, repliesLine, timeLeft } from './match-copy.ts'
+import { closedLine, matchTerms, repliesLine, timeLeft, timeLeftShort } from './match-copy.ts'
 
 const RULE = { stake: 20_000_000n, window: 48 * 3600, goal: 10 }
 const match: Match = { state: 'open', turn: 'a', deadline: 7200, repliesA: 9, repliesB: 10 }
@@ -19,6 +19,14 @@ test('one reply and one hour are singular', () => {
   assert.equal(repliesLine(match, RULE), '1 more reply and you both get $2 back')
   assert.equal(timeLeft(match, 3600), '1 hour left')
   assert.equal(timeLeft(match, 0), '2 hours left')
+})
+
+test('a window or a wait under an hour counts minutes, never zero hours', () => {
+  assert.match(matchTerms({ ...RULE, window: 40 }, 'Lin'), /Reply within\n1 minute or/)
+  assert.equal(timeLeft(match, 7200 - 90), '2 minutes left')
+  assert.equal(timeLeft(match, 9000), '0 minutes left')
+  assert.equal(timeLeftShort(match, 7200 - 90), '2m')
+  assert.equal(timeLeftShort(match, 0), '2h')
 })
 
 test('a closed match says where your stake went', () => {

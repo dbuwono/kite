@@ -29,8 +29,6 @@ export type Label = { personId: string; id: number }
 
 export const usdc = (amount: bigint) => formatUsdc(amount).replace(/\.00$/, '')
 
-export const hoursLeft = (match: Match, now: number) => Math.max(0, Math.ceil((match.deadline - now) / 3600))
-
 export const repliesToGo = (match: Match, rule: Rule) =>
   Math.max(0, rule.goal - match.repliesA) + Math.max(0, rule.goal - match.repliesB)
 

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { hoursLeft, YOU, type Chat } from '@/features/match/util/match-book'
+import { YOU, type Chat } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
@@ -45,9 +45,9 @@ export function ChatFeatureList() {
           <ChatUiRow
             blur={blurOf(person.id)}
             chat={chat}
-            hours={hoursLeft(chat.match, now)}
             key={person.id}
             last={index === rows.length - 1}
+            now={now}
             onPress={() => open(chat)}
             person={person}
             rule={rule}
