@@ -107,7 +107,7 @@ The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS
 
 - `open(a, b)`: `a` puts in the first stake. `b` has one window to join, or `a` gets it back.
 - `join(id)`: `b` puts in the second stake. The clock starts on `b`.
-- `reply(id, who, turn)`: only the side on the clock, only in time, and only for the turn it names, so a reply sent twice counts once. The clock restarts for the other side. When both sides have replied `goal` times, both stakes return.
+- `reply(id, who, turn)`: only the side on the clock, only in time, and only for the turn it names, so an old approval cannot be used on a later turn. The clock restarts for the other side. When both sides have replied `goal` times, both stakes return.
 - `goodbye(id, who)`: both stakes return. The side on the clock cannot use it after the clock ran out.
 - `claim(id)`: after the deadline anyone may call it. Both stakes go to the side that was left waiting.
 - `withdraw(who)`: pays out what a closed match credited to `who`.
