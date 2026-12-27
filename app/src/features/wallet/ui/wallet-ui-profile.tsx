@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import type { Book } from '@/features/match/util/match-book'
-import { replyLine } from '@/features/match/util/match-copy'
+import { cardLine } from '@/features/match/util/match-copy'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
@@ -49,7 +49,7 @@ export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record
         <View accessible style={styles.card}>
           <UiKite size={18} />
           <Text maxFontSizeMultiplier={1.2} style={styles.says}>
-            Your card says: {replyLine(record)}
+            Your card says: {cardLine(record)}
           </Text>
         </View>
       </View>
@@ -68,6 +68,6 @@ const styles = StyleSheet.create({
   next: { borderLeftColor: color.panelPressed, borderLeftWidth: 1, paddingLeft: 12 },
   pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 16 },
-  says: { color: color.muted, fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
+  says: { color: color.muted, flexShrink: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
   text: { flex: 1, gap: 10 },
 })

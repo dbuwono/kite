@@ -37,9 +37,7 @@ export const closedLine = (match: Match, rule: Rule, name: string) =>
     ? `Your $${usdc(rule.stake)} went to ${name}`
     : `$${usdc(payout(match, rule).b)} came back to you`
 
-/** What a card says about its owner, from the contract's record: the share of closed chats they did not vanish from. */
-export const replyLine = ({ goodbyes, keptGoing, vanished }: Book['record']) => {
-  const closed = goodbyes + keptGoing + vanished
+/** What a card says about its owner, from the contract's record: the share of their closed chats they did not vanish from. */
+export const cardLine = ({ chats, vanished }: Book['record']) =>
   // Rounded down, so only someone who never vanished reads 100%.
-  return closed ? `Replies to ${Math.floor(((closed - vanished) / closed) * 100)}%` : 'New here'
-}
+  chats ? `Replies to ${Math.floor((100 * (chats - vanished)) / chats)}%` : 'New here'

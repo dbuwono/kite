@@ -21,7 +21,7 @@ export type Book = {
   chats: Chat[]
   /** Newest first. Money that left your balance is below zero. */
   history: Entry[]
-  record: { goodbyes: number; keptGoing: number; vanished: number }
+  record: { goodbyes: number; keptGoing: number; vanished: number; chats: number }
 }
 
 /** Which sample person a match on the chain was opened for. */
