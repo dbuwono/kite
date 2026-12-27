@@ -145,7 +145,8 @@ cd landing && npm run dev                            # http://localhost:3000
 ```
 
 - The app has native modules, so it needs its own build (`npm run android` or `npm run ios`) and does not run in Expo Go.
-- The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are testnet accounts you fund yourself.
+- `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
+- The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are testnet accounts you fund yourself, and the house also needs a trustline to the stake token and a balance of it.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
 `npm run check` at the root runs every check.
