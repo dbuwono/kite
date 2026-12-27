@@ -78,7 +78,7 @@ export const Contract = () => {
               </div>
               <div>
                 <dt>Replies</dt>
-                <dd>7 and 6 of 10</dd>
+                <dd>6 and 7 of 10</dd>
               </div>
               <div>
                 <dt>Chat</dt>

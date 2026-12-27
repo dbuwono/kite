@@ -14,7 +14,7 @@ const endings = [
   },
   {
     title: 'One of you says goodbye',
-    text: 'Any time, in one kind line. Both stakes come back right away.',
+    text: 'Any time before your clock runs out, in one kind line. Both stakes come back right away.',
     you: 2,
     them: 2,
   },
@@ -26,8 +26,8 @@ const endings = [
   },
 ]
 
-/** On a wide screen the section is taller than the window and scrolling picks the ending. Elsewhere a tap does. */
-const isPinned = (section: HTMLElement) => section.offsetHeight > innerHeight * 1.5
+/** On a wide screen the section pins and scrolling picks the ending. Elsewhere a tap does. */
+const isPinned = (section: HTMLElement) => getComputedStyle(section.firstElementChild!).position === 'sticky'
 
 export const Endings = () => {
   const section = useRef<HTMLElement>(null)
