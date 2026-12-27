@@ -102,6 +102,9 @@ const collected = async () => {
 const late = Keypair.random()
 const stale = env.usdcIssuer ? await post('/setup/prepare', { who: late.publicKey() }) : null
 const [before, lumens] = [await held(A), await xlm(A)]
+type Marks = { chats: number; keptGoing: number; goodbyes: number; vanished: number }
+const marks = async (account: string) => (await get(`/accounts/${account}`)).record as Marks
+const [wasA, wasB] = [await marks(A), await marks(B)]
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
 check((await held(A)) === before - env.stake, 'opening cost the person exactly the stake')
 if (stale) {
@@ -142,3 +145,12 @@ check((await post('/calls/withdraw', { who: A })).status === 400, 'a withdrawal 
 await Bun.sleep(8000)
 const won = env.tokenId === Asset.native().contractId(Networks.TESTNET) ? env.stake : 0n
 check((await xlm(A)) === lumens + won, 'and no call cost the person a fee')
+const [nowA, nowB] = [await marks(A), await marks(B)]
+check(
+  nowA.chats === wasA.chats + 2 && nowA.keptGoing === wasA.keptGoing + 1 && nowA.vanished === wasA.vanished,
+  'the record of the one left waiting counts both chats and no vanish',
+)
+check(
+  nowB.chats === wasB.chats + 2 && nowB.keptGoing === wasB.keptGoing + 1 && nowB.vanished === wasB.vanished + 1,
+  'the record of the silent one counts both chats and one vanish',
+)
