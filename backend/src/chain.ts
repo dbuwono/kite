@@ -472,7 +472,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
 
     account: async (who: string): Promise<AccountResponse> => {
       const [record, need, held, due] = await Promise.all([
-        read<{ kept_going: number; goodbyes: number; vanished: number }>('record', [account(who)]),
+        read<{ kept_going: number; goodbyes: number; vanished: number; chats: number }>('record', [account(who)]),
         usdc ? missing(who, usdc) : null,
         balance(who),
         owed(who),
@@ -481,7 +481,12 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         balance: held.toString(),
         owed: due.toString(),
         ready: need ? !need.account && !need.trustline : null,
-        record: { keptGoing: record.kept_going, goodbyes: record.goodbyes, vanished: record.vanished },
+        record: {
+          keptGoing: record.kept_going,
+          goodbyes: record.goodbyes,
+          vanished: record.vanished,
+          chats: record.chats,
+        },
       }
     },
 
