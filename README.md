@@ -40,6 +40,8 @@ Kite never takes a cut. Be decent and the rule costs you nothing. The stake, the
   <img src=".github/readme/matched.jpg" width="250" alt="The match screen: You both put in $2. Reply within 48 hours or Lin gets yours." />
   &nbsp;&nbsp;&nbsp;
   <img src=".github/readme/goodbye.jpg" width="250" alt="The goodbye sheet: Let go kindly. You both get $2 back." />
+  &nbsp;&nbsp;&nbsp;
+  <img src=".github/readme/you.jpg" width="250" alt="The You page: balance, history and the line Your card says: Replies to 100%." />
 </p>
 
 ## How a match moves
