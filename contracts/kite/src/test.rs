@@ -101,8 +101,8 @@ fn replies_to_the_goal_return_both_stakes() {
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
     assert_eq!(w.token.balance(&w.b), STAKE * 5);
     assert_eq!(w.token.balance(&w.kite.address), 0);
-    assert_eq!(w.kite.record(&w.a), Record { kept_going: 1, goodbyes: 0, vanished: 0 });
-    assert_eq!(w.kite.record(&w.b), Record { kept_going: 1, goodbyes: 0, vanished: 0 });
+    assert_eq!(w.kite.record(&w.a), Record { kept_going: 1, goodbyes: 0, vanished: 0, chats: 1 });
+    assert_eq!(w.kite.record(&w.b), Record { kept_going: 1, goodbyes: 0, vanished: 0, chats: 1 });
 }
 
 #[test]
@@ -129,8 +129,8 @@ fn silence_pays_both_stakes_to_the_side_left_waiting() {
     assert_eq!(w.token.balance(&w.a), STAKE * 4);
     assert_eq!(w.token.balance(&w.b), STAKE * 6);
     assert_eq!(w.token.balance(&w.kite.address), 0);
-    assert_eq!(w.kite.record(&w.a).vanished, 1);
-    assert_eq!(w.kite.record(&w.b).vanished, 0);
+    assert_eq!(w.kite.record(&w.a), Record { kept_going: 0, goodbyes: 0, vanished: 1, chats: 1 });
+    assert_eq!(w.kite.record(&w.b), Record { kept_going: 0, goodbyes: 0, vanished: 0, chats: 1 });
     assert_eq!(w.kite.try_claim(&id), Err(Ok(Error::NotOpen)));
 }
 
@@ -146,8 +146,8 @@ fn a_goodbye_returns_both_stakes() {
     assert_eq!(w.kite.get_match(&id).state, State::Ended);
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
     assert_eq!(w.token.balance(&w.b), STAKE * 5);
-    assert_eq!(w.kite.record(&w.a).goodbyes, 1);
-    assert_eq!(w.kite.record(&w.b).goodbyes, 0);
+    assert_eq!(w.kite.record(&w.a), Record { kept_going: 0, goodbyes: 1, vanished: 0, chats: 1 });
+    assert_eq!(w.kite.record(&w.b), Record { kept_going: 0, goodbyes: 0, vanished: 0, chats: 1 });
     assert_eq!(w.kite.try_goodbye(&id, &w.b), Err(Ok(Error::NotOpen)));
 }
 
@@ -173,6 +173,8 @@ fn an_unanswered_invitation_returns_the_first_stake() {
     assert_eq!(w.kite.get_match(&id).state, State::Expired);
     collect(&w);
     assert_eq!(w.token.balance(&w.a), STAKE * 5);
+    // Nobody joined, so it was never a chat and marks neither record.
+    assert_eq!((w.kite.record(&w.a), w.kite.record(&w.b)), (Record::default(), Record::default()));
 }
 
 #[test]

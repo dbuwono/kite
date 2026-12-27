@@ -643,6 +643,14 @@
                 "map": [
                   {
                     "key": {
+                      "symbol": "chats"
+                    },
+                    "val": {
+                      "u32": 1
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "goodbyes"
                     },
                     "val": {
@@ -693,6 +701,14 @@
               "durability": "persistent",
               "val": {
                 "map": [
+                  {
+                    "key": {
+                      "symbol": "chats"
+                    },
+                    "val": {
+                      "u32": 1
+                    }
+                  },
                   {
                     "key": {
                       "symbol": "goodbyes"
