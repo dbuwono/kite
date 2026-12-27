@@ -2,7 +2,7 @@ import { payout, type Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { usdc, YOU, type Chat } from '@/features/match/util/match-book'
-import { closedLine } from '@/features/match/util/match-copy'
+import { closedLine, timeLeft, timeLeftShort } from '@/features/match/util/match-copy'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -12,21 +12,21 @@ import { preview } from '../util/preview'
 type Props = {
   blur: number
   chat: Chat
-  hours: number
   last: boolean
+  now: number
   onPress: () => void
   person: Person
   rule: Rule
 }
 
-export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Props) {
+export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Props) {
   const open = chat.match.state === 'open'
   const yourTurn = open && chat.match.turn === YOU
   const line = preview(chat, person.name)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const back = usdc(payout(chat.match, rule)[YOU])
   const status = open
-    ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${hours} hours left`
+    ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
     : closedLine(chat.match, rule, person.name)
   return (
     <Pressable
@@ -46,7 +46,7 @@ export function ChatUiRow({ blur, chat, hours, last, onPress, person, rule }: Pr
       </View>
       <View style={styles.side}>
         <Text maxFontSizeMultiplier={1.4} style={[styles.amount, yourTurn && styles.amountTurn]}>
-          {open ? `${hours}h` : lost ? `−$${usdc(rule.stake)}` : `+$${back}`}
+          {open ? timeLeftShort(chat.match, now) : lost ? `−$${usdc(rule.stake)}` : `+$${back}`}
         </Text>
         {yourTurn ? <View style={styles.dot} /> : null}
       </View>

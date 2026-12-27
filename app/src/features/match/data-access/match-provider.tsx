@@ -181,7 +181,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   }
 
   const refresh = async (who: string) => {
-    // The screens count in hours, so a minute is fine and spares a redraw every pass.
+    // The screens count in minutes at the finest, so a minute is fine and spares a redraw every pass.
     setNow((n) => (seconds() - n >= 60 ? seconds() : n))
     const { rule } = await configure()
     const lost = await find(who, rule).then(
