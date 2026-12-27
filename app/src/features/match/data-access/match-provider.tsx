@@ -16,7 +16,12 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const SYNC_MS = 15_000
 
-const empty: Book = { balance: 0n, chats: [], history: [], record: { goodbyes: 0, keptGoing: 0, vanished: 0 } }
+const empty: Book = {
+  balance: 0n,
+  chats: [],
+  history: [],
+  record: { chats: 0, goodbyes: 0, keptGoing: 0, vanished: 0 },
+}
 
 type Store = {
   /** Photos of other people start blurred and clear with every reply. */
@@ -65,6 +70,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const [book, setBook] = useState<Book>(() => ({
     ...empty,
     balance: saved?.balance ?? 0n,
+    record: saved?.record ?? empty.record,
     chats: saved?.chats ?? [],
     history: saved?.history ?? [],
   }))
@@ -93,6 +99,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       chats: b.chats,
       history: b.history,
       label: l,
+      record: b.record,
     })
   }
 
@@ -115,10 +122,11 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     }
     // Match numbers start again with every contract, so notes from another one would follow strangers' matches.
     // The stakes of this contract are found again on the chain; money that came in or went out did move.
+    // The record is the other contract's too.
     if (saved?.contract !== next.contract) {
       change((b) =>
-        b.chats.length || b.history.some((e) => 'personId' in e)
-          ? { ...b, chats: [], history: b.history.filter((e) => !('personId' in e)) }
+        b.chats.length || b.record.chats || b.history.some((e) => 'personId' in e)
+          ? { ...b, chats: [], history: b.history.filter((e) => !('personId' in e)), record: empty.record }
           : b,
       )
       if (live.current.label) note(null)
@@ -137,6 +145,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       b.balance === balance &&
       b.record.goodbyes === r.goodbyes &&
       b.record.keptGoing === r.keptGoing &&
+      b.record.chats === r.chats &&
       b.record.vanished === r.vanished
         ? b
         : { ...b, balance, record: r },
@@ -227,7 +236,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address])
 
-  useEffect(save, [address, saved, book.balance, book.chats, book.history, label, setup])
+  useEffect(save, [address, saved, book.balance, book.chats, book.history, book.record, label, setup])
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {

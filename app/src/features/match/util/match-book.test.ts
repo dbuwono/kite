@@ -13,7 +13,12 @@ const at = (repliesA: number, repliesB: number, state: Match['state'] = 'open'):
   repliesA,
   repliesB,
 })
-const empty: Book = { balance: 0n, chats: [], history: [], record: { goodbyes: 0, keptGoing: 0, vanished: 0 } }
+const empty: Book = {
+  balance: 0n,
+  chats: [],
+  history: [],
+  record: { chats: 0, goodbyes: 0, keptGoing: 0, vanished: 0 },
+}
 const kinds = (book: Book) => book.history.map(({ kind }) => kind)
 
 test('blind mode hides all of a photo at first and clears a little with every reply', () => {

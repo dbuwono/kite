@@ -1,4 +1,4 @@
-import type { Chat, Entry, Label } from './match-book.ts'
+import type { Book, Chat, Entry, Label } from './match-book.ts'
 
 /** What this phone keeps. The chain holds the matches themselves; only the words and the history are ours alone. */
 export type Saved = {
@@ -9,6 +9,8 @@ export type Saved = {
   chats: Chat[]
   history: Entry[]
   label?: Label | null
+  /** The last record read, so a start with no connection does not show a clean one. */
+  record?: Book['record']
 }
 
 // Amounts are whole numbers too large for JSON, so they travel as `{ n: "123" }`.
