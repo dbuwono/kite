@@ -152,6 +152,15 @@ fn a_goodbye_returns_both_stakes() {
 }
 
 #[test]
+fn a_goodbye_from_the_second_person_marks_both_records() {
+    let w = world();
+    let id = opened(&w);
+    w.kite.goodbye(&id, &w.b);
+    assert_eq!(w.kite.record(&w.b), Record { kept_going: 0, goodbyes: 1, vanished: 0, chats: 1 });
+    assert_eq!(w.kite.record(&w.a), Record { kept_going: 0, goodbyes: 0, vanished: 0, chats: 1 });
+}
+
+#[test]
 fn the_side_on_the_clock_cannot_escape_with_a_late_goodbye() {
     let w = world();
     let id = opened(&w);
