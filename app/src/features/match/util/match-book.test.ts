@@ -82,6 +82,7 @@ test('saved notes come back as they were, amounts included', () => {
     chats: [{ personId: 'p', id: 1, match: at(1, 1), messages: [{ from: 'b' as const, text: '12n' }] }],
     history: [{ kind: 'held' as const, amount: -20_000_000n, personId: 'p' }],
     label: { personId: 'p', id: 1 },
+    record: { keptGoing: 3, goodbyes: 2, vanished: 1, chats: 6 },
   }
   assert.deepEqual(unpack(pack(notes)), notes)
   assert.deepEqual(unpack('not json'), { chats: [], history: [] })
