@@ -1,6 +1,6 @@
 // Plays the rule against a live network with the backend paying every fee.
 // Needs FEE_PAYER_SECRET, KITE_CONTRACT_ID, E2E_A_SECRET and E2E_B_SECRET; see the README.
-import { Keypair } from '@stellar/stellar-sdk'
+import { Asset, Keypair, Networks } from '@stellar/stellar-sdk'
 import type { Call, PrepareResponse, SubmitResponse } from '@kite/sdk'
 
 import { createApp } from '../src/app'
@@ -37,7 +37,11 @@ const xlm = async (account: string) => {
 }
 const get = async (path: string) => (await (await app.request(path)).json()) as Record<string, unknown>
 /** The balance of the token the contract stakes, which is XLM only on a test copy. */
-const held = async (account: string) => BigInt((await get(`/accounts/${account}`)).balance as string)
+const held = async (account: string) => {
+  const { balance, error } = await get(`/accounts/${account}`)
+  if (typeof balance !== 'string') check(false, `the balance of ${account}: ${error}`)
+  return BigInt(balance as string)
+}
 
 const [A, B] = [a.publicKey(), b.publicKey()]
 
@@ -100,8 +104,6 @@ const stale = env.usdcIssuer ? await post('/setup/prepare', { who: late.publicKe
 const [before, lumens] = [await held(A), await xlm(A)]
 const id = (await act(a, { method: 'open', who: A, other: B })).result!
 check((await held(A)) === before - env.stake, 'opening cost the person exactly the stake')
-// The stake itself is the only XLM that may leave, and only when XLM is the token.
-check([0n, env.stake].includes(lumens - (await xlm(A))), 'and no fee')
 if (stale) {
   const { tx, tag, payload } = stale.body as { tx: string; tag: string; payload: string }
   const out = await post('/setup/submit', { who: late.publicKey(), tx, tag, signature: sign(late, payload) })
@@ -136,3 +138,7 @@ check(
 await collected()
 check((await held(A)) === before + env.stake, 'the person left waiting ends up one stake ahead')
 check((await post('/calls/withdraw', { who: A })).status === 400, 'a withdrawal with nothing owed is refused')
+// Horizon lags the RPC by a ledger or two, and a stale read here would pass.
+await Bun.sleep(8000)
+const won = env.tokenId === Asset.native().contractId(Networks.TESTNET) ? env.stake : 0n
+check((await xlm(A)) === lumens + won, 'and no call cost the person a fee')
