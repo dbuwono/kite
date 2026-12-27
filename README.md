@@ -63,7 +63,7 @@ Anyone may send a `claim` once a clock has run out; the app and the backend do i
 - **No wallet app and no seed phrase.** Sign in with email or Google. A new person gets a Stellar account and a USDC trustline (what an account needs before it can hold USDC) in one transaction, with the backend lending the XLM both must hold in reserve.
 - **The stake is in dollars.** USDC is an asset on Stellar itself, so $2 means $2.
 - **Every turn can afford to be a transaction.** An ordinary reply cost the fee payer about 0.0008 XLM when measured on testnet.
-- **The record lives on the chain.** For each person the contract counts the chats they kept going, the goodbyes they said and the times they vanished. Only the contract writes it, so the app cannot dress it up.
+- **The record lives on the chain.** For each person the contract counts the chats they kept going, the goodbyes they said, the times they vanished, and every chat of theirs that closed. Only the contract writes it, so the reply rate on your card is one the app cannot dress up.
 
 ## How a call reaches the chain
 
@@ -94,11 +94,11 @@ sequenceDiagram
 | `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                      |
 | `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                                |
 
-The contract on Stellar testnet: `CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A`.
+The contract on Stellar testnet: `CBYSGLDYCUVKYI7FKL5QWXMPJY73CL6IGE47MWZQFS2DU7OKBMOFMAXE`.
 
 **Stand-ins, so the app can be tried alone:**
 
-- The people in Discover and on the landing page are sample people, and their reply rates are sample numbers.
+- The people in Discover and on the landing page are sample people, and their reply rates are sample numbers. Your own rate, on the You page, is counted from your record.
 - One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Its answers are pre-written lines, and which sample people like you back is fixed.
 - Two real people cannot match or message each other yet. Chat messages and your card never leave your phone.
 - Deposit hands out test money from that same account.
@@ -113,7 +113,7 @@ Closing a match only records what each side is owed. `withdraw` sends it, and th
 - `goodbye(id, who)`: both stakes return. The side on the clock cannot use it after the clock ran out.
 - `claim(id)`: after the deadline anyone may call it. In an open match both stakes go to the side that was left waiting. A match nobody joined returns the first stake.
 - `withdraw(who)`: pays out what a closed match credited to `who`.
-- `record(who)`: the chats `who` kept going, the goodbyes they said and the times they vanished.
+- `record(who)`: the chats `who` kept going, the goodbyes they said, the times they vanished, and every joined match of theirs that closed.
 
 ## Repo layout
 
