@@ -69,6 +69,8 @@ pub struct Record {
     pub kept_going: u32,
     pub goodbyes: u32,
     pub vanished: u32,
+    /// Joined matches that closed, whoever closed them. The three above count only what this person did.
+    pub chats: u32,
 }
 
 #[contracttype]
@@ -171,8 +173,12 @@ impl Kite {
             m.state = State::Returned;
             pay(&env, &m.a, config.stake);
             pay(&env, &m.b, config.stake);
-            bump(&env, &m.a, |r| r.kept_going += 1);
-            bump(&env, &m.b, |r| r.kept_going += 1);
+            for who in [&m.a, &m.b] {
+                bump(&env, who, |r| {
+                    r.kept_going += 1;
+                    r.chats += 1;
+                });
+            }
         }
         save(&env, id, &m);
         Ok(())
@@ -193,7 +199,11 @@ impl Kite {
         m.state = State::Ended;
         pay(&env, &m.a, config.stake);
         pay(&env, &m.b, config.stake);
-        bump(&env, &who, |r| r.goodbyes += 1);
+        bump(&env, &who, |r| {
+            r.goodbyes += 1;
+            r.chats += 1;
+        });
+        bump(&env, if is_a { &m.b } else { &m.a }, |r| r.chats += 1);
         save(&env, id, &m);
         Ok(())
     }
@@ -214,7 +224,11 @@ impl Kite {
                 m.state = State::Forfeited;
                 let (silent, waiting) = if m.turn_a { (&m.a, &m.b) } else { (&m.b, &m.a) };
                 pay(&env, waiting, config.stake * 2);
-                bump(&env, silent, |r| r.vanished += 1);
+                bump(&env, silent, |r| {
+                    r.vanished += 1;
+                    r.chats += 1;
+                });
+                bump(&env, waiting, |r| r.chats += 1);
             }
             _ => return Err(Error::NotOpen),
         }
