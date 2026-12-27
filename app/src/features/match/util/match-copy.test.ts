@@ -27,6 +27,8 @@ test('a window or a wait under an hour counts minutes, never zero hours', () => 
   assert.equal(timeLeft(match, 9000), '0 minutes left')
   assert.equal(timeLeftShort(match, 7200 - 90), '2m')
   assert.equal(timeLeftShort(match, 0), '2h')
+  assert.equal(timeLeft(match, 7200 - 3590), '1 hour left')
+  assert.match(matchTerms({ ...RULE, window: 4000 }, 'Lin'), /Reply within\n1 hour or/)
 })
 
 test('a closed match says where your stake went', () => {

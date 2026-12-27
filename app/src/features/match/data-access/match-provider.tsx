@@ -159,7 +159,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     }
     const before = live.current.book
     change((b) => adopt(b, staked, named, matchable, rule))
-    // A new chat counts its hours from now, not from the last pass.
+    // A new chat counts its time from now, not from the last pass.
     if (live.current.book !== before) setNow(seconds())
     if (named && !waiting && live.current.label?.id === named.id) note(null)
   }

@@ -3,17 +3,19 @@ import { payout, type Match, type Rule } from '@kite/sdk'
 import { repliesToGo, usdc } from './match-book.ts'
 
 // Under an hour it counts minutes, so a short window never reads as zero hours.
-const parts = (seconds: number): [number, string] =>
-  seconds >= 3600 ? [Math.ceil(seconds / 3600), 'hour'] : [Math.max(0, Math.ceil(seconds / 60)), 'minute']
+const parts = (seconds: number, whole = Math.ceil): [number, string] => {
+  const minutes = Math.max(0, Math.ceil(seconds / 60))
+  return minutes < 60 ? [minutes, 'minute'] : [whole(seconds / 3600), 'hour']
+}
 
-const span = (seconds: number) => {
-  const [count, unit] = parts(seconds)
+const span = (seconds: number, whole?: (n: number) => number) => {
+  const [count, unit] = parts(seconds, whole)
   return `${count} ${unit}${count === 1 ? '' : 's'}`
 }
 
 /** Written from the rule so the copy cannot drift from the amounts. */
 export const matchTerms = (rule: Rule, name: string) =>
-  `You both put in $${usdc(rule.stake)}. Reply within\n${span(rule.window)} or ${name} gets yours.`
+  `You both put in $${usdc(rule.stake)}. Reply within\n${span(rule.window, Math.round)} or ${name} gets yours.`
 
 export const bothBack = (rule: Rule) => `You both get $${usdc(rule.stake)} back.`
 
