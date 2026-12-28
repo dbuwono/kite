@@ -14,7 +14,7 @@ import { useToast } from '@/ui/ui-toast'
 
 import { useMatches } from './data-access/match-provider'
 import { chatWith, YOU } from './util/match-book'
-import { bothBack } from './util/match-copy'
+import { bothBack, bothGotBack } from './util/match-copy'
 
 const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
 
@@ -72,7 +72,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
         {sent ? `Goodbye sent to ${person.name}` : 'Let go kindly'}
       </Text>
       <Text accessibilityLiveRegion="polite" style={[styles.detail, !!problem && styles.problem]}>
-        {problem ?? bothBack(rule)}
+        {problem ?? (sent ? bothGotBack(rule) : bothBack(rule))}
       </Text>
       <View accessibilityRole="radiogroup" style={styles.notes}>
         {NOTES.map((text) => {

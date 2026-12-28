@@ -18,6 +18,7 @@ export const matchTerms = (rule: Rule, name: string) =>
   `You both put in $${usdc(rule.stake)}. Reply within\n${span(rule.window, Math.round)} or ${name} gets yours.`
 
 export const bothBack = (rule: Rule) => `You both get $${usdc(rule.stake)} back.`
+export const bothGotBack = (rule: Rule) => `You both got your $${usdc(rule.stake)} back.`
 
 export const repliesLine = (match: Match, rule: Rule) => {
   const left = repliesToGo(match, rule)
