@@ -33,7 +33,7 @@ const record = (fields: Record<string, xdr.ScVal>) =>
   )
 
 /** A network that keeps matches and balances in memory and answers the way the contract would. */
-const network = (set: { token?: string; issuer?: boolean; minXlm?: number } = {}) => {
+const network = (set: { token?: string; issuer?: boolean; minXlm?: number; houseReplies?: number } = {}) => {
   const world = {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
@@ -200,7 +200,13 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number } = {}
     ...(set.issuer ? { USDC_ISSUER: ISSUER } : {}),
     STAKE: String(STAKE),
   })
-  return { world, chain: createChain({ ...env, minXlm: set.minXlm ?? 0 }, server as never)! }
+  return {
+    world,
+    chain: createChain(
+      { ...env, minXlm: set.minXlm ?? 0, houseReplies: set.houseReplies ?? Infinity },
+      server as never,
+    )!,
+  }
 }
 
 const methods = (sent: Sent[]) => sent.map((s) => s.method)
@@ -262,6 +268,23 @@ test('a sweep answers where the house is on the clock, settles what ran out and 
     { method: 'reply', args: [0n, me, 3] },
     { method: 'claim', args: [2n] },
   ])
+})
+
+test('told to go quiet, a sample person stops answering and the stake still reaches who was left waiting', async () => {
+  const { chain, world } = network({ houseReplies: 1 })
+  const me = house.publicKey()
+  const soon = Math.floor(Date.now() / 1000) + 100
+  const m = { a: me, b: someone(), state: 'Open', turnA: true, deadline: soon, repliesA: 0 }
+  world.matches.push(m)
+  await chain.nudge(0)
+  expect(methods(world.sent)).toEqual(['reply'])
+  Object.assign(m, { turnA: true, repliesA: 1 })
+  await chain.nudge(0)
+  await chain.sweep()
+  expect(methods(world.sent)).toEqual(['reply'])
+  m.deadline = 1
+  await chain.sweep()
+  expect(methods(world.sent)).toEqual(['reply', 'claim'])
 })
 
 test('a person sends money out with their own approval, and only the transfer they asked for', async () => {
