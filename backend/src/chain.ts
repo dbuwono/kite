@@ -315,7 +315,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   const move = async (id: number, known?: MatchResponse) => {
     const m = known ?? (await match(id))
     const todo = house && houseMove(m, house.publicKey(), Math.floor(Date.now() / 1000))
-    if (!todo || moving.has(id)) return null
+    if (!todo || moving.has(id) || (todo === 'reply' && m.repliesA >= env.houseReplies)) return null
     moving.add(id)
     return act(id, m, todo).finally(() => moving.delete(id))
   }

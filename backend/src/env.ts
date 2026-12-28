@@ -18,6 +18,8 @@ export type Env = {
   newPeoplePerDay: number
   /** Below this much spendable XLM no match or account is started, so the open ones can still be finished. */
   minXlm: number
+  /** After this many answers in a chat a sample person goes quiet and loses the stake. */
+  houseReplies: number
   /** Where to listen. */
   host: string
   stake: bigint
@@ -57,6 +59,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     privyAppId,
     newPeoplePerDay: positive('NEW_PEOPLE_PER_DAY', source.NEW_PEOPLE_PER_DAY, 10),
     minXlm: network === 'mainnet' ? positive('MIN_XLM', source.MIN_XLM, 10) : 0,
+    houseReplies: source.HOUSE_REPLIES ? positive('HOUSE_REPLIES', source.HOUSE_REPLIES, 1) : Infinity,
     host: source.HOST || (network === 'mainnet' ? local : '0.0.0.0'),
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
