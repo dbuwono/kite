@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { plainWords, Refused, saidNo } from './words.ts'
+import { plainWords, Refused, saidNo, turnWords } from './words.ts'
 
 test("a person never reads the backend's own words", () => {
   assert.equal(
@@ -9,9 +9,13 @@ test("a person never reads the backend's own words", () => {
     'Something went wrong on our side. Please try again.',
   )
   assert.equal(
-    plainWords(new Error('the contract refused: HostError: Error(Contract, #4)')),
+    turnWords(new Error('the contract refused: HostError: Error(Contract, #4)')),
     'Time ran out on this chat.',
   )
+  // The token says #10 when an account is short, so outside a turn it must not read as an answered one.
+  const short = new Error('the contract refused: HostError: Error(Contract, #10)')
+  assert.equal(turnWords(short), 'This turn is already answered.')
+  assert.equal(plainWords(short), 'Something went wrong on our side. Please try again.')
   assert.equal(
     plainWords(new Refused('this account cannot cover a stake yet')),
     'You do not have enough money for that.',

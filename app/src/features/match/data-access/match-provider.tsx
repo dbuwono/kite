@@ -4,7 +4,7 @@ import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
 import { api } from '@/features/chain/api'
-import { plainWords, Refused, saidNo } from '@/features/chain/words'
+import { plainWords, Refused, saidNo, turnWords } from '@/features/chain/words'
 import { matchable, personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
@@ -323,7 +323,8 @@ export function MatchProvider({ children }: { children: ReactNode }) {
             return
           }
         }
-        await find(address, r)
+        // The stake is in by now. If this read fails, the regular pass finds the chat.
+        await find(address, r).catch(() => null)
       }).finally(() => {
         busy.current.joining = false
         setJoining(false)
@@ -371,7 +372,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
           configure()
             .then(({ rule: r }) => sync(address, chat, r))
             .catch(() => null)
-          return toast({ detail: plainWords(e), title: 'Your reply was not sent' })
+          return toast({ detail: turnWords(e), title: 'Your reply was not sent' })
         } finally {
           setSending((all) => all.filter((id) => id !== personId))
           refreshAccount(address).catch(() => null)
@@ -402,8 +403,12 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // Neither silence nor a no settles it: an earlier try may have landed, and the chain says so.
         const now = await api.match(chat.id).catch(() => null)
-        if (now?.state !== 'ended')
-          return saidNo(e) ? plainWords(e) : 'We could not confirm it. Check the chat before you try again.'
+        if (now?.state !== 'ended') {
+          configure()
+            .then(({ rule: r }) => sync(address, chat, r))
+            .catch(() => null)
+          return saidNo(e) ? turnWords(e) : 'We could not confirm it. Check the chat before you try again.'
+        }
       } finally {
         leaving.current.delete(chat.id)
         refreshAccount(address).catch(() => null)

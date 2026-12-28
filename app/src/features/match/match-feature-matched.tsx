@@ -33,11 +33,12 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
-  const enough = !ruleKnown || book.balance >= rule.stake
+  // While the stake goes in, the balance drops before the chat shows up.
+  const enough = joining || !ruleKnown || book.balance >= rule.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
   const stake = usdc(rule.stake)
-  const label = joining ? `Putting in your $${stake}…` : `Say hi to ${person.name} · $${stake}`
+  const label = joining ? `Putting in your $${stake}…` : `Say hi to ${person.name}${ruleKnown ? ` · $${stake}` : ''}`
 
   return (
     <View style={styles.page}>

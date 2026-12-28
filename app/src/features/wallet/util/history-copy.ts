@@ -25,12 +25,12 @@ export const entryDetail = (entry: Entry, name: string, chat?: 'open' | 'lost') 
     case 'deposit':
       return 'Added to your balance'
     case 'withdrawal':
-      return 'Sent to your wallet'
+      return 'Sent to the address you gave'
     case 'held':
       return chat === 'open' ? 'Held while you chat' : chat === 'lost' ? 'Lost: you went quiet' : 'Put in at the match'
     case 'keptGoing':
     case 'goodbye':
-      return 'Back in your balance'
+      return 'Your stake, returned'
     case 'wentQuiet':
       return `Yours back, plus ${name}'s`
   }

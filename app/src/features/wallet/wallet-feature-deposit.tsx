@@ -36,41 +36,46 @@ export function WalletFeatureDeposit() {
       <Text accessibilityRole="header" style={styles.title}>
         Add money
       </Text>
-      <View style={styles.coin}>
-        <Text style={styles.detail}>Send</Text>
-        <UiUsdc size={22} />
-        <Text style={styles.strong}>USDC</Text>
-        <Text style={styles.detail}>on</Text>
-        <UiStellar size={18} />
-        <Text style={styles.strong}>{real === false ? 'Stellar testnet' : 'Stellar'}</Text>
-      </View>
-      {real === null ? null : (
-        <Text style={styles.detail}>
-          {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
-        </Text>
-      )}
-      <View style={styles.code}>
-        <UiQr label="Your address as a QR code" size={196} value={address} />
-      </View>
-      <Text accessibilityLabel="Your Stellar address" selectable style={styles.address}>
-        {address.slice(0, 28)}
-        {'\n'}
-        {address.slice(28)}
-      </Text>
-      {real === null ? null : real ? (
-        <UiButton label="Share address" onPress={share} style={styles.action} title="Share address" />
+      {/* An address without its network invites money sent on the wrong one. */}
+      {real === null ? (
+        <Text style={styles.detail}>One moment…</Text>
       ) : (
         <>
-          <UiButton
-            disabled={adding}
-            label={`Get ${gift} of test money`}
-            onPress={() => addTestMoney(() => open.current && router.back())}
-            style={styles.action}
-            title={adding ? 'Adding…' : `Get ${gift} of test money`}
-          />
-          <View style={styles.second}>
-            <UiQuietButton onPress={share} title="Share address" />
+          <View style={styles.coin}>
+            <Text style={styles.detail}>Send</Text>
+            <UiUsdc size={22} />
+            <Text style={styles.strong}>USDC</Text>
+            <Text style={styles.detail}>on</Text>
+            <UiStellar size={18} />
+            <Text style={styles.strong}>{real ? 'Stellar' : 'Stellar testnet'}</Text>
           </View>
+          <Text style={styles.detail}>
+            {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
+          </Text>
+          <View style={styles.code}>
+            <UiQr label="Your address as a QR code" size={196} value={address} />
+          </View>
+          <Text accessibilityLabel="Your Stellar address" selectable style={styles.address}>
+            {address.slice(0, 28)}
+            {'\n'}
+            {address.slice(28)}
+          </Text>
+          {real ? (
+            <UiButton label="Share address" onPress={share} style={styles.action} title="Share address" />
+          ) : (
+            <>
+              <UiButton
+                disabled={adding}
+                label={`Get ${gift} of test money`}
+                onPress={() => addTestMoney(() => open.current && router.back())}
+                style={styles.action}
+                title={adding ? 'Adding…' : `Get ${gift} of test money`}
+              />
+              <View style={styles.second}>
+                <UiQuietButton onPress={share} title="Share address" />
+              </View>
+            </>
+          )}
         </>
       )}
     </View>

@@ -12,10 +12,6 @@ const KNOWN: [part: string, said: string][] = [
   ['cannot hold USDC', 'That wallet cannot receive USDC yet. Check the address.'],
   ['transfer was refused', 'That address cannot receive this money. Check it and try again.'],
   ['already on the way', 'Still working on your last match. Give it a moment.'],
-  ['Contract, #4)', 'Time ran out on this chat.'],
-  ['Contract, #3)', 'This turn is already answered.'],
-  ['Contract, #10)', 'This turn is already answered.'],
-  ['Contract, #2)', 'This chat is already closed.'],
   ['already has test money', 'You already have your test money.'],
   ['test money has run out', 'The test money has run out for now.'],
 ]
@@ -27,3 +23,16 @@ export const plainWords = (e: unknown) => {
 
 /** True when the backend said no, so nothing was sent. Anything else may still have gone through. */
 export const saidNo = (e: unknown) => e instanceof Refused
+
+const TURN: [part: string, said: string][] = [
+  ['Contract, #2)', 'This chat is already closed.'],
+  ['Contract, #3)', 'This turn is already answered.'],
+  ['Contract, #4)', 'Time ran out on this chat.'],
+  ['Contract, #10)', 'This turn is already answered.'],
+]
+
+/** For a reply or a goodbye only: where money moves in, the token's own errors use the same numbers. */
+export const turnWords = (e: unknown) => {
+  const raw = e instanceof Error ? e.message : String(e)
+  return TURN.find(([part]) => raw.includes(part))?.[1] ?? plainWords(e)
+}

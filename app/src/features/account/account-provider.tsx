@@ -3,6 +3,7 @@ import { useCreateWallet, useSignRawHash } from '@privy-io/expo/extended-chains'
 import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 
 import { api, Refused } from '@/features/chain/api'
+import { plainWords } from '@/features/chain/words'
 
 type Store = {
   /** False while the saved session is still being read. */
@@ -49,7 +50,7 @@ function StandIn({ children }: { children: ReactNode }) {
       .then(({ address }) => setUp(address, (_, payload) => sign(payload)))
       .then(
         (address) => setMade({ address }),
-        (e) => setMade({ problem: e instanceof Error ? e.message : String(e) }),
+        (e) => setMade({ problem: plainWords(e) }),
       )
   }, [attempt])
   const store: Store = {
@@ -89,7 +90,7 @@ function Account({ children }: { children: ReactNode }) {
       setUp(stellarOf(user) ?? (await createWallet({ chainType: 'stellar' })).wallet.address, sign)
     prepare().then(
       (who) => live && setMade({ userId, address: who }),
-      (e) => live && setMade({ userId, problem: e instanceof Error ? e.message : String(e) }),
+      (e) => live && setMade({ userId, problem: plainWords(e) }),
     )
     return () => {
       live = false
