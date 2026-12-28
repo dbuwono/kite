@@ -60,7 +60,7 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   )
   app.get('/matches/:id', async (c) => (chain ? c.json(await chain.match(count(c.req.param('id')))) : c.json(off, 503)))
 
-  // ponytail: like the calls below, open to anyone. The house only risks its own test money.
+  // ponytail: like the calls below, open to anyone. The house only risks what it was given to hold.
   app.post('/house/:step', async (c) => {
     if (!chain) return c.json(off, 503)
     const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>

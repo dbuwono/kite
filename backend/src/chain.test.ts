@@ -194,7 +194,7 @@ test('without a house the sample people and test money are refused before anythi
   expect(touched).toEqual([])
 })
 
-test('the house runs on testnet only', () => {
+test('the house hands out no money on mainnet', async () => {
   const env = loadEnv({
     STELLAR_NETWORK: 'mainnet',
     STELLAR_RPC_URL: 'https://rpc.example',
@@ -202,7 +202,7 @@ test('the house runs on testnet only', () => {
     FEE_PAYER_SECRET: payer.secret(),
     HOUSE_SECRET: Keypair.random().secret(),
   })
-  expect(() => createChain(env)).toThrow('testnet only')
+  await expect(createChain(env)!.faucet(person)).rejects.toThrow('no test money on mainnet')
 })
 
 test('the house signs only the exact call it asked for', () => {
