@@ -81,6 +81,7 @@ function Screens() {
         <Stack.Screen name="matched/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="goodbye/[id]" options={sheet()} />
         <Stack.Screen name="withdraw" options={sheet()} />
+        <Stack.Screen name="deposit" options={sheet()} />
       </Stack.Protected>
       <Stack.Protected guard={!!address}>
         <Stack.Screen name="card" />

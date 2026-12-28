@@ -1,4 +1,4 @@
-import { payout, type Rule } from '@kite/sdk'
+import type { Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { usdc, YOU, type Chat } from '@/features/match/util/match-book'
@@ -24,7 +24,8 @@ export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Prop
   const yourTurn = open && chat.match.turn === YOU
   const line = preview(chat, person.name)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
-  const back = usdc(payout(chat.match, rule)[YOU])
+  const won = chat.match.state === 'forfeited' && !lost
+  const stake = usdc(rule.stake)
   const status = open
     ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
     : closedLine(chat.match, rule, person.name)
@@ -45,8 +46,17 @@ export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Prop
         </Text>
       </View>
       <View style={styles.side}>
-        <Text maxFontSizeMultiplier={1.4} style={[styles.amount, yourTurn && styles.amountTurn]}>
-          {open ? timeLeftShort(chat.match, now) : lost ? `−$${usdc(rule.stake)}` : `+$${back}`}
+        <Text
+          maxFontSizeMultiplier={1.4}
+          style={[
+            styles.amount,
+            yourTurn && styles.amountTurn,
+            won && styles.amountWon,
+            !open && !lost && !won && styles.amountBack,
+          ]}
+        >
+          {/* Your own money coming back is not a gain, so only a stake you won carries a plus. */}
+          {open ? timeLeftShort(chat.match, now) : lost ? `−$${stake}` : won ? `+$${stake}` : `$${stake} back`}
         </Text>
         {yourTurn ? <View style={styles.dot} /> : null}
       </View>
@@ -56,7 +66,9 @@ export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Prop
 
 const styles = StyleSheet.create({
   amount: { color: color.ink, fontFamily: font.number, fontSize: 17 },
+  amountBack: { color: color.muted },
   amountTurn: { color: color.red },
+  amountWon: { color: color.green },
   divider: { borderBottomColor: color.panelPressed, borderBottomWidth: 1 },
   dot: { backgroundColor: color.red, borderRadius: 5, height: 10, width: 10 },
   line: { color: color.muted, fontFamily: font.body, fontSize: 16, lineHeight: 21 },

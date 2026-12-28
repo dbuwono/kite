@@ -148,7 +148,7 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
         ]}
         accessibilityElementsHidden={!front}
         accessibilityHint="Swipe right to like, left to pass"
-        accessibilityLabel={`${person.name}, ${person.age}. ${person.distance}. ${person.bio} Replies to ${person.replyRate}. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
+        accessibilityLabel={`${person.name}, ${person.age}. ${person.distance}. ${person.bio} Replies ${person.replyRate} of the time. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
         accessible
         importantForAccessibility={front ? 'yes' : 'no-hide-descendants'}
         onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
@@ -167,7 +167,7 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
         </Svg>
         <View style={[styles.chip, styles.rate]}>
           <UiKite size={20} />
-          <Text style={styles.chipText}>Replies to {person.replyRate}</Text>
+          <Text style={styles.chipText}>Replies {person.replyRate} of the time</Text>
         </View>
         <View style={[styles.about, teaching && styles.away]}>
           <View style={styles.chip}>

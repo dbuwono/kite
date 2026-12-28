@@ -16,7 +16,11 @@ import { useMatches } from './data-access/match-provider'
 import { chatWith, YOU } from './util/match-book'
 import { bothBack, bothGotBack } from './util/match-copy'
 
-const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
+const NOTES = [
+  'No spark for me, but take care!',
+  'I met someone. Thank you, truly.',
+  'I need a break from dating. Take care!',
+]
 
 /** The sheet is only as tall as this content. */
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
@@ -125,7 +129,7 @@ const styles = StyleSheet.create({
   noteTextChosen: { color: color.white },
   notes: { gap: 10, marginTop: 20 },
   portrait: { alignSelf: 'center' },
-  problem: { color: color.red },
+  problem: { color: color.redShade },
   send: { marginTop: 22 },
   sheet: { paddingHorizontal: 24, paddingTop: 36 },
   title: {

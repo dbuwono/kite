@@ -1,0 +1,25 @@
+/** The backend understood the request and said no, so nothing was sent. */
+export class Refused extends Error {}
+
+const SORRY = 'Something went wrong on our side. Please try again.'
+
+// The backend speaks to developers. Only what is listed here reaches a person, in words of their own.
+const KNOWN: [part: string, said: string][] = [
+  ['could not be reached', 'No connection. Check your internet and try again.'],
+  ['busy', 'Kite is busy right now. Try again in a moment.'],
+  ['cannot cover a stake', 'You do not have enough money for that.'],
+  ['more than this account holds', 'You do not have enough money for that.'],
+  ['cannot hold USDC', 'That wallet cannot receive USDC yet. Check the address.'],
+  ['transfer was refused', 'That address cannot receive this money. Check it and try again.'],
+  ['already on the way', 'Still working on your last match. Give it a moment.'],
+  ['already has test money', 'You already have your test money.'],
+  ['test money has run out', 'The test money has run out for now.'],
+]
+
+export const plainWords = (e: unknown) => {
+  const raw = e instanceof Error ? e.message : String(e)
+  return KNOWN.find(([part]) => raw.includes(part))?.[1] ?? SORRY
+}
+
+/** True when the backend said no, so nothing was sent. Anything else may still have gone through. */
+export const saidNo = (e: unknown) => e instanceof Refused

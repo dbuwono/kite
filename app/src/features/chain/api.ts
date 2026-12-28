@@ -11,12 +11,13 @@ import type {
   SubmitResponse,
 } from '@kite/sdk'
 
+import { Refused } from './words'
+
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787'
 // The phone signs what the backend hands it, so outside development nobody may sit in between.
 if (!__DEV__ && !BASE.startsWith('https://')) throw new Error('EXPO_PUBLIC_API_URL must be https in a release build')
 
-/** The backend understood the request and said no. Its words are safe to show. */
-export class Refused extends Error {}
+export { Refused }
 
 // A call that sends a transaction waits for it to land, so this is long; without it a dead backend hangs the app.
 const PATIENCE_MS = 90_000
