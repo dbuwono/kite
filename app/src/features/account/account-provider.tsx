@@ -2,7 +2,7 @@ import { PrivyProvider, usePrivy } from '@privy-io/expo'
 import { useCreateWallet, useSignRawHash } from '@privy-io/expo/extended-chains'
 import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 
-import { api, Refused } from '@/features/chain/api'
+import { api, Refused, signCallsWith } from '@/features/chain/api'
 import { plainWords } from '@/features/chain/words'
 
 type Store = {
@@ -69,7 +69,7 @@ function StandIn({ children }: { children: ReactNode }) {
 }
 
 function Account({ children }: { children: ReactNode }) {
-  const { isReady, logout, user } = usePrivy()
+  const { getAccessToken, isReady, logout, user } = usePrivy()
   const { createWallet } = useCreateWallet()
   const { signRawHash } = useSignRawHash()
   // Kept with the person it belongs to, so nothing of the last person shows after a change of account.
@@ -84,6 +84,7 @@ function Account({ children }: { children: ReactNode }) {
     if (!user) return
     const userId = user.id
     let live = true
+    signCallsWith(getAccessToken)
     const sign = async (who: string, payload: string) =>
       (await signRawHash({ address: who, chainType: 'stellar', hash: `0x${payload}` })).signature.slice(2)
     const prepare = async () =>

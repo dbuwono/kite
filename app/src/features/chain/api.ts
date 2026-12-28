@@ -22,19 +22,27 @@ export { Refused }
 // A call that sends a transaction waits for it to land, so this is long; without it a dead backend hangs the app.
 const PATIENCE_MS = 90_000
 
+// Set by the account once someone is signed in; the backend asks for it on every call that spends.
+let token: () => Promise<string | null> = async () => null
+export const signCallsWith = (get: typeof token) => {
+  token = get
+}
+
 const ask = async <T>(path: string, body?: unknown): Promise<T> => {
   const stop = new AbortController()
   // Runs until the body is read: an answer that stalls after its headers would otherwise never end.
   const timer = setTimeout(() => stop.abort(), PATIENCE_MS)
   try {
+    const mine = await token().catch(() => null)
     const res = await fetch(`${BASE}${path}`, {
+      headers: mine ? { authorization: `Bearer ${mine}` } : {},
       signal: stop.signal,
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     }).catch(() => Promise.reject(new Error('Kite could not be reached, check your connection')))
     const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
     if (res.ok && answer) return answer
     const words = answer?.error ?? `the backend answered ${res.status}`
-    throw res.status === 400 ? new Refused(words) : new Error(words)
+    throw [400, 401, 429].includes(res.status) ? new Refused(words) : new Error(words)
   } finally {
     clearTimeout(timer)
   }

@@ -88,13 +88,13 @@ sequenceDiagram
 
 ## What is real, and what is a stand-in
 
-| Part             | State                                                                                                                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed.                     |
-| `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                                                  |
-| `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Off until `FEE_PAYER_SECRET` is set. No sign-in and no rate limit yet. |
-| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.                      |
-| `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                                |
+| Part             | State                                                                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed. |
+| `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                              |
+| `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Off until `FEE_PAYER_SECRET` is set.               |
+| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.  |
+| `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                            |
 
 The contract on Stellar testnet: `CBYSGLDYCUVKYI7FKL5QWXMPJY73CL6IGE47MWZQFS2DU7OKBMOFMAXE`.
 
@@ -149,6 +149,7 @@ cd landing && npm run dev                            # http://localhost:3000
 - The app has native modules, so it needs its own build (`npm run android` or `npm run ios`) and does not run in Expo Go.
 - `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
 - The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are testnet accounts you fund yourself, and the house also needs a trustline to the stake token and a balance of it.
+- To host the backend, build `backend/Dockerfile` from the root of the repository and pass the names in `backend/.env.example` as environment variables. With `PRIVY_APP_ID` set, every route but `/health` and `/config` asks for a Privy sign-in and limits each person. A mainnet backend refuses to start without it once it listens beyond its own computer. The limits are counted in memory, so run one copy.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
 `npm run check` at the root runs every check.

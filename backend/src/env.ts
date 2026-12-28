@@ -8,10 +8,16 @@ export type Env = {
   usdcIssuer: string | null
   /** Pays the network fee for every call. Without it the chain routes are off. */
   feePayerSecret: string | null
-  /** Plays the sample people and hands out test money. Without it those routes are off. */
+  /** Plays the sample people and, on testnet, hands out test money. Without it those routes are off. */
   houseSecret: string | null
   /** A stand-in for a person's wallet, so the app can be driven by a script. Testnet only. */
   testAccountSecret: string | null
+  /** The Privy app people sign in with. With it, every route that reads or spends asks for a sign-in. */
+  privyAppId: string | null
+  /** New accounts a day, for everyone together. */
+  newPeoplePerDay: number
+  /** Where to listen. */
+  host: string
   stake: bigint
   windowSeconds: number
   goal: number
@@ -31,6 +37,11 @@ const testnetRpc = (network: string) => {
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env => {
   const network = source.STELLAR_NETWORK || 'testnet'
   if (network !== 'testnet' && network !== 'mainnet') throw new Error('STELLAR_NETWORK must be testnet or mainnet')
+  const privyAppId = source.PRIVY_APP_ID || null
+  const local = '127.0.0.1'
+  // Without a sign-in anyone who can reach the routes can spend the money behind them.
+  if (network === 'mainnet' && !privyAppId && source.HOST && source.HOST !== local)
+    throw new Error('PRIVY_APP_ID must be set before a mainnet backend listens beyond this computer')
   return {
     port: positive('PORT', source.PORT, 8787),
     network,
@@ -41,6 +52,9 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     feePayerSecret: source.FEE_PAYER_SECRET || null,
     houseSecret: source.HOUSE_SECRET || null,
     testAccountSecret: source.TEST_ACCOUNT_SECRET || null,
+    privyAppId,
+    newPeoplePerDay: positive('NEW_PEOPLE_PER_DAY', source.NEW_PEOPLE_PER_DAY, 20),
+    host: source.HOST || (network === 'mainnet' ? local : '0.0.0.0'),
     stake: BigInt(positive('STAKE', source.STAKE, 20_000_000)),
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
     goal: positive('GOAL', source.GOAL, 10),
