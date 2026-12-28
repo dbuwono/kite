@@ -1,5 +1,5 @@
 import { useLoginWithEmail, useLoginWithOAuth } from '@privy-io/expo'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { color, font, screenTitle } from '@/ui/theme'
@@ -22,12 +22,25 @@ export function AccountFeatureLogin() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Return and the button can both arrive before the screen has redrawn.
+  const running = useRef(false)
   const run = (job: () => Promise<unknown>) => {
+    if (running.current) return
+    running.current = true
     setBusy(true)
     setError(null)
     job()
       .catch((e) => setError(words(e)))
-      .finally(() => setBusy(false))
+      .finally(() => {
+        running.current = false
+        setBusy(false)
+      })
+  }
+
+  const restart = () => {
+    setSent(false)
+    setCode('')
+    setError(null)
   }
 
   if (signedIn)
@@ -37,7 +50,13 @@ export function AccountFeatureLogin() {
           problem ? (
             <View style={styles.actions}>
               <UiButton label="Try again" onPress={retry} title="Try again" />
-              <UiQuietButton onPress={logout} title="Use another account" />
+              <UiQuietButton
+                onPress={() => {
+                  restart()
+                  void logout()
+                }}
+                title="Use another account"
+              />
             </View>
           ) : null
         }
@@ -54,17 +73,11 @@ export function AccountFeatureLogin() {
     )
 
   const send = () => {
-    if (!busy && email.includes('@')) run(async () => setSent((await sendCode({ email })).success))
+    if (email.includes('@')) run(async () => setSent((await sendCode({ email })).success))
   }
   const enter = () => {
-    if (!busy && code.length === 6) run(() => loginWithCode({ code, email }))
+    if (code.length === 6) run(() => loginWithCode({ code, email }))
   }
-  const restart = () => {
-    setSent(false)
-    setCode('')
-    setError(null)
-  }
-
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.page}>
       <UiScreen
@@ -73,14 +86,14 @@ export function AccountFeatureLogin() {
             {sent ? (
               <UiButton
                 disabled={busy || code.length < 6}
-                label="Sign in"
+                label={busy ? 'Signing in' : 'Sign in'}
                 onPress={enter}
                 title={busy ? 'Signing in…' : 'Sign in'}
               />
             ) : (
               <UiButton
                 disabled={busy || !email.includes('@')}
-                label="Email me a code"
+                label={busy ? 'One moment' : 'Email me a code'}
                 onPress={send}
                 title={busy ? 'One moment…' : 'Email me a code'}
               />
@@ -126,8 +139,7 @@ export function AccountFeatureLogin() {
               autoFocus
               cursorColor={color.red}
               keyboardType="number-pad"
-              maxLength={6}
-              onChangeText={setCode}
+              onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
               onSubmitEditing={enter}
               placeholder="6-digit code"
               placeholderTextColor={color.hint}
@@ -136,7 +148,9 @@ export function AccountFeatureLogin() {
               value={code}
             />
           ) : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Text accessibilityLiveRegion="polite" style={styles.error}>
+            {error}
+          </Text>
         </View>
       </UiScreen>
     </KeyboardAvoidingView>
