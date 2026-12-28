@@ -12,6 +12,10 @@ const KNOWN: [part: string, said: string][] = [
   ['cannot hold USDC', 'That wallet cannot receive USDC yet. Check the address.'],
   ['transfer was refused', 'That address cannot receive this money. Check it and try again.'],
   ['already on the way', 'Still working on your last match. Give it a moment.'],
+  ['Contract, #4)', 'Time ran out on this chat.'],
+  ['Contract, #3)', 'This turn is already answered.'],
+  ['Contract, #10)', 'This turn is already answered.'],
+  ['Contract, #2)', 'This chat is already closed.'],
   ['already has test money', 'You already have your test money.'],
   ['test money has run out', 'The test money has run out for now.'],
 ]

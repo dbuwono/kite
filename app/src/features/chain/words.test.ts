@@ -5,8 +5,12 @@ import { plainWords, Refused, saidNo } from './words.ts'
 
 test("a person never reads the backend's own words", () => {
   assert.equal(
-    plainWords(new Error('the contract refused: HostError: Error(Contract, #4)')),
+    plainWords(new Error('the contract refused: HostError: Error(Contract, #7)')),
     'Something went wrong on our side. Please try again.',
+  )
+  assert.equal(
+    plainWords(new Error('the contract refused: HostError: Error(Contract, #4)')),
+    'Time ran out on this chat.',
   )
   assert.equal(
     plainWords(new Refused('this account cannot cover a stake yet')),

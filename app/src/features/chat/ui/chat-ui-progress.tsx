@@ -26,6 +26,9 @@ type Props = {
   urgent?: boolean
 }
 
+// The tooltip opens below the status line, which must stay readable.
+const STATUS = 40
+
 export function ChatUiProgress({ blur, person, progress, status, tip, urgent }: Props) {
   const me = useMe()
   const [open, setOpen] = useState(true)
@@ -71,7 +74,7 @@ export function ChatUiProgress({ blur, person, progress, status, tip, urgent }: 
               <UiKite size={KITE} />
             </View>
             {open && tip ? (
-              <UiTooltip detail={tip.detail} room={width} title={tip.title} x={x} y={y + KITE / 2 + 6} />
+              <UiTooltip detail={tip.detail} room={width} title={tip.title} x={x} y={y + KITE / 2 + STATUS} />
             ) : null}
           </>
         ) : null}

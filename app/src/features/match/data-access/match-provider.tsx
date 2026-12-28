@@ -4,7 +4,7 @@ import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
 import { api } from '@/features/chain/api'
-import { plainWords, saidNo } from '@/features/chain/words'
+import { plainWords, Refused, saidNo } from '@/features/chain/words'
 import { matchable, personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
@@ -59,8 +59,8 @@ type Store = {
   addTestMoney: (done: () => void) => void
   /** True while that money is on its way. */
   adding: boolean
-  /** True when the money is real. */
-  real: boolean
+  /** True when the money is real, and null until the backend has said which network this is. */
+  real: boolean | null
   /** Sends money to another account. Resolves to what went wrong, or null once it is on the chain. */
   withdraw: (to: string, amount: bigint) => Promise<string | null>
 }
@@ -261,8 +261,14 @@ export function MatchProvider({ children }: { children: ReactNode }) {
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {
-    const { entry, payload, validUntil } = await api.prepare(call)
-    return api.submit({ ...call, entry, validUntil, signature: await sign(payload) })
+    // Until it is submitted nothing has left the phone, so a failure up to here is a plain no.
+    const ready = await api
+      .prepare(call)
+      .then(async (made) => ({ ...made, signature: await sign(made.payload) }))
+      .catch((e) => {
+        throw new Refused(e instanceof Error ? e.message : String(e))
+      })
+    return api.submit({ ...call, entry: ready.entry, validUntil: ready.validUntil, signature: ready.signature })
   }
 
   const run = (job: () => Promise<unknown>) =>
@@ -279,7 +285,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     book,
     rule,
     ruleKnown: setup !== null,
-    real: setup?.real ?? false,
+    real: setup?.real ?? null,
     now,
     joining,
     adding,
@@ -302,7 +308,21 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         note({ personId, id })
         const found = await api.match(id)
         if (found.b !== address) throw new Error('that match is not yours')
-        if (found.state === 'waiting') await act({ method: 'join', who: address, id })
+        if (found.state === 'waiting') {
+          try {
+            await act({ method: 'join', who: address, id })
+          } catch (e) {
+            if (saidNo(e)) throw e
+            // No answer is not a no: the stake may be in, and the chain says so.
+            await find(address, r).catch(() => null)
+            if (!chatWith(live.current.book, personId))
+              toast({
+                detail: 'Your chat shows up in Chats if it went through.',
+                title: 'We could not confirm your match',
+              })
+            return
+          }
+        }
         await find(address, r)
       }).finally(() => {
         busy.current.joining = false
@@ -347,6 +367,10 @@ export function MatchProvider({ children }: { children: ReactNode }) {
             }),
           }))
           refused(said)
+          // A no often means the chat moved on without this phone seeing it.
+          configure()
+            .then(({ rule: r }) => sync(address, chat, r))
+            .catch(() => null)
           return toast({ detail: plainWords(e), title: 'Your reply was not sent' })
         } finally {
           setSending((all) => all.filter((id) => id !== personId))
@@ -376,10 +400,10 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       try {
         await act({ method: 'goodbye', who: address, id: chat.id })
       } catch (e) {
-        if (saidNo(e)) return plainWords(e)
-        // No answer is not a no: the chain says whether it landed.
+        // Neither silence nor a no settles it: an earlier try may have landed, and the chain says so.
         const now = await api.match(chat.id).catch(() => null)
-        if (now?.state !== 'ended') return 'We could not confirm it. Check the chat before you try again.'
+        if (now?.state !== 'ended')
+          return saidNo(e) ? plainWords(e) : 'We could not confirm it. Check the chat before you try again.'
       } finally {
         leaving.current.delete(chat.id)
         refreshAccount(address).catch(() => null)

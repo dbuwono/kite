@@ -1,4 +1,5 @@
 import { Redirect, useRouter } from 'expo-router'
+import { useEffect, useRef } from 'react'
 import { Platform, Share, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -16,7 +17,14 @@ export function WalletFeatureDeposit() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { address } = useAccount()
-  const { adding, addTestMoney, real, rule, ruleKnown } = useMatches()
+  const { adding, addTestMoney, real, rule } = useMatches()
+  const open = useRef(true)
+  useEffect(
+    () => () => {
+      open.current = false
+    },
+    [],
+  )
   if (!address) return <Redirect href="/you" />
 
   const share = () => void Share.share({ message: address })
@@ -34,11 +42,13 @@ export function WalletFeatureDeposit() {
         <Text style={styles.strong}>USDC</Text>
         <Text style={styles.detail}>on</Text>
         <UiStellar size={18} />
-        <Text style={styles.strong}>{real ? 'Stellar' : 'Stellar testnet'}</Text>
+        <Text style={styles.strong}>{real === false ? 'Stellar testnet' : 'Stellar'}</Text>
       </View>
-      <Text style={styles.detail}>
-        {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
-      </Text>
+      {real === null ? null : (
+        <Text style={styles.detail}>
+          {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
+        </Text>
+      )}
       <View style={styles.code}>
         <UiQr label="Your address as a QR code" size={196} value={address} />
       </View>
@@ -47,14 +57,14 @@ export function WalletFeatureDeposit() {
         {'\n'}
         {address.slice(28)}
       </Text>
-      {real || !ruleKnown ? (
+      {real === null ? null : real ? (
         <UiButton label="Share address" onPress={share} style={styles.action} title="Share address" />
       ) : (
         <>
           <UiButton
             disabled={adding}
             label={`Get ${gift} of test money`}
-            onPress={() => addTestMoney(() => router.back())}
+            onPress={() => addTestMoney(() => open.current && router.back())}
             style={styles.action}
             title={adding ? 'Adding…' : `Get ${gift} of test money`}
           />

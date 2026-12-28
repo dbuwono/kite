@@ -81,13 +81,15 @@ export function WalletFeatureYou() {
       <UiTextButton onPress={() => void logout()} title="Sign out" />
       <View style={styles.network}>
         <UiStellar size={16} tint={color.muted} />
-        <Text style={styles.networkText}>{real ? 'Runs on Stellar' : 'Runs on Stellar testnet'}</Text>
+        <Text style={styles.networkText}>{real === false ? 'Runs on Stellar testnet' : 'Runs on Stellar'}</Text>
       </View>
-      <Text style={styles.notice}>
-        {real
-          ? 'The people here are sample people. The money is real USDC.'
-          : 'The people here are sample people and the money is test money.'}
-      </Text>
+      {real === null ? null : (
+        <Text style={styles.notice}>
+          {real
+            ? 'The people here are sample people. The money is real USDC.'
+            : 'The people here are sample people and the money is test money.'}
+        </Text>
+      )}
     </ScrollView>
   )
 }
