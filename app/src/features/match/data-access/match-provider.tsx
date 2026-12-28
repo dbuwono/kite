@@ -40,8 +40,8 @@ type Store = {
   joinMatch: (personId: string) => void
   /** False when nothing was sent, so the screen keeps what was typed. */
   say: (personId: string, text: string) => boolean
-  /** `sent` runs once the goodbye is on the chain. */
-  goodbye: (personId: string, text: string, sent: () => void) => void
+  /** Resolves to what went wrong, or null once the goodbye is on the chain. */
+  goodbye: (personId: string, text: string) => Promise<string | null>
   /** Test money, while the app runs on a test network. */
   deposit: () => void
   /** Sends money to another account. Resolves to what went wrong, or null once it is on the chain. */
@@ -321,18 +321,25 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       }).finally(() => replying.current.delete(personId))
       return true
     },
-    goodbye: (personId, text, sent) => {
+    goodbye: async (personId, text) => {
       const chat = chatWith(book, personId)
-      if (!address || !chat) return
-      run(async () => {
+      if (!address || !chat) return 'This chat is no longer open'
+      try {
         await act({ method: 'goodbye', who: address, id: chat.id })
-        sent()
-        change((b) => ({
-          ...b,
-          chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
-        }))
-        await sync(address, chat, (await configure()).rule)
-      })
+      } catch (e) {
+        return words(e)
+      } finally {
+        refreshAccount(address).catch(() => null)
+      }
+      change((b) => ({
+        ...b,
+        chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
+      }))
+      // The goodbye is on the chain by now; a slow read of the closed match must not hold the screen.
+      configure()
+        .then(({ rule: r }) => sync(address, chat, r))
+        .catch(() => null)
+      return null
     },
     deposit: () => {
       if (!address || busy.current.adding) return
