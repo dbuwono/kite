@@ -11,6 +11,7 @@ import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiTextButton } from '@/ui/ui-text-button'
+import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { WalletUiBlind } from './ui/wallet-ui-blind'
@@ -30,69 +31,71 @@ export function WalletFeatureYou() {
   const open = (personId: string) => router.push({ pathname: '/chat/[id]', params: { id: personId } })
 
   return (
-    <ScrollView
-      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
-      showsVerticalScrollIndicator={false}
-      style={styles.screen}
-    >
-      <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
-        You
-      </Text>
-      <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
-      <WalletUiCard
-        amount={formatUsdc(book.balance)}
-        onDeposit={() => router.push('/deposit')}
-        onWithdraw={() => router.push('/withdraw')}
-      />
-      <WalletUiBlind on={blind} onChange={setBlind} />
-      {book.history.length ? (
-        <View style={styles.history}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Activity
-          </Text>
-          {book.history.map((entry, index) => {
-            const personId = 'personId' in entry ? entry.personId : undefined
-            const name = (personId && personOf(personId)?.name) || 'someone'
-            const match = personId ? chatWith(book, personId)?.match : undefined
-            const lost = match?.state === 'forfeited' && match.turn === YOU
-            const person = personId ? personOf(personId) : undefined
-            return (
-              <WalletUiEntry
-                amount={signed(entry.amount)}
-                came={entry.amount > 0n}
-                detail={entryDetail(entry, name, match?.state === 'open' ? 'open' : lost ? 'lost' : undefined)}
-                face={
-                  person && personId ? (
-                    <UiAvatar blur={blurOf(personId)} focus={person.focus} size={FACE} source={person.photo} />
-                  ) : (
-                    <UiUsdc size={FACE} />
-                  )
-                }
-                // New ones come in at the top, so count from the end.
-                key={book.history.length - index}
-                last={index === book.history.length - 1}
-                onPress={personId ? () => open(personId) : undefined}
-                title={entryTitle(entry, name)}
-              />
-            )
-          })}
-        </View>
-      ) : null}
-      <UiTextButton onPress={() => void logout()} title="Sign out" />
-      {real === null ? null : (
-        <View style={styles.network}>
-          <UiStellar size={16} tint={color.muted} />
-          <Text style={styles.networkText}>{real ? 'Runs on Stellar' : 'Runs on Stellar testnet'}</Text>
-        </View>
-      )}
-      {real === null ? null : (
-        <Text style={styles.notice}>
-          {real
-            ? 'The people here are sample people. The money is real USDC.'
-            : 'The people here are sample people and the money is test money.'}
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
+          You
         </Text>
-      )}
-    </ScrollView>
+        <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
+        <WalletUiCard
+          amount={formatUsdc(book.balance)}
+          onDeposit={() => router.push('/deposit')}
+          onWithdraw={() => router.push('/withdraw')}
+        />
+        <WalletUiBlind on={blind} onChange={setBlind} />
+        {book.history.length ? (
+          <View style={styles.history}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              Activity
+            </Text>
+            {book.history.map((entry, index) => {
+              const personId = 'personId' in entry ? entry.personId : undefined
+              const name = (personId && personOf(personId)?.name) || 'someone'
+              const match = personId ? chatWith(book, personId)?.match : undefined
+              const lost = match?.state === 'forfeited' && match.turn === YOU
+              const person = personId ? personOf(personId) : undefined
+              return (
+                <WalletUiEntry
+                  amount={signed(entry.amount)}
+                  came={entry.amount > 0n}
+                  detail={entryDetail(entry, name, match?.state === 'open' ? 'open' : lost ? 'lost' : undefined)}
+                  face={
+                    person && personId ? (
+                      <UiAvatar blur={blurOf(personId)} focus={person.focus} size={FACE} source={person.photo} />
+                    ) : (
+                      <UiUsdc size={FACE} />
+                    )
+                  }
+                  // New ones come in at the top, so count from the end.
+                  key={book.history.length - index}
+                  last={index === book.history.length - 1}
+                  onPress={personId ? () => open(personId) : undefined}
+                  title={entryTitle(entry, name)}
+                />
+              )
+            })}
+          </View>
+        ) : null}
+        <UiTextButton onPress={() => void logout()} title="Sign out" />
+        {real === null ? null : (
+          <View style={styles.network}>
+            <UiStellar size={16} tint={color.muted} />
+            <Text style={styles.networkText}>{real ? 'Runs on Stellar' : 'Runs on Stellar testnet'}</Text>
+          </View>
+        )}
+        {real === null ? null : (
+          <Text style={styles.notice}>
+            {real
+              ? 'The people here are sample people. The money is real USDC.'
+              : 'The people here are sample people and the money is test money.'}
+          </Text>
+        )}
+      </ScrollView>
+      <UiStatusCover />
+    </View>
   )
 }
 

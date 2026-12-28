@@ -20,5 +20,5 @@ export function UiTextButton({ label, onPress, title }: { label?: string; onPres
 const styles = StyleSheet.create({
   button: { justifyContent: 'center', minHeight: 46 },
   pressed: { opacity: 0.5 },
-  title: { color: color.red, fontFamily: font.bold, fontSize: 18 },
+  title: { color: color.redShade, fontFamily: font.bold, fontSize: 18 },
 })

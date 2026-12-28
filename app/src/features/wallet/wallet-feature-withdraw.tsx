@@ -49,7 +49,11 @@ export function WalletFeatureWithdraw() {
     toast({ detail: `$${formatUsdc(amount)} left your balance`, title: 'Withdrawal sent' })
   }
 
-  const note = problem ?? (tooMuch ? `You have $${formatUsdc(book.balance)}` : `$${formatUsdc(book.balance)} available`)
+  const odd = to.length > 0 && !ACCOUNT.test(to)
+  const have = formatUsdc(book.balance)
+  const note =
+    problem ??
+    (tooMuch ? `You have $${have}` : odd ? 'An address starts with G and has 56 characters' : `$${have} available`)
 
   return (
     // The iOS sheet already keeps clear of the bottom of the screen.
@@ -66,7 +70,9 @@ export function WalletFeatureWithdraw() {
         autoCorrect={false}
         cursorColor={color.red}
         editable={!sending}
-        onChangeText={(text) => setTo(text.trim().toUpperCase())}
+        // Two lines, so the whole address can be checked before the money goes.
+        multiline
+        onChangeText={(text) => setTo(text.replace(/\s/g, '').toUpperCase())}
         placeholder="Stellar address, starts with G"
         placeholderTextColor={color.hint}
         selectionColor={color.red}
@@ -113,7 +119,7 @@ export function WalletFeatureWithdraw() {
 }
 
 const styles = StyleSheet.create({
-  address: { fontSize: 15, marginTop: 20 },
+  address: { fontSize: 15, marginTop: 20, minHeight: 72, paddingVertical: 14 },
   all: { bottom: 0, justifyContent: 'center', paddingHorizontal: 18, position: 'absolute', right: 0, top: 0 },
   allText: { color: color.redShade, fontFamily: font.bold, fontSize: 16 },
   amount: { fontFamily: font.number, fontSize: 22, paddingRight: 76 },

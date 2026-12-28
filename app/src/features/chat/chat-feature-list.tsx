@@ -8,6 +8,7 @@ import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { ChatUiRow } from './ui/chat-ui-row'
@@ -32,35 +33,37 @@ export function ChatFeatureList() {
     router.push({ pathname: theyVanished(chat) ? '/vanished/[id]' : '/chat/[id]', params: { id: chat.personId } })
 
   return (
-    <ScrollView
-      contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
-      showsVerticalScrollIndicator={false}
-      style={styles.screen}
-    >
-      <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
-        Chats
-      </Text>
-      {rows.length ? (
-        rows.map(({ chat, person }, index) => (
-          <ChatUiRow
-            blur={blurOf(person.id)}
-            chat={chat}
-            key={person.id}
-            last={index === rows.length - 1}
-            now={now}
-            onPress={() => open(chat)}
-            person={person}
-            rule={rule}
-          />
-        ))
-      ) : (
-        <View style={styles.empty}>
-          <UiKite size={84} />
-          <Text style={styles.emptyTitle}>No chats yet</Text>
-          <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
-        </View>
-      )}
-    </ScrollView>
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
+          Chats
+        </Text>
+        {rows.length ? (
+          rows.map(({ chat, person }, index) => (
+            <ChatUiRow
+              blur={blurOf(person.id)}
+              chat={chat}
+              key={person.id}
+              last={index === rows.length - 1}
+              now={now}
+              onPress={() => open(chat)}
+              person={person}
+              rule={rule}
+            />
+          ))
+        ) : (
+          <View style={styles.empty}>
+            <UiKite size={84} />
+            <Text style={styles.emptyTitle}>No chats yet</Text>
+            <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
+          </View>
+        )}
+      </ScrollView>
+      <UiStatusCover />
+    </View>
   )
 }
 

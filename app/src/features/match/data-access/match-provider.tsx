@@ -80,7 +80,6 @@ type Setup = { contract: string; real: boolean; rule: Rule }
 export function MatchProvider({ children }: { children: ReactNode }) {
   const { address, sign } = useAccount()
   const toast = useToast()
-  const [blind, setBlind] = useState(false)
   const [now, setNow] = useState(seconds)
   // The provider is keyed by account, so this reads the right person's notes once.
   const [saved] = useState(() => (address ? readMatches(address) : null))
@@ -92,6 +91,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     history: saved?.history ?? [],
   }))
   const [label, setLabel] = useState<Label | null>(saved?.label ?? null)
+  const [blind, setBlindState] = useState(saved?.blind ?? false)
   const [setup, setSetup] = useState<Setup | null>(null)
   const [joining, setJoining] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -101,7 +101,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const leaving = useRef(new Set<number>())
   const busy = useRef({ sending: false, adding: false, joining: false, offline: false })
   // Money decisions are made across awaits, where the state of the last render is already old. These are never old.
-  const live = useRef({ book, label, setup })
+  const live = useRef({ blind, book, label, setup })
 
   const change = (edit: (b: Book) => Book) => {
     const next = edit(live.current.book)
@@ -112,15 +112,22 @@ export function MatchProvider({ children }: { children: ReactNode }) {
 
   const save = () => {
     if (!address) return
-    const { book: b, label: l, setup: s } = live.current
+    const { blind: hide, book: b, label: l, setup: s } = live.current
     writeMatches(address, {
       contract: s?.contract ?? saved?.contract,
       balance: b.balance,
+      blind: hide,
       chats: b.chats,
       history: b.history,
       label: l,
       record: b.record,
     })
+  }
+
+  const setBlind = (next: boolean) => {
+    live.current.blind = next
+    setBlindState(next)
+    save()
   }
 
   /** Written at once, before the stake goes in: it is what names the chat if the answer to the join is lost. */
