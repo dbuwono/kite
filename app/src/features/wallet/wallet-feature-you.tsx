@@ -29,7 +29,7 @@ export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blind, book, deposit, setBlind } = useMatches()
+  const { blind, book, deposit, real, setBlind } = useMatches()
 
   const open = (personId: string) =>
     router.push({
@@ -74,7 +74,9 @@ export function WalletFeatureYou() {
         </View>
       ) : null}
       <Text style={styles.notice}>
-        Kite runs on the Stellar test network. The people here are sample people and the money is test money.
+        {real
+          ? 'Kite runs on Stellar. The people here are sample people and the money is real USDC.'
+          : 'Kite runs on the Stellar test network. The people here are sample people and the money is test money.'}
       </Text>
     </ScrollView>
   )

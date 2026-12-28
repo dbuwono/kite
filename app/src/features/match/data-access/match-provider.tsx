@@ -1,6 +1,6 @@
 import { canClaim, canReply, type Call, type Match, type Rule } from '@kite/sdk'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Share } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
 import { api, Refused } from '@/features/chain/api'
@@ -42,8 +42,10 @@ type Store = {
   say: (personId: string, text: string) => boolean
   /** Resolves to what went wrong, or null once the goodbye is on the chain. */
   goodbye: (personId: string, text: string) => Promise<string | null>
-  /** Test money, while the app runs on a test network. */
+  /** Test money on a test network. On mainnet it hands over the address to send money to. */
   deposit: () => void
+  /** True when the money is real. */
+  real: boolean
   /** Sends money to another account. Resolves to what went wrong, or null once it is on the chain. */
   withdraw: (to: string, amount: bigint) => Promise<string | null>
 }
@@ -58,7 +60,7 @@ const plain = ({ state, turn, deadline, repliesA, repliesB }: Match): Match => (
   repliesB,
 })
 
-type Setup = { contract: string; rule: Rule }
+type Setup = { contract: string; real: boolean; rule: Rule }
 
 export function MatchProvider({ children }: { children: ReactNode }) {
   const { address, sign } = useAccount()
@@ -118,6 +120,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     if (!config.contractId) throw new Error('Kite has no contract to talk to yet')
     const next = {
       contract: config.contractId,
+      real: config.network === 'mainnet',
       rule: { stake: BigInt(config.stake), window: config.windowSeconds, goal: config.goal },
     }
     // Match numbers start again with every contract, so notes from another one would follow strangers' matches.
@@ -257,6 +260,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     book,
     rule,
     ruleKnown: setup !== null,
+    real: setup?.real ?? false,
     now,
     joining,
     joinMatch: (personId) => {
@@ -345,7 +349,8 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       if (!address || busy.current.adding) return
       busy.current.adding = true
       run(async () => {
-        const { rule: r } = await configure()
+        const { real, rule: r } = await configure()
+        if (real) return void (await Share.share({ message: address }))
         await api.faucet(address)
         change((b) => ({ ...b, history: [{ kind: 'deposit', amount: r.stake * 5n }, ...b.history] }))
         toast({ detail: 'Test money, on the test network', title: 'Money added' })
