@@ -236,7 +236,11 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         () => (busy.current.offline = false),
         (e) => {
           if (!busy.current.offline)
-            toast({ detail: 'Kite will catch up when you are back online.', title: 'No connection' })
+            toast(
+              saidNo(e)
+                ? { detail: plainWords(e), title: 'Kite could not update' }
+                : { detail: 'Kite will catch up when you are back online.', title: 'No connection' },
+            )
           busy.current.offline = true
         },
       )

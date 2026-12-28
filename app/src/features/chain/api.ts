@@ -42,7 +42,7 @@ const ask = async <T>(path: string, body?: unknown): Promise<T> => {
     const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null
     if (res.ok && answer) return answer
     const words = answer?.error ?? `the backend answered ${res.status}`
-    throw [400, 401, 429].includes(res.status) ? new Refused(words) : new Error(words)
+    throw [400, 401, 403, 429].includes(res.status) ? new Refused(words) : new Error(words)
   } finally {
     clearTimeout(timer)
   }

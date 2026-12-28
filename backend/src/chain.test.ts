@@ -95,6 +95,7 @@ const network = (has: { account: boolean; trustline: boolean }) => {
     FEE_PAYER_SECRET: payer.secret(),
     USDC_CONTRACT_ID: USDC,
     USDC_ISSUER: ISSUER,
+    NEW_PEOPLE_PER_DAY: '1',
   })
   const app = createApp(env, createChain(env, server as never))
   const post = async (step: string, body: unknown) => {
@@ -258,4 +259,16 @@ test('an account answer carries the record the contract keeps, closed chats incl
     ready: null,
     record: { keptGoing: 3, goodbyes: 2, vanished: 1, chats: 6 },
   })
+})
+
+test('only accounts that were really made count against the day', async () => {
+  const { post, state } = network(nothing)
+  for (let i = 0; i < 3; i++) expect((await post('submit', {})).status).toBe(400)
+  const setup = async () => {
+    const { body } = await post('prepare', { who: me })
+    return post('submit', { who: me, tx: body.tx, tag: body.tag, signature: sign(body.payload!) })
+  }
+  expect((await setup()).status).toBe(200)
+  expect((await setup()).body.error).toBe('no more new accounts today')
+  expect(state.sent).toHaveLength(1)
 })
