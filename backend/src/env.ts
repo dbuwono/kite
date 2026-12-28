@@ -46,6 +46,9 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
   // Without a sign-in anyone who can reach the routes can spend the money behind them.
   if (network === 'mainnet' && !privyAppId && source.HOST && source.HOST !== local)
     throw new Error('PRIVY_APP_ID must be set before a mainnet backend listens beyond this computer')
+  // A sample person who goes quiet hands real money to whoever matched, so that is only for a recording at home.
+  if (network === 'mainnet' && source.HOUSE_REPLIES && source.HOST && source.HOST !== local)
+    throw new Error('HOUSE_REPLIES must be empty on a mainnet backend that listens beyond this computer')
   return {
     port: positive('PORT', source.PORT, 8787),
     network,

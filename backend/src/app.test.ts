@@ -159,3 +159,11 @@ test('only a token Privy signed for this app counts', async () => {
     globalThis.fetch = real
   }
 })
+
+test('a hosted mainnet backend never lets the sample people go quiet', () => {
+  const mainnet = { STELLAR_NETWORK: 'mainnet', STELLAR_RPC_URL: 'https://rpc.example', PRIVY_APP_ID: 'app' }
+  expect(() => loadEnv({ ...mainnet, HOST: '0.0.0.0', HOUSE_REPLIES: '1' })).toThrow('HOUSE_REPLIES')
+  expect(loadEnv({ ...mainnet, HOST: '0.0.0.0', HOUSE_REPLIES: '' }).houseReplies).toBe(Infinity)
+  expect(loadEnv({ ...mainnet, HOUSE_REPLIES: '2' }).houseReplies).toBe(2)
+  for (const wrong of ['0', '-1', 'abc']) expect(() => loadEnv({ HOUSE_REPLIES: wrong })).toThrow('HOUSE_REPLIES')
+})

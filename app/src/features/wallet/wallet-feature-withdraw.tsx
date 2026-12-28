@@ -72,11 +72,16 @@ export function WalletFeatureWithdraw() {
         editable={!sending}
         // Two lines, so the whole address can be checked before the money goes.
         multiline
-        onChangeText={(text) => setTo(text.replace(/\s/g, '').toUpperCase())}
+        // Some apps copy invisible marks along with an address.
+        onChangeText={(text) => {
+          setTo(text.replace(/[\s\u200B-\u200F\u2060]/g, '').toUpperCase())
+          setProblem(null)
+        }}
         placeholder="Stellar address, starts with G"
         placeholderTextColor={color.hint}
         selectionColor={color.red}
         style={[styles.field, styles.address]}
+        submitBehavior="blurAndSubmit"
         value={to}
       />
       <View style={styles.row}>
@@ -86,7 +91,10 @@ export function WalletFeatureWithdraw() {
           editable={!sending}
           inputMode="decimal"
           // A comma counts as the decimal mark only where it cannot be a thousands mark.
-          onChangeText={(text) => setTyped(text.replace(/,(\d{0,2})$/, '.$1'))}
+          onChangeText={(text) => {
+            setTyped(text.replace(/,(\d{0,2})$/, '.$1'))
+            setProblem(null)
+          }}
           placeholder="0.00"
           placeholderTextColor={color.hint}
           selectionColor={color.red}
