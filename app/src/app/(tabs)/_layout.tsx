@@ -32,19 +32,27 @@ export default function TabsLayout() {
       {...android}
     >
       <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="index">
-        <NativeTabs.Trigger.Icon md="home" sf={{ default: 'house', selected: 'house.fill' }} />
+        <NativeTabs.Trigger.Icon
+          src={{
+            default: require('@/assets/images/tab-discover.png'),
+            selected: require('@/assets/images/tab-discover-on.png'),
+          }}
+        />
         <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="chats">
         <NativeTabs.Trigger.Icon
-          md="chat"
-          sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }}
+          md={{ default: 'chat_bubble', selected: 'chat_bubble' }}
+          sf={{ default: 'message', selected: 'message.fill' }}
         />
         <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
         {yourTurn ? <NativeTabs.Trigger.Badge>{String(yourTurn)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger disableAutomaticContentInsets={manualInsets} name="you">
-        <NativeTabs.Trigger.Icon md="person" sf={{ default: 'person', selected: 'person.fill' }} />
+        <NativeTabs.Trigger.Icon
+          md="account_circle"
+          sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }}
+        />
         <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

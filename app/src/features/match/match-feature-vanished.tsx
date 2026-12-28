@@ -1,4 +1,3 @@
-import { payout } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
 import { StyleSheet, Text } from 'react-native'
 
@@ -33,9 +32,9 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         {person.name} went quiet
       </Text>
-      <Text style={styles.number}>+${usdc(payout(chat.match, rule)[YOU])}</Text>
+      <Text style={styles.number}>+${usdc(rule.stake)}</Text>
       <Text style={styles.detail}>
-        Your ${usdc(rule.stake)} came back,{'\n'}plus the ${usdc(rule.stake)} {person.name} left behind.
+        {person.name} did not reply in time.{'\n'}You keep your ${usdc(rule.stake)} and get {person.name}&apos;s.
       </Text>
     </UiScreen>
   )

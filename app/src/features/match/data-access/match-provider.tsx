@@ -3,16 +3,27 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
-import { api, Refused } from '@/features/chain/api'
+import { api } from '@/features/chain/api'
+import { plainWords, Refused, saidNo, turnWords } from '@/features/chain/words'
 import { matchable, personOf } from '@/features/people/people'
 import { useToast } from '@/ui/ui-toast'
 
-import { adopt, advance, canWrite, chatWith, hiddenShare, RULE, YOU, type Book, type Label } from '../util/match-book'
+import {
+  adopt,
+  advance,
+  canWrite,
+  chatWith,
+  hiddenShare,
+  RULE,
+  usdc,
+  YOU,
+  type Book,
+  type Label,
+} from '../util/match-book'
 import { readMatches, writeMatches } from './match-store'
 
 const seconds = () => Math.floor(Date.now() / 1000)
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const SYNC_MS = 15_000
 
@@ -38,12 +49,18 @@ type Store = {
   /** True while a stake is on its way in. */
   joining: boolean
   joinMatch: (personId: string) => void
-  /** False when nothing was sent, so the screen keeps what was typed. */
-  say: (personId: string, text: string) => boolean
-  /** `sent` runs once the goodbye is on the chain. */
-  goodbye: (personId: string, text: string, sent: () => void) => void
-  /** Test money, while the app runs on a test network. */
-  deposit: () => void
+  /** False when nothing was sent, so the screen keeps what was typed. `refused` hands the text back if the chain said no. */
+  say: (personId: string, text: string, refused: (text: string) => void) => boolean
+  /** The people a reply of yours is on its way to. */
+  sending: string[]
+  /** Resolves to what went wrong, or null once the goodbye is on the chain. */
+  goodbye: (personId: string, text: string) => Promise<string | null>
+  /** Test money, on a test network only. `done` runs once it has arrived. */
+  addTestMoney: (done: () => void) => void
+  /** True while that money is on its way. */
+  adding: boolean
+  /** True when the money is real, and null until the backend has said which network this is. */
+  real: boolean | null
   /** Sends money to another account. Resolves to what went wrong, or null once it is on the chain. */
   withdraw: (to: string, amount: bigint) => Promise<string | null>
 }
@@ -58,7 +75,7 @@ const plain = ({ state, turn, deadline, repliesA, repliesB }: Match): Match => (
   repliesB,
 })
 
-type Setup = { contract: string; rule: Rule }
+type Setup = { contract: string; real: boolean; rule: Rule }
 
 export function MatchProvider({ children }: { children: ReactNode }) {
   const { address, sign } = useAccount()
@@ -77,8 +94,11 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const [label, setLabel] = useState<Label | null>(saved?.label ?? null)
   const [setup, setSetup] = useState<Setup | null>(null)
   const [joining, setJoining] = useState(false)
-  // Replies on their way to the chain, so a second message in the same turn stays only a message.
+  const [adding, setAdding] = useState(false)
+  const [sending, setSending] = useState<string[]>([])
+  // Turns already answered, by match and reply count, so a second message in the same turn stays only a message.
   const replying = useRef(new Set<string>())
+  const leaving = useRef(new Set<number>())
   const busy = useRef({ sending: false, adding: false, joining: false, offline: false })
   // Money decisions are made across awaits, where the state of the last render is already old. These are never old.
   const live = useRef({ book, label, setup })
@@ -118,6 +138,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     if (!config.contractId) throw new Error('Kite has no contract to talk to yet')
     const next = {
       contract: config.contractId,
+      real: config.network === 'mainnet',
       rule: { stake: BigInt(config.stake), window: config.windowSeconds, goal: config.goal },
     }
     // Match numbers start again with every contract, so notes from another one would follow strangers' matches.
@@ -214,7 +235,8 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       await refresh(address).then(
         () => (busy.current.offline = false),
         (e) => {
-          if (!busy.current.offline) toast({ detail: words(e), title: 'Kite is out of reach' })
+          if (!busy.current.offline)
+            toast({ detail: 'Kite will catch up when you are back online.', title: 'No connection' })
           busy.current.offline = true
         },
       )
@@ -239,13 +261,19 @@ export function MatchProvider({ children }: { children: ReactNode }) {
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {
-    const { entry, payload, validUntil } = await api.prepare(call)
-    return api.submit({ ...call, entry, validUntil, signature: await sign(payload) })
+    // Until it is submitted nothing has left the phone, so a failure up to here is a plain no.
+    const ready = await api
+      .prepare(call)
+      .then(async (made) => ({ ...made, signature: await sign(made.payload) }))
+      .catch((e) => {
+        throw new Refused(e instanceof Error ? e.message : String(e))
+      })
+    return api.submit({ ...call, entry: ready.entry, validUntil: ready.validUntil, signature: ready.signature })
   }
 
   const run = (job: () => Promise<unknown>) =>
     job()
-      .catch((e) => toast({ detail: words(e), title: 'That did not go through' }))
+      .catch((e) => toast({ detail: plainWords(e), title: 'That did not go through' }))
       .finally(() => address && refreshAccount(address).catch(() => null))
 
   const rule = setup?.rule ?? RULE
@@ -257,8 +285,11 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     book,
     rule,
     ruleKnown: setup !== null,
+    real: setup?.real ?? null,
     now,
     joining,
+    adding,
+    sending,
     joinMatch: (personId) => {
       if (!address || busy.current.joining || chatWith(book, personId)) return
       busy.current.joining = true
@@ -277,14 +308,29 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         note({ personId, id })
         const found = await api.match(id)
         if (found.b !== address) throw new Error('that match is not yours')
-        if (found.state === 'waiting') await act({ method: 'join', who: address, id })
-        await find(address, r)
+        if (found.state === 'waiting') {
+          try {
+            await act({ method: 'join', who: address, id })
+          } catch (e) {
+            if (saidNo(e)) throw e
+            // No answer is not a no: the stake may be in, and the chain says so.
+            await find(address, r).catch(() => null)
+            if (!chatWith(live.current.book, personId))
+              toast({
+                detail: 'Your chat shows up in Chats if it went through.',
+                title: 'We could not confirm your match',
+              })
+            return
+          }
+        }
+        // The stake is in by now. If this read fails, the regular pass finds the chat.
+        await find(address, r).catch(() => null)
       }).finally(() => {
         busy.current.joining = false
         setJoining(false)
       })
     },
-    say: (personId, text) => {
+    say: (personId, text, refused) => {
       const chat = chatWith(book, personId)
       const said = text.trim()
       const time = seconds()
@@ -297,10 +343,22 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         ),
       }))
       // Only the first message of your turn is the reply the clock waits for.
-      if (!canReply(chat.match, YOU, time) || replying.current.has(personId)) return true
-      replying.current.add(personId)
-      run(async () => {
-        await act({ method: 'reply', who: address, id: chat.id, turn: chat.match.repliesB }).catch((e) => {
+      const turn = `${chat.id}:${chat.match.repliesB}`
+      if (!canReply(chat.match, YOU, time) || replying.current.has(turn)) return true
+      replying.current.add(turn)
+      setSending((all) => [...all, personId])
+      void (async () => {
+        try {
+          await act({ method: 'reply', who: address, id: chat.id, turn: chat.match.repliesB })
+        } catch (e) {
+          replying.current.delete(turn)
+          if (!saidNo(e)) {
+            // It may still land, so the message stays and the next pass says whose turn it is.
+            return toast({
+              detail: 'Check whose turn it is before you write again.',
+              title: 'We could not confirm your reply',
+            })
+          }
           // Left in place it would read as answered while the clock is still running on you.
           change((b) => ({
             ...b,
@@ -309,40 +367,77 @@ export function MatchProvider({ children }: { children: ReactNode }) {
               return at < 0 ? c : { ...c, messages: c.messages.filter((_, i) => i !== at) }
             }),
           }))
-          throw e
-        })
-        const { rule: r } = await configure()
-        // The sample person answers within a few ledgers.
-        for (let tries = 0; tries < 12; tries++) {
-          const match = await sync(address, chat, r)
-          if (!match || match.state !== 'open' || match.turn === YOU) break
-          await wait(2500)
+          refused(said)
+          // A no often means the chat moved on without this phone seeing it.
+          configure()
+            .then(({ rule: r }) => sync(address, chat, r))
+            .catch(() => null)
+          return toast({ detail: turnWords(e), title: 'Your reply was not sent' })
+        } finally {
+          setSending((all) => all.filter((id) => id !== personId))
+          refreshAccount(address).catch(() => null)
         }
-      }).finally(() => replying.current.delete(personId))
+        // The reply is on the chain by now, so a read that fails from here on is not the reply's failure.
+        try {
+          const { rule: r } = await configure()
+          // The sample person answers within a few ledgers.
+          for (let tries = 0; tries < 12; tries++) {
+            const match = await sync(address, chat, r)
+            if (!match || match.state !== 'open' || match.turn === YOU) break
+            await wait(2500)
+          }
+        } catch {
+          // The regular pass picks it up.
+        }
+      })()
       return true
     },
-    goodbye: (personId, text, sent) => {
+    goodbye: async (personId, text) => {
       const chat = chatWith(book, personId)
-      if (!address || !chat) return
-      run(async () => {
+      if (!address || !chat) return 'This chat is no longer open.'
+      // A sheet swiped away and opened again must not send a second goodbye behind the first.
+      if (leaving.current.has(chat.id)) return 'Your goodbye is already on its way.'
+      leaving.current.add(chat.id)
+      try {
         await act({ method: 'goodbye', who: address, id: chat.id })
-        sent()
-        change((b) => ({
-          ...b,
-          chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
-        }))
-        await sync(address, chat, (await configure()).rule)
-      })
+      } catch (e) {
+        // Neither silence nor a no settles it: an earlier try may have landed, and the chain says so.
+        const now = await api.match(chat.id).catch(() => null)
+        if (now?.state !== 'ended') {
+          configure()
+            .then(({ rule: r }) => sync(address, chat, r))
+            .catch(() => null)
+          return saidNo(e) ? turnWords(e) : 'We could not confirm it. Check the chat before you try again.'
+        }
+      } finally {
+        leaving.current.delete(chat.id)
+        refreshAccount(address).catch(() => null)
+      }
+      change((b) => ({
+        ...b,
+        chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
+      }))
+      // The goodbye is on the chain by now; a slow read of the closed match must not hold the screen.
+      configure()
+        .then(({ rule: r }) => sync(address, chat, r))
+        .catch(() => null)
+      return null
     },
-    deposit: () => {
+    addTestMoney: (done) => {
       if (!address || busy.current.adding) return
       busy.current.adding = true
+      setAdding(true)
       run(async () => {
         const { rule: r } = await configure()
         await api.faucet(address)
-        change((b) => ({ ...b, history: [{ kind: 'deposit', amount: r.stake * 5n }, ...b.history] }))
-        toast({ detail: 'Test money, on the test network', title: 'Money added' })
-      }).finally(() => (busy.current.adding = false))
+        const amount = r.stake * 5n
+        change((b) => ({ ...b, history: [{ kind: 'deposit', amount }, ...b.history] }))
+        toast({ detail: 'Test money, for trying Kite', title: `$${usdc(amount)} added` })
+        done()
+      }).finally(() => {
+        busy.current.adding = false
+        setAdding(false)
+      })
     },
     withdraw: async (to, amount) => {
       // Two transfers approved one after the other are both valid, so only one runs at a time.
@@ -355,14 +450,14 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         try {
           await api.submit({ ...call, entry, validUntil, signature })
         } catch (e) {
-          if (e instanceof Refused) throw e
+          if (saidNo(e)) throw e
           // The backend may still send it, so this is not a no.
           return 'We could not confirm it. Check your balance before you send again.'
         }
         change((b) => ({ ...b, history: [{ kind: 'withdrawal', amount: -amount }, ...b.history] }))
         return null
       } catch (e) {
-        return words(e)
+        return plainWords(e)
       } finally {
         busy.current.sending = false
         refreshAccount(address).catch(() => null)

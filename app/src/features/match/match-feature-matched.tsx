@@ -33,10 +33,12 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
-  const enough = !ruleKnown || book.balance >= rule.stake
+  // While the stake goes in, the balance drops before the chat shows up.
+  const enough = joining || !ruleKnown || book.balance >= rule.stake
   const left = { alt: person.name, blur: blurOf(personId), focus: person.focus, source: person.photo }
   const right = { alt: 'You', ...me.face }
-  const label = joining ? 'Putting in your stake…' : `Say hi to ${person.name}`
+  const stake = usdc(rule.stake)
+  const label = joining ? `Putting in your $${stake}…` : `Say hi to ${person.name}${ruleKnown ? ` · $${stake}` : ''}`
 
   return (
     <View style={styles.page}>
@@ -50,18 +52,25 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
               title={label}
             />
           ) : (
-            <UiButton label="Deposit" onPress={() => router.dismissTo('/you')} title="Deposit" />
+            // The sheet opens over this page: once the money is in, the button above takes its place by itself.
+            <UiButton label="Add money to say hi" onPress={() => router.push('/deposit')} title="Add money to say hi" />
           )
         }
-        header={<UiRoundButton icon="close" label="Not now" onPress={() => router.back()} />}
+        // Closing mid-way would let the money go in with nothing on screen to say so.
+        header={joining ? undefined : <UiRoundButton icon="close" label="Not now" onPress={() => router.back()} />}
       >
         {still ? <UiPhotoPair left={left} right={right} /> : <MatchUiPair left={left} right={right} />}
         <MatchUiTitle still={still}>You matched!</MatchUiTitle>
         <Animated.Text entering={still ? undefined : FadeInDown.delay(AT.terms).duration(350)} style={styles.terms}>
           {/* The phone cannot read what it signs, so the amount is only shown once it is the contract's own. */}
-          {ruleKnown ? matchTerms(rule, person.name) : ' '}
+          {ruleKnown ? matchTerms(rule, person.name) : 'One moment…'}
         </Animated.Text>
-        {enough || !ruleKnown ? null : <Text style={styles.short}>You have ${usdc(book.balance)} right now.</Text>}
+        {joining ? <Text style={styles.short}>This takes a few seconds.</Text> : null}
+        {enough || !ruleKnown ? null : (
+          <Text style={styles.short}>
+            You need ${stake} to say hi. You have ${usdc(book.balance)}.
+          </Text>
+        )}
       </UiScreen>
       {still ? null : <MatchUiBurst top={insets.top + HEADER + KITE_CENTER} />}
     </View>

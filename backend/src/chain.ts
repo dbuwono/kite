@@ -271,10 +271,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       e instanceof BadCall ? 0n : Promise.reject(e),
     )
 
-  // The house plays the sample people and hands out test money. It signs its own approvals here.
+  // The house plays the sample people and, on testnet, hands out test money. It signs its own approvals here.
+  // Anyone can make the house put in a stake, so on mainnet it holds only what may be lost.
   const house = env.houseSecret ? Keypair.fromSecret(env.houseSecret) : null
-  // Anyone can make the house put in a stake, so it may only ever hold test money.
-  if (house && env.network !== 'testnet') throw new Error('HOUSE_SECRET is for testnet only')
   // As the source account its stake could be spent by an approval that names nobody, so it must not be the fee payer.
   if (house?.publicKey() === payer.publicKey()) throw new Error('HOUSE_SECRET must not be the fee payer')
   const asHouse = async (
@@ -525,6 +524,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     /** Test money for a new person: once per account, and only so many in all. */
     faucet: async (who: string) => {
       if (!house) throw new BadCall('test money is off: set HOUSE_SECRET')
+      if (env.network !== 'testnet') throw new BadCall('there is no test money on mainnet')
       if (who === house.publicKey() || who === payer.publicKey()) throw new BadCall('who must be someone else')
       if (gifted.has(who)) throw new BadCall('this account already has test money')
       if (gifted.size >= MOST_GIFTS) throw new BadCall('the test money has run out for now')

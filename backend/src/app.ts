@@ -8,8 +8,17 @@ import type { Env } from './env'
 
 export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   const app = new Hono()
-  // The app is not a browser page with cookies, so any origin may read. Nothing here trusts the caller.
-  app.use(cors())
+  if (env.network === 'mainnet') {
+    // Listening on this computer only still lets a web page open in its browser call in. The app sends no Origin.
+    app.use(async (c, next) => {
+      const local = /^(localhost|127\.0\.0\.1|10\.0\.2\.2|\[::1\])(:\d+)?$/.test(c.req.header('host') ?? '')
+      if (c.req.header('origin') || (!process.env.HOST && !local)) return c.json({ error: 'not from here' }, 403)
+      await next()
+    })
+  } else {
+    // The app is not a browser page with cookies, so any origin may read. Nothing here trusts the caller.
+    app.use(cors())
+  }
 
   app.get('/health', (c) => c.json({ ok: true }))
 
@@ -60,7 +69,7 @@ export const createApp = (env: Env, chain: Chain | null = createChain(env)) => {
   )
   app.get('/matches/:id', async (c) => (chain ? c.json(await chain.match(count(c.req.param('id')))) : c.json(off, 503)))
 
-  // ponytail: like the calls below, open to anyone. The house only risks its own test money.
+  // ponytail: like the calls below, open to anyone. The house only risks what it was given to hold.
   app.post('/house/:step', async (c) => {
     if (!chain) return c.json(off, 503)
     const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>

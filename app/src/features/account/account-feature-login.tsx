@@ -44,7 +44,9 @@ export function AccountFeatureLogin() {
       >
         <View style={styles.body}>
           <UiKite size={72} />
-          <Text style={[screenTitle, styles.title]}>{problem ? 'That did not work' : 'Getting your wallet ready'}</Text>
+          <Text style={[screenTitle, styles.title]}>
+            {problem ? 'We could not set up your account' : 'Setting up your account'}
+          </Text>
           <Text style={styles.line}>{problem ?? 'This takes a few seconds the first time.'}</Text>
         </View>
       </UiScreen>

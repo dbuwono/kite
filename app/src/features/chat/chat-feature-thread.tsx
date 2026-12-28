@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { canWrite, chatWith, repliesToGo, YOU } from '@/features/match/util/match-book'
-import { closedLine, repliesLine, timeLeft } from '@/features/match/util/match-copy'
+import { closedLine, repliesLeft, thenBothBack, timeLeft } from '@/features/match/util/match-copy'
 import { personOf } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
@@ -21,7 +21,7 @@ const openers = (name: string) => [`Hi ${name}!`, 'How was your day?', 'Any plan
 export function ChatFeatureThread({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const { blurOf, book, now, say, rule } = useMatches()
+  const { blurOf, book, now, say, sending, rule } = useMatches()
   const [draft, setDraft] = useState('')
   const [writing, setWriting] = useState(false)
   const thread = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -31,15 +31,27 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   if (!person || !chat) return <Redirect href="/chats" />
 
   const { match, messages } = chat
+  // The stake you won gets its own page, at the moment it happens and not only from the list later.
+  if (match.state === 'forfeited' && match.turn !== YOU)
+    return <Redirect href={{ pathname: '/vanished/[id]', params: { id: personId } }} />
+
   const live = match.state === 'open'
   const open = canWrite(match, now)
   const yourTurn = open && match.turn === YOU
   const progress = 1 - repliesToGo(match, rule) / (rule.goal * 2)
-  const back = closedLine(match, rule, person.name)
+  const onItsWay = sending.includes(personId)
+  const status = !live
+    ? closedLine(match, rule, person.name)
+    : !open
+      ? 'Time ran out'
+      : onItsWay
+        ? 'Sending…'
+        : `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(match, now)}`
 
   const send = () => {
     if (!open || !draft.trim()) return
-    if (say(personId, draft)) setDraft('')
+    // A reply the chain refused comes back to the field, unless something new was typed meanwhile.
+    if (say(personId, draft, (text) => setDraft((typed) => typed || text))) setDraft('')
   }
 
   // It lands in the field and is not sent yet, so you can still make it yours.
@@ -70,23 +82,14 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         )}
       </View>
 
-      {live ? (
-        <ChatUiProgress
-          blur={blurOf(personId)}
-          detail={repliesLine(match, rule)}
-          person={person}
-          progress={progress}
-          title={`${match.turn === YOU ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(match, now)}`}
-        />
-      ) : (
-        <ChatUiProgress
-          blur={blurOf(personId)}
-          detail="The chat is closed"
-          person={person}
-          progress={progress}
-          title={back}
-        />
-      )}
+      <ChatUiProgress
+        blur={blurOf(personId)}
+        person={person}
+        progress={progress}
+        status={status}
+        tip={live ? { detail: thenBothBack(rule), title: repliesLeft(match, rule) } : undefined}
+        urgent={yourTurn && !onItsWay}
+      />
 
       <ScrollView
         contentContainerStyle={styles.messages}
@@ -110,7 +113,16 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         {messages.map((message, i) => {
           const mine = message.from === YOU
           return (
-            <View key={i} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+            <View
+              accessibilityLabel={`${mine ? 'You' : person.name}: ${message.text}`}
+              accessible
+              key={i}
+              style={[
+                styles.bubble,
+                mine ? styles.mine : styles.theirs,
+                mine && onItsWay && i === messages.length - 1 && styles.onItsWay,
+              ]}
+            >
               <Text style={[styles.message, mine && styles.messageMine]}>{message.text}</Text>
             </View>
           )
@@ -122,16 +134,18 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
           <View style={styles.field}>
             <TextInput
               accessibilityLabel={`Message to ${person.name}`}
+              cursorColor={color.red}
               editable={open}
               maxFontSizeMultiplier={1.4}
               onBlur={() => setWriting(false)}
               onChangeText={setDraft}
               onFocus={() => setWriting(true)}
               onSubmitEditing={send}
-              placeholder={yourTurn ? `Reply to ${person.name}` : `Message ${person.name}`}
+              placeholder={!open ? 'Time ran out' : yourTurn ? `Reply to ${person.name}` : `Message ${person.name}`}
               placeholderTextColor={color.muted}
               ref={input}
               returnKeyType="send"
+              selectionColor={color.red}
               style={styles.input}
               submitBehavior="submit"
               value={draft}
@@ -180,6 +194,7 @@ const styles = StyleSheet.create({
   messages: { flexGrow: 1, gap: 9, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 18 },
   mine: { alignSelf: 'flex-end', backgroundColor: color.ink },
   name: { color: color.ink, flex: 1, fontFamily: font.heavy, fontSize: 26, letterSpacing: -0.6 },
+  onItsWay: { opacity: 0.6 },
   openers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },
   send: { width: 46 },

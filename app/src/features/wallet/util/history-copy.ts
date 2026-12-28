@@ -2,21 +2,37 @@ import { formatUsdc } from '@kite/sdk'
 
 import type { Entry } from '@/features/match/util/match-book'
 
-/** `open`: the chat still holds the money. */
-export const entryTitle = (entry: Entry, name: string, open: boolean) => {
+export const entryTitle = (entry: Entry, name: string) => {
   switch (entry.kind) {
     case 'deposit':
       return 'Deposit'
     case 'withdrawal':
       return 'Withdrawal'
     case 'held':
-      return open ? `Match with ${name}, held` : `Match with ${name}`
+      return `Matched with ${name}`
     case 'keptGoing':
       return `Kept going with ${name}`
     case 'goodbye':
       return `Goodbye to ${name}`
     case 'wentQuiet':
       return `${name} went quiet`
+  }
+}
+
+/** `chat`: whether the chat of a match still holds the money, or lost it. */
+export const entryDetail = (entry: Entry, name: string, chat?: 'open' | 'lost') => {
+  switch (entry.kind) {
+    case 'deposit':
+      return 'Added to your balance'
+    case 'withdrawal':
+      return 'Sent to the address you gave'
+    case 'held':
+      return chat === 'open' ? 'Held while you chat' : chat === 'lost' ? 'Lost: you went quiet' : 'Put in at the match'
+    case 'keptGoing':
+    case 'goodbye':
+      return 'Your stake, returned'
+    case 'wentQuiet':
+      return `Yours back, plus ${name}'s`
   }
 }
 

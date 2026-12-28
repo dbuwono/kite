@@ -13,7 +13,8 @@ export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record
   const facts = [
     { count: record.keptGoing, name: 'kept going' },
     { count: record.goodbyes, name: record.goodbyes === 1 ? 'goodbye' : 'goodbyes' },
-    { count: record.vanished, name: 'vanished' },
+    // Short enough to sit beside the other two on a small phone.
+    { count: record.vanished, name: 'quiet', said: 'times you went quiet' },
   ]
   return (
     <View style={styles.row}>
@@ -35,8 +36,13 @@ export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record
           <SymbolView name={{ android: 'edit', ios: 'pencil' }} size={20} tintColor={color.muted} weight="bold" />
         </Pressable>
         <View style={styles.facts}>
-          {facts.map(({ count, name }, index) => (
-            <View accessibilityLabel={`${count} ${name}`} accessible key={name} style={index > 0 && styles.next}>
+          {facts.map(({ count, name, said }, index) => (
+            <View
+              accessibilityLabel={`${count} ${said ?? name}`}
+              accessible
+              key={name}
+              style={index > 0 && styles.next}
+            >
               <Text maxFontSizeMultiplier={1.2} style={styles.count}>
                 {count}
               </Text>
@@ -48,8 +54,14 @@ export function WalletUiProfile({ onEdit, record }: { onEdit: () => void; record
         </View>
         <View accessible style={styles.card}>
           <UiKite size={18} />
-          <Text maxFontSizeMultiplier={1.2} style={styles.says}>
-            Your card says: {cardLine(record)}
+          <Text
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            minimumFontScale={0.8}
+            numberOfLines={1}
+            style={styles.says}
+          >
+            Others see: {cardLine(record)}
           </Text>
         </View>
       </View>

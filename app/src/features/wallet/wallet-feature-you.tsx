@@ -4,38 +4,30 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { chatWith, type Entry } from '@/features/match/util/match-book'
+import { useAccount } from '@/features/account/account-provider'
+import { chatWith, YOU } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
-import type { IconName } from '@/ui/ui-icon'
+import { UiStellar, UiUsdc } from '@/ui/ui-marks'
+import { UiAvatar } from '@/ui/ui-photo'
+import { UiTextButton } from '@/ui/ui-text-button'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { WalletUiBlind } from './ui/wallet-ui-blind'
 import { WalletUiCard } from './ui/wallet-ui-card'
-import { WalletUiEntry } from './ui/wallet-ui-entry'
+import { FACE, WalletUiEntry } from './ui/wallet-ui-entry'
 import { WalletUiProfile } from './ui/wallet-ui-profile'
-import { entryTitle, signed } from './util/history-copy'
-
-const icons: Record<Entry['kind'], IconName> = {
-  deposit: 'plus',
-  goodbye: 'down',
-  held: 'heart',
-  keptGoing: 'down',
-  wentQuiet: 'down',
-  withdrawal: 'out',
-}
+import { entryDetail, entryTitle, signed } from './util/history-copy'
 
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blind, book, deposit, setBlind } = useMatches()
+  const { blind, blurOf, book, real, setBlind } = useMatches()
+  const { logout } = useAccount()
 
-  const open = (personId: string) =>
-    router.push({
-      pathname: chatWith(book, personId)?.match.state === 'forfeited' ? '/vanished/[id]' : '/chat/[id]',
-      params: { id: personId },
-    })
+  // The chat sends a stake you won on to its own page.
+  const open = (personId: string) => router.push({ pathname: '/chat/[id]', params: { id: personId } })
 
   return (
     <ScrollView
@@ -47,35 +39,59 @@ export function WalletFeatureYou() {
         You
       </Text>
       <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
-      <WalletUiCard amount={formatUsdc(book.balance)} onDeposit={deposit} onWithdraw={() => router.push('/withdraw')} />
+      <WalletUiCard
+        amount={formatUsdc(book.balance)}
+        onDeposit={() => router.push('/deposit')}
+        onWithdraw={() => router.push('/withdraw')}
+      />
       <WalletUiBlind on={blind} onChange={setBlind} />
       {book.history.length ? (
         <View style={styles.history}>
           <Text accessibilityRole="header" style={styles.heading}>
-            History
+            Activity
           </Text>
           {book.history.map((entry, index) => {
             const personId = 'personId' in entry ? entry.personId : undefined
             const name = (personId && personOf(personId)?.name) || 'someone'
-            const holding = !!personId && chatWith(book, personId)?.match.state === 'open'
+            const match = personId ? chatWith(book, personId)?.match : undefined
+            const lost = match?.state === 'forfeited' && match.turn === YOU
+            const person = personId ? personOf(personId) : undefined
             return (
               <WalletUiEntry
                 amount={signed(entry.amount)}
                 came={entry.amount > 0n}
-                icon={icons[entry.kind]}
+                detail={entryDetail(entry, name, match?.state === 'open' ? 'open' : lost ? 'lost' : undefined)}
+                face={
+                  person && personId ? (
+                    <UiAvatar blur={blurOf(personId)} focus={person.focus} size={FACE} source={person.photo} />
+                  ) : (
+                    <UiUsdc size={FACE} />
+                  )
+                }
                 // New ones come in at the top, so count from the end.
                 key={book.history.length - index}
                 last={index === book.history.length - 1}
                 onPress={personId ? () => open(personId) : undefined}
-                title={entryTitle(entry, name, holding)}
+                title={entryTitle(entry, name)}
               />
             )
           })}
         </View>
       ) : null}
-      <Text style={styles.notice}>
-        Kite runs on the Stellar test network. The people here are sample people and the money is test money.
-      </Text>
+      <UiTextButton onPress={() => void logout()} title="Sign out" />
+      {real === null ? null : (
+        <View style={styles.network}>
+          <UiStellar size={16} tint={color.muted} />
+          <Text style={styles.networkText}>{real ? 'Runs on Stellar' : 'Runs on Stellar testnet'}</Text>
+        </View>
+      )}
+      {real === null ? null : (
+        <Text style={styles.notice}>
+          {real
+            ? 'The people here are sample people. The money is real USDC.'
+            : 'The people here are sample people and the money is test money.'}
+        </Text>
+      )}
     </ScrollView>
   )
 }
@@ -84,7 +100,9 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
   heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, marginBottom: 6 },
   history: { marginTop: 8 },
-  notice: { color: color.muted, fontFamily: font.body, fontSize: 13, marginTop: 8, textAlign: 'center' },
+  network: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6, marginTop: 8 },
+  networkText: { color: color.muted, fontFamily: font.bold, fontSize: 14 },
+  notice: { color: color.muted, fontFamily: font.body, fontSize: 13, marginTop: -8, textAlign: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },
   // As tall as the title of Chats.
   title: { lineHeight: 46, marginBottom: -8 },

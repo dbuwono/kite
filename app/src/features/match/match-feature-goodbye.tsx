@@ -1,6 +1,6 @@
 import { canSayGoodbye } from '@kite/sdk'
 import { Redirect, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -14,9 +14,13 @@ import { useToast } from '@/ui/ui-toast'
 
 import { useMatches } from './data-access/match-provider'
 import { chatWith, YOU } from './util/match-book'
-import { bothBack } from './util/match-copy'
+import { bothBack, onItsWayBack } from './util/match-copy'
 
-const NOTES = ['No spark for me, but take care!', 'I met someone. Thank you, truly.', 'I need a break from dating.']
+const NOTES = [
+  'No spark for me, but take care!',
+  'I met someone. Thank you, truly.',
+  'I need a break from dating. Take care!',
+]
 
 /** The sheet is only as tall as this content. */
 export function MatchFeatureGoodbye({ personId }: { personId: string }) {
@@ -25,14 +29,39 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const toast = useToast()
   const { blurOf, book, goodbye, now, rule } = useMatches()
   const [note, setNote] = useState(NOTES[0])
+  const [step, setStep] = useState<'choosing' | 'sending' | 'sent'>('choosing')
+  const [problem, setProblem] = useState<string | null>(null)
+  const open = useRef(true)
+  useEffect(
+    () => () => {
+      open.current = false
+    },
+    [],
+  )
   const person = personOf(personId)
   const chat = chatWith(book, personId)
-  if (!person || !chat || !canSayGoodbye(chat.match, YOU, now)) return <Redirect href="/chats" />
+  // Once sent the match is closed, which would otherwise read as "nothing to say goodbye to".
+  if (!person || !chat || (step === 'choosing' && !canSayGoodbye(chat.match, YOU, now)))
+    return <Redirect href="/chats" />
 
-  const send = () => {
-    router.dismissTo('/chats')
-    goodbye(personId, note, () => toast({ detail: bothBack(rule), title: `Goodbye sent to ${person.name}` }))
+  // The sheet stays until the goodbye is on the chain, so the person sees it happen and a refusal has somewhere to show.
+  const send = async () => {
+    if (step !== 'choosing') return
+    setStep('sending')
+    setProblem(null)
+    const wrong = await goodbye(personId, note)
+    // Swiped away while it was sending: the answer still has to reach the person, wherever they are now.
+    if (!open.current)
+      return wrong
+        ? toast({ detail: wrong, title: 'Your goodbye did not go through' })
+        : toast({ detail: bothBack(rule), title: `Goodbye sent to ${person.name}` })
+    if (wrong) {
+      setStep('choosing')
+      return setProblem(wrong)
+    }
+    setStep('sent')
   }
+  const sent = step === 'sent'
 
   return (
     // The iOS sheet already keeps clear of the bottom of the screen.
@@ -44,16 +73,20 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
         </View>
       </View>
       <Text accessibilityRole="header" style={styles.title}>
-        Let go kindly
+        {sent ? `Goodbye sent to ${person.name}` : 'Let go kindly'}
       </Text>
-      <Text style={styles.detail}>{bothBack(rule)}</Text>
+      <Text accessibilityLiveRegion="polite" style={[styles.detail, !!problem && styles.problem]}>
+        {problem ?? (sent ? onItsWayBack(rule) : bothBack(rule))}
+      </Text>
       <View accessibilityRole="radiogroup" style={styles.notes}>
         {NOTES.map((text) => {
           const chosen = text === note
+          if (sent && !chosen) return null
           return (
             <Pressable
               accessibilityRole="radio"
-              accessibilityState={{ checked: chosen }}
+              accessibilityState={{ checked: chosen, disabled: step !== 'choosing' }}
+              disabled={step !== 'choosing'}
               key={text}
               onPress={() => setNote(text)}
             >
@@ -66,7 +99,17 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
           )
         })}
       </View>
-      <UiButton label="Send goodbye" onPress={send} style={styles.send} title="Send goodbye" />
+      {sent ? (
+        <UiButton label="Done" onPress={() => router.dismissTo('/chats')} style={styles.send} title="Done" />
+      ) : (
+        <UiButton
+          disabled={step === 'sending'}
+          label="Send goodbye"
+          onPress={send}
+          style={styles.send}
+          title={step === 'sending' ? 'Sending…' : 'Send goodbye'}
+        />
+      )}
     </View>
   )
 }
@@ -86,6 +129,7 @@ const styles = StyleSheet.create({
   noteTextChosen: { color: color.white },
   notes: { gap: 10, marginTop: 20 },
   portrait: { alignSelf: 'center' },
+  problem: { color: color.redShade },
   send: { marginTop: 22 },
   sheet: { paddingHorizontal: 24, paddingTop: 36 },
   title: {

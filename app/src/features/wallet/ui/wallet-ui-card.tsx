@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
 import { UiIcon, type IconName } from '@/ui/ui-icon'
+import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 
 type Props = {
   amount: string
@@ -41,6 +42,13 @@ export function WalletUiCard({ amount, onDeposit, onWithdraw }: Props) {
           source={require('@/assets/images/wallet.webp') as number}
           style={styles.art}
         />
+      </View>
+      <View accessibilityLabel="Held as USDC on Stellar" accessible style={styles.coin}>
+        <UiUsdc size={18} />
+        <Text style={styles.coinText}>USDC</Text>
+        <Text style={styles.coinOn}>on</Text>
+        <UiStellar size={15} />
+        <Text style={styles.coinText}>Stellar</Text>
       </View>
       <View style={styles.actions}>
         <Action icon="plus" onPress={onDeposit} primary title="Deposit" />
@@ -85,6 +93,9 @@ const styles = StyleSheet.create({
     // The icon side is a little tighter, so the pair looks centred.
     paddingRight: 4,
   },
+  coin: { alignItems: 'center', flexDirection: 'row', gap: 6, marginTop: -12 },
+  coinOn: { color: color.muted, fontFamily: font.body, fontSize: 15 },
+  coinText: { color: color.ink, fontFamily: font.bold, fontSize: 15 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   wallet: { gap: 18, paddingVertical: 8 },
 })

@@ -63,3 +63,11 @@ test('the stand-in account signs on testnet and refuses to exist anywhere else',
   expect(() => createApp(real, null)).toThrow('testnet only')
   expect((await createApp(loadEnv({}), null).request('/test/account')).status).toBe(404)
 })
+
+test('on mainnet a web page cannot call in, from this computer or under another name', async () => {
+  const app = createApp(loadEnv({ STELLAR_NETWORK: 'mainnet', STELLAR_RPC_URL: 'https://rpc.example' }), null)
+  const ask = (headers: Record<string, string>) => app.request('http://localhost/health', { headers })
+  expect((await ask({ host: 'localhost:8787' })).status).toBe(200)
+  expect((await ask({ host: 'localhost:8787', origin: 'https://evil.example' })).status).toBe(403)
+  expect((await ask({ host: 'evil.example' })).status).toBe(403)
+})

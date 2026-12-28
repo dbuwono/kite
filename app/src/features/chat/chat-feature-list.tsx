@@ -56,7 +56,7 @@ export function ChatFeatureList() {
       ) : (
         <View style={styles.empty}>
           <UiKite size={84} />
-          <Text style={styles.emptyTitle}>Nobody in the air</Text>
+          <Text style={styles.emptyTitle}>No chats yet</Text>
           <UiQuietButton onPress={() => router.navigate('/')} title="Meet someone new" />
         </View>
       )}
