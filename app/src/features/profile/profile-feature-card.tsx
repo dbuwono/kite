@@ -30,7 +30,7 @@ const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
 const nameSize = (name: string) => Math.min(60, Math.floor(430 / Math.max(name.length, 1)))
 // Puts the age on the same line as the name, whose letters sit in the middle of a box 76 high.
-const ageDrop = (size: number) => 13.8 + size * 0.33
+const ageDrop = (size: number) => (Platform.OS === 'ios' ? 13.8 : 1.6) + size * 0.33
 
 /** The first time, you must finish the card to go on. */
 export function ProfileFeatureCard() {

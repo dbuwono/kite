@@ -183,7 +183,13 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
                 {person.age}
               </Text>
             </View>
-            <Pressable hitSlop={8} onPress={onMore} style={styles.more}>
+            <Pressable
+              accessibilityLabel={`More about ${person.name}`}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onMore}
+              style={styles.more}
+            >
               <UiIcon color={color.white} name="up" size={22} />
             </Pressable>
           </View>

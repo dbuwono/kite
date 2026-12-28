@@ -4,9 +4,26 @@ import { color, font } from './theme'
 import { UiGlass } from './ui-glass'
 
 /** A glass pill for the small, optional things that should not compete with a red button. */
-export function UiQuietButton({ label, onPress, title }: { label?: string; onPress: () => void; title: string }) {
+export function UiQuietButton({
+  disabled,
+  label,
+  onPress,
+  title,
+}: {
+  disabled?: boolean
+  label?: string
+  onPress: () => void
+  title: string
+}) {
   return (
-    <Pressable accessibilityLabel={label ?? title} accessibilityRole="button" onPress={onPress}>
+    <Pressable
+      accessibilityLabel={label ?? title}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={disabled && styles.off}
+    >
       {({ pressed }) => (
         <UiGlass interactive pressed={pressed} style={styles.pill}>
           <Text style={styles.title}>{title}</Text>
@@ -17,6 +34,7 @@ export function UiQuietButton({ label, onPress, title }: { label?: string; onPre
 }
 
 const styles = StyleSheet.create({
+  off: { opacity: 0.5 },
   pill: {
     alignItems: 'center',
     borderRadius: 24,

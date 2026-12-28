@@ -1,6 +1,6 @@
 import { useLoginWithEmail, useLoginWithOAuth } from '@privy-io/expo'
 import { useState } from 'react'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
@@ -48,65 +48,98 @@ export function AccountFeatureLogin() {
             {problem ? 'We could not set up your account' : 'Setting up your account'}
           </Text>
           <Text style={styles.line}>{problem ?? 'This takes a few seconds the first time.'}</Text>
+          {problem ? null : <ActivityIndicator color={color.red} />}
         </View>
       </UiScreen>
     )
 
+  const send = () => {
+    if (!busy && email.includes('@')) run(async () => setSent((await sendCode({ email })).success))
+  }
+  const enter = () => {
+    if (!busy && code.length === 6) run(() => loginWithCode({ code, email }))
+  }
+  const restart = () => {
+    setSent(false)
+    setCode('')
+    setError(null)
+  }
+
   return (
-    <UiScreen
-      footer={
-        <View style={styles.actions}>
-          {sent ? (
-            <UiButton
-              disabled={busy || code.length < 6}
-              label="Sign in"
-              onPress={() => run(() => loginWithCode({ code, email }))}
-              title="Sign in"
-            />
-          ) : (
-            <UiButton
-              disabled={busy || !email.includes('@')}
-              label="Email me a code"
-              onPress={() => run(async () => setSent((await sendCode({ email })).success))}
-              title="Email me a code"
-            />
-          )}
-          <UiQuietButton onPress={() => run(() => google.login({ provider: 'google' }))} title="Continue with Google" />
-        </View>
-      }
-    >
-      <View style={styles.body}>
-        <UiKite size={72} />
-        <Text style={[screenTitle, styles.title]}>Kite</Text>
-        <Text style={styles.line}>Sign in to meet people who reply.</Text>
-        <TextInput
-          accessibilityLabel="Your email"
-          autoCapitalize="none"
-          autoComplete="email"
-          editable={!sent}
-          keyboardType="email-address"
-          onChangeText={setEmail}
-          placeholder="you@example.com"
-          placeholderTextColor={color.hint}
-          style={styles.field}
-          value={email}
-        />
-        {sent ? (
+    <KeyboardAvoidingView behavior="padding" style={styles.page}>
+      <UiScreen
+        footer={
+          <View style={styles.actions}>
+            {sent ? (
+              <UiButton
+                disabled={busy || code.length < 6}
+                label="Sign in"
+                onPress={enter}
+                title={busy ? 'Signing in…' : 'Sign in'}
+              />
+            ) : (
+              <UiButton
+                disabled={busy || !email.includes('@')}
+                label="Email me a code"
+                onPress={send}
+                title={busy ? 'One moment…' : 'Email me a code'}
+              />
+            )}
+            {sent ? (
+              <UiQuietButton disabled={busy} onPress={restart} title="Use a different email" />
+            ) : (
+              <UiQuietButton
+                disabled={busy}
+                onPress={() => run(() => google.login({ provider: 'google' }))}
+                title="Continue with Google"
+              />
+            )}
+          </View>
+        }
+      >
+        <View style={styles.body}>
+          <UiKite size={72} />
+          <Text style={[screenTitle, styles.title]}>Kite</Text>
+          <Text style={styles.line}>
+            {sent ? `We sent a 6-digit code to ${email}.` : 'Sign in to meet people who reply.'}
+          </Text>
           <TextInput
-            accessibilityLabel="The code from your email"
-            autoFocus
-            keyboardType="number-pad"
-            maxLength={6}
-            onChangeText={setCode}
-            placeholder="6-digit code"
+            accessibilityLabel="Your email"
+            autoCapitalize="none"
+            autoComplete="email"
+            cursorColor={color.red}
+            editable={!sent && !busy}
+            keyboardType="email-address"
+            onChangeText={(text) => setEmail(text.trim())}
+            onSubmitEditing={send}
+            placeholder="you@example.com"
             placeholderTextColor={color.hint}
+            returnKeyType="go"
+            selectionColor={color.red}
             style={styles.field}
-            value={code}
+            value={email}
           />
-        ) : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
-    </UiScreen>
+          {sent ? (
+            <TextInput
+              accessibilityLabel="The code from your email"
+              autoComplete="one-time-code"
+              autoFocus
+              cursorColor={color.red}
+              keyboardType="number-pad"
+              maxLength={6}
+              onChangeText={setCode}
+              onSubmitEditing={enter}
+              placeholder="6-digit code"
+              placeholderTextColor={color.hint}
+              selectionColor={color.red}
+              style={styles.field}
+              value={code}
+            />
+          ) : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </View>
+      </UiScreen>
+    </KeyboardAvoidingView>
   )
 }
 
@@ -125,5 +158,6 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   line: { color: color.muted, fontFamily: font.body, fontSize: 17, textAlign: 'center' },
+  page: { backgroundColor: color.ground, flex: 1 },
   title: { marginTop: 4 },
 })

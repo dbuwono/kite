@@ -6,6 +6,7 @@ export type Saved = {
   contract?: string
   /** The last balance read, so a start with no connection does not show zero. */
   balance?: bigint
+  blind?: boolean
   chats: Chat[]
   history: Entry[]
   label?: Label | null

@@ -130,7 +130,11 @@ export function DiscoverFeature() {
           <View style={styles.empty}>
             <UiKite size={120} />
             <Text style={styles.emptyTitle}>That was everyone nearby</Text>
-            {unmatched.length ? <UiQuietButton onPress={() => setPassed([])} title="See them again" /> : null}
+            {unmatched.length ? (
+              <UiQuietButton onPress={() => setPassed([])} title="See them again" />
+            ) : (
+              <UiQuietButton onPress={() => router.navigate('/chats')} title="Go to your chats" />
+            )}
           </View>
         )}
       </Animated.ScrollView>
