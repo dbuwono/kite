@@ -18,6 +18,7 @@ export function WalletUiBlind({ on, onChange }: Props) {
       </View>
       <Switch
         accessibilityLabel="Blind date mode"
+        ios_backgroundColor="rgba(255,255,255,0.32)"
         onValueChange={onChange}
         style={styles.toggle}
         thumbColor={color.white}
