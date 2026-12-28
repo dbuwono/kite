@@ -79,7 +79,8 @@ export const guard = (verify: Verify) => {
     if (!SENDS.includes(path)) return next()
     if (!within(`send ${me}`, SENDS_PER_MINUTE, MINUTE)) return c.json({ error: 'too many requests' }, 429)
     const day =
-      within(`sends ${me}`, SENDS_PER_DAY, DAY) &&
+      // The app asks for these two by itself, again and again while a payout keeps failing.
+      (path === '/calls/claim' || path === '/calls/withdraw' || within(`sends ${me}`, SENDS_PER_DAY, DAY)) &&
       (path !== '/house/open' || within(`match ${me}`, MATCHES_PER_DAY, DAY))
     if (!day) return c.json({ error: 'that is all for today' }, 429)
 

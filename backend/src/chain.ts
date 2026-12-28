@@ -212,12 +212,12 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   }
 
   /** Refuses to start anything new on the last of the XLM. */
-  const mustHaveRoom = async () => {
+  const mustHaveRoom = async (what = 'matches') => {
     if (!env.minXlm) return
     const { balance, ext, numSubEntries } = await server.getAccountEntry(payer.publicKey())
     const held = ext.type === 'v1' && ext.v1.ext.type === 'v2' ? ext.v1.ext.v2 : { numSponsored: 0, numSponsoring: 0 }
     const reserve = BigInt(2 + numSubEntries + held.numSponsoring - held.numSponsored) * 5_000_000n
-    if (balance - reserve < BigInt(env.minXlm) * 10_000_000n) throw new BadCall('Kite is not starting new matches')
+    if (balance - reserve < BigInt(env.minXlm) * 10_000_000n) throw new BadCall(`Kite is not starting new ${what}`)
   }
 
   const today = { day: 0, people: 0 }
@@ -457,8 +457,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const signed = await authorizeEntry(entry, signature, validUntil, passphrase, call.who).catch(() => {
         throw new BadCall('the signature does not match the approval')
       })
-      // The approval's own number is stored until then, and the fee payer pays that rent.
-      if (validUntil > (await server.getLatestLedger()).sequence + APPROVAL_LEDGERS)
+      // The approval's own number is stored until then, and the fee payer pays that rent. The extra minute is for a
+      // network node that lags behind the one that prepared it.
+      if (validUntil > (await server.getLatestLedger()).sequence + APPROVAL_LEDGERS + 12)
         throw new BadCall('the approval lasts too long: prepare it again')
       if (call.method === 'open' || call.method === 'join') await mustHaveRoom()
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
@@ -631,7 +632,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       }
       // Checked before the queue too, so copies of a spent setup never take a place in it.
       await fresh()
-      await mustHaveRoom()
+      await mustHaveRoom('accounts')
       return oneAtATime(async () => {
         await fresh()
         const day = Math.floor(Date.now() / 86_400_000)
