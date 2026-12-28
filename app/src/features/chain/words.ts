@@ -7,6 +7,9 @@ const SORRY = 'Something went wrong on our side. Please try again.'
 const KNOWN: [part: string, said: string][] = [
   ['could not be reached', 'No connection. Check your internet and try again.'],
   ['sign in first', 'Please sign out and sign in again.'],
+  ['that is all for today', 'That was a lot for one day. Try again tomorrow.'],
+  ['not starting new matches', 'Kite is taking a break from new matches. Your open chats still work.'],
+  ['no more new accounts', 'Kite is full for today. Try again tomorrow.'],
   ['too many requests', 'That was a lot at once. Try again in a minute.'],
   ['busy', 'Kite is busy right now. Try again in a moment.'],
   ['cannot cover a stake', 'You do not have enough money for that.'],

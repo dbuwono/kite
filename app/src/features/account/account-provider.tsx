@@ -32,7 +32,12 @@ const setUp = async (who: string, sign: (who: string, payload: string) => Promis
     const setup = await api.setupPrepare(who)
     if (setup.ready) return who
     const sent = api.setupSubmit({ who, tx: setup.tx, tag: setup.tag, signature: await sign(who, setup.payload) })
-    if (await sent.then(() => true).catch((e) => (e instanceof Refused ? false : Promise.reject(e)))) return who
+    if (
+      await sent
+        .then(() => true)
+        .catch((e) => (e instanceof Refused && e.message.includes('out of date') ? false : Promise.reject(e)))
+    )
+      return who
   }
   throw new Error('your account could not be set up, try again')
 }

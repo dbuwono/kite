@@ -25,7 +25,7 @@ export const createApp = (
     app.use(cors())
   }
 
-  if (verify) app.use(guard(verify, env.newPeoplePerDay))
+  if (verify) app.use(guard(verify))
 
   app.get('/health', (c) => c.json({ ok: true }))
 

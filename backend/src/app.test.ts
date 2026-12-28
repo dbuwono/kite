@@ -80,25 +80,56 @@ test('a mainnet backend does not open up without a sign-in', () => {
   expect(loadEnv({ ...mainnet, HOST: '0.0.0.0', PRIVY_APP_ID: 'app' }).host).toBe('0.0.0.0')
 })
 
-test('with a sign-in, strangers get the public answers only and nobody can ask without end', async () => {
-  const env = loadEnv({ NEW_PEOPLE_PER_DAY: '2' })
-  const verify = async (token: string) => (token.startsWith('good') ? token : Promise.reject(new Error('bad')))
-  const app = createApp(env, null, verify)
-  const ask = async (path: string, token?: string, method = 'POST') =>
-    (await app.request(path, { method, headers: token ? { authorization: `Bearer ${token}` } : {} })).status
-  expect(await ask('/health', undefined, 'GET')).toBe(200)
-  expect(await ask('/config', undefined, 'GET')).toBe(200)
+const signedIn = () => {
+  const verify = async (token: string) => {
+    if (token === 'away') throw new Error('fetch failed')
+    if (!token.startsWith('good')) throw Object.assign(new Error('bad'), { code: 'ERR_JWS_INVALID' })
+    return token
+  }
+  const app = createApp(loadEnv({}), null, verify)
+  return async (path: string, token?: string, body: unknown = {}) =>
+    (
+      await app.request(path, {
+        method: 'POST',
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+        body: JSON.stringify(body),
+      })
+    ).status
+}
+// 503 below: past the guard, and the chain is off here.
+const [A, B] = [
+  'GD7ZPJJPEEOQGPN34KBRSLE5SD24XWCILQLN5PT4KSJTLMWCPQ7Y2W2N',
+  'GAQT6ZE36EBUYWGXLO7ZSULMBGTZ27OAUJRUZLUQE6FQAMG7OTIZ55IC',
+]
+
+test('with a sign-in, strangers get the public answers only', async () => {
+  const app = createApp(loadEnv({}), null, async () => 'me')
+  expect((await app.request('/health')).status).toBe(200)
+  expect((await app.request('/config')).status).toBe(200)
+  expect((await app.request(`/accounts/${A}`)).status).toBe(401)
+  const ask = signedIn()
   for (const path of ['/house/open', '/calls/prepare', '/setup/submit']) {
     expect(await ask(path)).toBe(401)
     expect(await ask(path, 'forged')).toBe(401)
+    // Privy being away is not the person's fault, and signing in again would not help.
+    expect(await ask(path, 'away')).toBe(503)
   }
-  // 503: past the guard, and the chain is off here.
-  expect(await ask('/setup/submit', 'good a')).toBe(503)
-  expect(await ask('/setup/submit', 'good b')).toBe(503)
-  expect(await ask('/setup/submit', 'good c')).toBe(429)
-  for (let i = 0; i < 20; i++) expect(await ask('/calls/prepare', 'good d')).toBe(503)
-  expect(await ask('/calls/prepare', 'good d')).toBe(429)
-  expect(await ask('/calls/prepare', 'good e')).toBe(503)
+})
+
+test('only what sends a transaction counts against the send limit, and each person has their own', async () => {
+  const ask = signedIn()
+  for (let i = 0; i < 40; i++) expect(await ask('/house/nudge', 'good a')).toBe(503)
+  for (let i = 0; i < 20; i++) expect(await ask('/calls/submit', 'good a')).toBe(503)
+  expect(await ask('/calls/submit', 'good a')).toBe(429)
+  expect(await ask('/calls/submit', 'good b')).toBe(503)
+})
+
+test('a person has one account, so nobody can ask in the name of strangers', async () => {
+  const ask = signedIn()
+  expect(await ask('/house/open', 'good a', { who: A })).toBe(503)
+  expect(await ask('/house/open', 'good a', { who: B })).toBe(403)
+  expect(await ask('/calls/prepare', 'good a', { who: B })).toBe(403)
+  expect(await ask('/house/open', 'good b', { who: B })).toBe(503)
 })
 
 test('only a token Privy signed for this app counts', async () => {
@@ -109,20 +140,21 @@ test('only a token Privy signed for this app counts', async () => {
   globalThis.fetch = (async () =>
     Response.json({ keys: [{ ...(await exportJWK(publicKey)), alg: 'ES256', kid: 'k' }] })) as unknown as typeof fetch
   try {
-    const make = (key: CryptoKey, aud: string, exp = '1h') =>
+    const make = (key: CryptoKey, aud: string, exp = '1h', iss = 'privy.io') =>
       new SignJWT({})
         .setProtectedHeader({ alg: 'ES256', kid: 'k' })
         .setSubject('did:privy:me')
-        .setIssuer('privy.io')
+        .setIssuer(iss)
         .setAudience(aud)
         .setIssuedAt()
         .setExpirationTime(exp)
         .sign(key)
     const verify = privy('app')
     expect(await verify(await make(privateKey, 'app'))).toBe('did:privy:me')
-    expect(verify(await make(privateKey, 'another'))).rejects.toThrow()
-    expect(verify(await make(other.privateKey, 'app'))).rejects.toThrow()
-    expect(verify(await make(privateKey, 'app', '-1h'))).rejects.toThrow()
+    await expect(verify(await make(privateKey, 'another'))).rejects.toThrow()
+    await expect(verify(await make(other.privateKey, 'app'))).rejects.toThrow()
+    await expect(verify(await make(privateKey, 'app', '-1h'))).rejects.toThrow()
+    await expect(verify(await make(privateKey, 'app', '1h', 'elsewhere'))).rejects.toThrow()
   } finally {
     globalThis.fetch = real
   }

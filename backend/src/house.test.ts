@@ -1,4 +1,14 @@
-import { Account, Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, xdr } from '@stellar/stellar-sdk'
+import {
+  Account,
+  Address,
+  authorizeEntry,
+  Keypair,
+  nativeToScVal,
+  Networks,
+  scValToNative,
+  SorobanDataBuilder,
+  xdr,
+} from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
 import { createChain, invocation, parseCall } from './chain'
@@ -23,7 +33,7 @@ const record = (fields: Record<string, xdr.ScVal>) =>
   )
 
 /** A network that keeps matches and balances in memory and answers the way the contract would. */
-const network = (set: { token?: string; issuer?: boolean } = {}) => {
+const network = (set: { token?: string; issuer?: boolean; minXlm?: number } = {}) => {
   const world = {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
@@ -52,6 +62,8 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
     down: false,
     /** Makes a call that needs no approval come back asking for one. */
     slipIn: false,
+    /** What the fee payer holds, in stroops. Three XLM of it are reserves. */
+    xlm: 1_000_000_000n,
   }
   const read = (tx: { operations: { func: { value: xdr.InvokeContractArgs } }[] }) => {
     const call = (tx.operations[0]!.func as unknown as { invokeContract: xdr.InvokeContractArgs }).invokeContract
@@ -122,6 +134,12 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
   const landed = new Map<string, xdr.ScVal>()
   const server = {
     getAccount: async (id: string) => new Account(id, '1'),
+    getLatestLedger: async () => ({ sequence: 100 }),
+    getAccountEntry: async () => ({
+      balance: world.xlm,
+      numSubEntries: 0,
+      ext: { type: 'v1', v1: { ext: { type: 'v2', v2: { numSponsored: 0, numSponsoring: 4 } } } },
+    }),
     getLedgerEntries: async (...keys: xdr.LedgerKey[]) => ({
       entries: keys.filter((k) => world.accounts.has(k.toXDR('base64'))).map((key) => ({ key })),
     }),
@@ -182,7 +200,7 @@ const network = (set: { token?: string; issuer?: boolean } = {}) => {
     ...(set.issuer ? { USDC_ISSUER: ISSUER } : {}),
     STAKE: String(STAKE),
   })
-  return { world, chain: createChain(env, server as never)! }
+  return { world, chain: createChain({ ...env, minXlm: set.minXlm ?? 0 }, server as never)! }
 }
 
 const methods = (sent: Sent[]) => sent.map((s) => s.method)
@@ -262,6 +280,41 @@ test('a person sends money out with their own approval, and only the transfer th
   await chain.submit(call, entry, validUntil, signature)
   expect(world.sent).toEqual([{ method: 'transfer', args: [call.who, call.to, 15n] }])
   expect(world.sentTo).toEqual([TOKEN])
+})
+
+test('on the last of the XLM nothing new starts, and open matches can still be finished', async () => {
+  const { chain, world } = network({ minXlm: 10 })
+  const who = someone()
+  world.balance.set(who, STAKE)
+  world.matches.push({ a: house.publicKey(), b: who, state: 'Open', turnA: true, deadline: 1, repliesA: 0 })
+  // Four sponsored reserves and the account's own two are 3 XLM, so 13 is just enough.
+  world.xlm = 129_999_999n
+  await expect(chain.houseOpen(who)).rejects.toThrow('not starting new matches')
+  await expect(chain.prepare({ method: 'join', who, id: 0 })).rejects.toThrow('not starting new matches')
+  await chain.claim(0)
+  expect(methods(world.sent)).toEqual(['claim'])
+  world.xlm = 130_000_000n
+  await chain.houseOpen(who)
+  expect(methods(world.sent)).toEqual(['claim', 'open'])
+})
+
+test('an approval that outlives the usual ten minutes is not paid for', async () => {
+  const { chain, world } = network()
+  const key = Keypair.random()
+  const call = { method: 'send' as const, who: key.publicKey(), to: someone(), amount: '15' }
+  world.balance.set(call.who, 15n)
+  const { entry } = await chain.prepare(call)
+  const long = 100_000
+  let payload: Uint8Array = new Uint8Array()
+  await authorizeEntry(
+    xdr.SorobanAuthorizationEntry.fromXDR(entry, 'base64'),
+    async (_, bytes) => ((payload = bytes), Promise.reject(new Error('captured'))),
+    long,
+    Networks.TESTNET,
+  ).catch(() => null)
+  const signature = Buffer.from(key.sign(Buffer.from(payload))).toString('hex')
+  await expect(chain.submit(call, entry, long, signature)).rejects.toThrow('lasts too long')
+  expect(world.sent).toEqual([])
 })
 
 test('a send needs another account and a whole amount above zero', () => {

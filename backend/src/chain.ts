@@ -123,7 +123,13 @@ const noSuchMatch = (e: unknown) => e instanceof BadCall && /#1\)/.test(e.messag
 
 type Server = Pick<
   rpc.Server,
-  'getAccount' | 'getLedgerEntries' | 'simulateTransaction' | 'sendTransaction' | 'getTransaction'
+  | 'getAccount'
+  | 'getAccountEntry'
+  | 'getLatestLedger'
+  | 'getLedgerEntries'
+  | 'simulateTransaction'
+  | 'sendTransaction'
+  | 'getTransaction'
 >
 
 export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 })) => {
@@ -204,6 +210,17 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       return land(ready)
     }, ours)
   }
+
+  /** Refuses to start anything new on the last of the XLM. */
+  const mustHaveRoom = async () => {
+    if (!env.minXlm) return
+    const { balance, ext, numSubEntries } = await server.getAccountEntry(payer.publicKey())
+    const held = ext.type === 'v1' && ext.v1.ext.type === 'v2' ? ext.v1.ext.v2 : { numSponsored: 0, numSponsoring: 0 }
+    const reserve = BigInt(2 + numSubEntries + held.numSponsoring - held.numSponsored) * 5_000_000n
+    if (balance - reserve < BigInt(env.minXlm) * 10_000_000n) throw new BadCall('Kite is not starting new matches')
+  }
+
+  const today = { day: 0, people: 0 }
 
   const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
 
@@ -382,6 +399,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   return {
     /** Works out what the person has to approve. Nothing is sent and nothing is paid here. */
     prepare: async (call: Call): Promise<PrepareResponse> => {
+      if (call.method === 'open' || call.method === 'join') await mustHaveRoom()
       const { contract, method } = await target(call)
       if (call.method === 'send') {
         if (usdc && (await missing(call.to, usdc)).trustline) throw new BadCall('that account cannot hold USDC yet')
@@ -439,6 +457,10 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const signed = await authorizeEntry(entry, signature, validUntil, passphrase, call.who).catch(() => {
         throw new BadCall('the signature does not match the approval')
       })
+      // The approval's own number is stored until then, and the fee payer pays that rent.
+      if (validUntil > (await server.getLatestLedger()).sequence + APPROVAL_LEDGERS)
+        throw new BadCall('the approval lasts too long: prepare it again')
+      if (call.method === 'open' || call.method === 'join') await mustHaveRoom()
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
       const { contract, method } = await target(call)
       const sent = await send(method, args(call), [signed], contract)
@@ -506,6 +528,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
           // Asked again after a join that failed: the same match, not a refusal that lasts the whole window.
           if ((await match(before)).state === 'waiting') return { hash: null, result: before }
         }
+        await mustHaveRoom()
         if (waitingNow >= MOST_WAITING) throw new BadCall('the sample people are busy, try again later')
         waitingNow++
         const me = account(house.publicKey())
@@ -516,6 +539,11 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       } finally {
         opening.delete(who)
       }
+    },
+
+    /** Resolves once nothing is on its way to the network any more. */
+    idle: async () => {
+      while (queued) await last
     },
 
     nudge: async (id: number) => (await move(id)) ?? { hash: null, result: null },
@@ -603,10 +631,16 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       }
       // Checked before the queue too, so copies of a spent setup never take a place in it.
       await fresh()
+      await mustHaveRoom()
       return oneAtATime(async () => {
         await fresh()
+        const day = Math.floor(Date.now() / 86_400_000)
+        if (today.day !== day) Object.assign(today, { day, people: 0 })
+        if (today.people >= env.newPeoplePerDay) throw new BadCall('no more new accounts today')
         tx.sign(payer)
-        return land(tx)
+        const sent = await land(tx)
+        today.people++
+        return sent
       })
     },
   }
