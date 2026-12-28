@@ -6,6 +6,8 @@ const SORRY = 'Something went wrong on our side. Please try again.'
 // The backend speaks to developers. Only what is listed here reaches a person, in words of their own.
 const KNOWN: [part: string, said: string][] = [
   ['could not be reached', 'No connection. Check your internet and try again.'],
+  ['sign in first', 'Please sign out and sign in again.'],
+  ['too many requests', 'That was a lot at once. Try again in a minute.'],
   ['busy', 'Kite is busy right now. Try again in a moment.'],
   ['cannot cover a stake', 'You do not have enough money for that.'],
   ['more than this account holds', 'You do not have enough money for that.'],
