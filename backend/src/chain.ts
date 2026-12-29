@@ -162,20 +162,31 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     const found = await server.getAccount(payer.publicKey())
     return BigInt(found.sequenceNumber()) < lastSequence ? new Account(payer.publicKey(), String(lastSequence)) : found
   }
+  const caughtUp = async <T extends { latestLedger: number }>(ask: () => Promise<T>) => {
+    for (let tries = 0; tries < 20; tries++) {
+      const found = await ask()
+      if (!(found.latestLedger < landedIn)) return found
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    // Not a BadCall: an old answer says nothing about what the contract would do now.
+    throw new Error('the network node is behind our last transaction')
+  }
 
   type Auth = xdr.SorobanAuthorizationEntry[]
   // Only a transaction that will be sent needs the real sequence number; a simulation does not check it.
   const simulate = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId, toSend = false) => {
     const source = toSend ? await payerAccount() : new Account(payer.publicKey(), '0')
-    const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
-      .addOperation(Operation.invokeContractFunction({ contract, function: method, args: values, auth }))
-      .setTimeout(VALID_SECONDS)
-      .build()
-    let sim = await server.simulateTransaction(tx)
-    for (let tries = 0; sim.latestLedger < landedIn && tries < 10; tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      sim = await server.simulateTransaction(tx)
-    }
+    // Built again on every try, so waiting does not use up the time it is valid. Building moves the source's number.
+    const build = () =>
+      new TransactionBuilder(new Account(source.accountId(), source.sequenceNumber()), {
+        fee: INCLUSION_FEE,
+        networkPassphrase: passphrase,
+      })
+        .addOperation(Operation.invokeContractFunction({ contract, function: method, args: values, auth }))
+        .setTimeout(VALID_SECONDS)
+        .build()
+    let tx!: Transaction
+    const sim = await caughtUp(() => server.simulateTransaction((tx = build())))
     if (!rpc.Api.isSimulationSuccess(sim)) throw new BadCall(`the contract refused: ${sim.error}`)
     return { tx, sim }
   }
@@ -185,11 +196,12 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     const hash = Buffer.from(ready.hash()).toString('hex')
     const deliver = () =>
       server.sendTransaction(ready).then(
-        (r) => r.status,
+        // A node that has not seen our last transaction calls the next number wrong. The same bytes cannot pay twice.
+        (r) => (r.status === 'ERROR' ? (r.errorResult?.result.type ?? r.status) : r.status),
         (error) => (console.error(error), 'PENDING' as const),
       )
     let status = await deliver()
-    for (let tries = 0; status === 'TRY_AGAIN_LATER' && tries < 3; tries++) {
+    for (let tries = 0; (status === 'TRY_AGAIN_LATER' || status === 'txBadSeq') && tries < 5; tries++) {
       await new Promise((resolve) => setTimeout(resolve, 2000))
       status = await deliver()
     }
@@ -248,7 +260,9 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
         ? [xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: asset.toTrustLineXDRObject() }))]
         : []),
     ]
-    const found = new Set((await server.getLedgerEntries(...keys)).entries.map((e) => e.key.toXDR('base64')))
+    const found = new Set(
+      (await caughtUp(() => server.getLedgerEntries(...keys))).entries.map((e) => e.key.toXDR('base64')),
+    )
     const [account, trustline] = keys.map((key) => !found.has(key.toXDR('base64')))
     return { account: !!account, trustline: !!trustline }
   }

@@ -50,7 +50,11 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     askAs: null as string | null,
     /** Makes a sent transaction untraceable: taken by the network, then never found. */
     vanish: false,
+    /** How many answers still come from a node that has not seen our last transaction. */
     behind: 0,
+    /** How many sends still reach a node that calls the sequence number wrong. */
+    badSeq: 0,
+    sequences: [] as string[],
     /** Makes a sent transaction never come back, so the queue stays full. */
     stall: false,
     /** Ledger keys that exist, as base64. */
@@ -185,6 +189,8 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     },
     sendTransaction: async (tx: never) => {
       if (world.stall) return new Promise(() => {})
+      world.sequences.push((tx as { sequence: string }).sequence)
+      if (world.badSeq-- > 0) return { status: 'ERROR', errorResult: { result: { type: 'txBadSeq' } } }
       const c = read(tx)
       world.sent.push({ method: c.method, args: c.args })
       world.sentTo.push(c.contract)
@@ -431,7 +437,22 @@ test('a node that is behind our last transaction is asked again, not believed', 
   world.behind = 2
   expect((await chain.prepare({ method: 'join', who, id: 0 })).payload).toMatch(/^[0-9a-f]{64}$/)
   expect(world.behind).toBeLessThan(1)
-})
+  // An answer that stays old is our trouble, not the contract saying no.
+  world.behind = 1000
+  await expect(chain.prepare({ method: 'join', who, id: 0 })).rejects.toThrow('behind our last transaction')
+}, 15_000)
+
+test('a send that reaches a node behind is delivered again, and the next one takes the next number', async () => {
+  const { chain, world } = network()
+  const [one, two] = [someone(), someone()]
+  world.balance.set(one, STAKE).set(two, STAKE)
+  world.badSeq = 1
+  await chain.houseOpen(one)
+  await chain.houseOpen(two)
+  expect(methods(world.sent)).toEqual(['open', 'open'])
+  // The stub's network always says 1, so only the backend's own memory can give 3.
+  expect(world.sequences).toEqual(['2', '2', '3'])
+}, 15_000)
 
 test('test money that was never sent can be asked for again', async () => {
   const { chain, world } = network()
