@@ -28,6 +28,8 @@ class Unclear extends Error {}
 const APPROVAL_LEDGERS = 120
 /** Stroops per operation, well above the minimum so a busy network does not drop a reply near its deadline. */
 const INCLUSION_FEE = '10000'
+/** The network answers 200 keys a call, and one of them is the contract's own. */
+const READ_TOGETHER = 199
 /** 20 XLM. The first call after a deploy pays weeks of storage rent; anything above this is not our call. */
 const MAX_RESOURCE_FEE = 200_000_000n
 const VALID_SECONDS = 30
@@ -117,9 +119,6 @@ const MOST_WAITING = 20
 const MOST_GIFTS = 50
 /** At a few seconds a call, the last of these still lands inside the 90 seconds the app waits for an answer. */
 const MOST_QUEUED = 12
-
-// Contract error 1, as the host words it.
-const noSuchMatch = (e: unknown) => e instanceof BadCall && /#1\)/.test(e.message)
 
 type Server = Pick<
   rpc.Server,
@@ -296,8 +295,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       })
       .catch((e) => ((asked = null), Promise.reject(e))))
 
-  const match = async (id: number): Promise<MatchResponse> => {
-    const m = await read<Record<string, unknown>>('get_match', [matchId(id)])
+  const match = async (id: number) => toMatch(id, await read('get_match', [matchId(id)]))
+  const toMatch = (id: number, m: Record<string, unknown>): MatchResponse => {
     const state = String(Array.isArray(m.state) ? m.state[0] : m.state).toLowerCase() as MatchResponse['state']
     return {
       id,
@@ -371,22 +370,61 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       sweeping = false
     }
   }
-  // ponytail: reads the unclosed matches one call each. Keep an index once there are many.
+  const stored = (key: xdr.ScVal) =>
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: new Address(contractId).toScAddress(),
+        key,
+        durability: xdr.ContractDataDurability.persistent,
+      }),
+    )
+  /** Reads matches straight from the contract's storage, many in one call, and how many there are. */
+  const readTogether = async (ids: number[]) => {
+    const keys = [
+      stored(xdr.ScVal.scvLedgerKeyContractInstance()),
+      ...ids.map((id) => stored(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Match'), matchId(id)]))),
+    ]
+    const found = new Map<number, MatchResponse>()
+    let count: number | null = null
+    for (const { val } of (await caughtUp(() => server.getLedgerEntries(...keys))).entries) {
+      if (val.type !== 'contractData') continue
+      const { key, val: value } = val.contractData
+      if (value.type === 'scvContractInstance') {
+        const next = value.instance.storage?.find((e) => String(scValToNative(e.key)) === 'NextId')
+        count = next ? Number(scValToNative(next.val)) : 0
+      } else {
+        const id = Number((scValToNative(key) as [string, bigint])[1])
+        found.set(id, toMatch(id, scValToNative(value) as Record<string, unknown>))
+      }
+    }
+    if (count === null) throw new Error('the contract could not be read')
+    return { count, found }
+  }
+  // ponytail: every pass reads all unclosed matches, 199 a call. Index them by person once there are thousands.
   const live = async function* (skip?: Set<number>) {
     let failed = 0
-    for (let id = 0; ; id++) {
-      if (closed.has(id) || skip?.has(id)) continue
-      const m = await match(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))
-      if (m instanceof Error) {
-        // Only "no such match" marks the end. One match that cannot be read must not hide the ones after it.
-        if (noSuchMatch(m)) return
-        if (++failed === 3) throw m
-        console.error(m)
-        continue
+    let count = Infinity
+    for (let id = 0; id < count;) {
+      const ids: number[] = []
+      for (; ids.length < READ_TOGETHER && id < count; id++) if (!closed.has(id) && !skip?.has(id)) ids.push(id)
+      if (!ids.length) return
+      const read = await readTogether(ids)
+      count = read.count
+      for (const one of ids.filter((i) => i < count)) {
+        // The network leaves out what it has archived. The contract can still say how such a match stands.
+        const m =
+          read.found.get(one) ??
+          (await match(one).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
+        if (m instanceof Error) {
+          // One match that cannot be read must not hide the ones after it.
+          if (++failed === 3) throw m
+          console.error(m)
+          continue
+        }
+        failed = 0
+        if (m.state !== 'open' && m.state !== 'waiting') closed.add(one)
+        else yield m
       }
-      failed = 0
-      if (m.state !== 'open' && m.state !== 'waiting') closed.add(id)
-      else yield m
     }
   }
   // Who opened a match never changes, so other people's are read once.
