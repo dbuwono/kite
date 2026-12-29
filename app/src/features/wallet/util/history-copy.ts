@@ -37,3 +37,6 @@ export const entryDetail = (entry: Entry, name: string, chat?: 'open' | 'lost') 
 }
 
 export const signed = (amount: bigint) => (amount < 0n ? `−$${formatUsdc(-amount)}` : `+$${formatUsdc(amount)}`)
+
+export const explorerPage = (address: string, real: boolean) =>
+  `https://stellar.expert/explorer/${real ? 'public' : 'testnet'}/account/${address}`
