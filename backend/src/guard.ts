@@ -2,6 +2,7 @@ import type { Context, Next } from 'hono'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
 import { isAccount } from './chain'
+import type { Store } from './store'
 
 /** Says who is behind a sign-in token, or throws. */
 export type Verify = (token: string) => Promise<string>
@@ -28,7 +29,7 @@ const MATCHES_PER_DAY = 20
 /** The routes that make the backend send a transaction because someone asked. */
 const SENDS = ['/calls/submit', '/calls/claim', '/calls/withdraw', '/house/open', '/house/faucet', '/setup/submit']
 
-// ponytail: counted in memory, so a restart forgets and it only works for one process. Use a store for more.
+// ponytail: by the minute, so memory will do for one process. The daily ones are in the store.
 const counter = () => {
   let seen = new Map<string, { count: number; until: number }>()
   return (key: string, most: number, span: number) => {
@@ -47,10 +48,8 @@ const badToken = (e: unknown) =>
   /^ERR_(JWT|JWS|JOSE_ALG|JWKS_NO_MATCHING)/.test(String((e as { code?: unknown })?.code))
 
 /** Lets only signed-in people past, and none of them often enough to empty the accounts that pay. */
-export const guard = (verify: Verify) => {
+export const guard = (verify: Verify, store: Store) => {
   const within = counter()
-  // ponytail: the first account a person uses is theirs until a restart. Ask Privy for the wallet when that is not enough.
-  const accounts = new Map<string, string>()
   const lines = new Map<string, Promise<void>>()
 
   return async (c: Context, next: Next) => {
@@ -73,15 +72,17 @@ export const guard = (verify: Verify) => {
     // Otherwise one person could have the house stake against the public address of everyone who holds USDC.
     const { who } = ((await c.req.json().catch(() => null)) ?? {}) as { who?: unknown }
     if (isAccount(who)) {
-      if ((accounts.get(me) ?? who) !== who) return c.json({ error: 'that is not your account' }, 403)
-      accounts.set(me, who)
+      // ponytail: the first account a person comes with is theirs. Ask Privy for the wallet when that is not enough.
+      if ((await store.accountOf(me, who)) !== who) return c.json({ error: 'that is not your account' }, 403)
     }
     if (!SENDS.includes(path)) return next()
     if (!within(`send ${me}`, SENDS_PER_MINUTE, MINUTE)) return c.json({ error: 'too many requests' }, 429)
     const day =
       // The app asks for these two by itself, again and again while a payout keeps failing.
-      (path === '/calls/claim' || path === '/calls/withdraw' || within(`sends ${me}`, SENDS_PER_DAY, DAY)) &&
-      (path !== '/house/open' || within(`match ${me}`, MATCHES_PER_DAY, DAY))
+      (path === '/calls/claim' ||
+        path === '/calls/withdraw' ||
+        (await store.within(`sends ${me}`, SENDS_PER_DAY, DAY))) &&
+      (path !== '/house/open' || (await store.within(`match ${me}`, MATCHES_PER_DAY, DAY)))
     if (!day) return c.json({ error: 'that is all for today' }, 429)
 
     // One at a time each, so nobody can fill the queue everyone shares.

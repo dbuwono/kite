@@ -1,9 +1,17 @@
+import { Keypair } from '@stellar/stellar-sdk'
+import { SQL } from 'bun'
+
 import { createApp } from './app'
 import { createChain } from './chain'
 import { loadEnv } from './env'
+import { memoryStore, postgresStore } from './store'
 
 const env = loadEnv()
-const chain = createChain(env)
+const scope = `${env.contractId}:${env.feePayerSecret && Keypair.fromSecret(env.feePayerSecret).publicKey()}`
+const store = env.databaseUrl ? postgresStore(new SQL(env.databaseUrl), scope) : memoryStore()
+// A database that cannot be reached should be in the log at start, not behind the first 502.
+store.next().catch(console.error)
+const chain = createChain(env, undefined, store)
 
 // A token or stake that does not match the contract should be in the log at start, not behind the first 502.
 chain?.rule().catch(console.error)
@@ -12,12 +20,18 @@ chain?.rule().catch(console.error)
 if (chain) setInterval(() => chain.sweep().catch(console.error), 30_000)
 
 // A call waits for its transaction to land, and for the ones queued ahead of it.
-const server = Bun.serve({ port: env.port, hostname: env.host, idleTimeout: 120, fetch: createApp(env, chain).fetch })
+const server = Bun.serve({
+  port: env.port,
+  hostname: env.host,
+  idleTimeout: 120,
+  fetch: createApp(env, chain, undefined, store).fetch,
+})
 console.log(`Listening on ${server.url}`)
 
 // A stop in the middle of a transaction would leave the person without an answer, and payouts unsent.
 process.on('SIGTERM', async () => {
   await server.stop()
   await chain?.idle()
+  await store.close()
   process.exit(0)
 })
