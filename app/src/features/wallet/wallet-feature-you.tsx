@@ -1,5 +1,6 @@
 import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -10,6 +11,7 @@ import { personOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
+import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { UiTextButton } from '@/ui/ui-text-button'
 import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
@@ -18,14 +20,14 @@ import { WalletUiBlind } from './ui/wallet-ui-blind'
 import { WalletUiCard } from './ui/wallet-ui-card'
 import { FACE, WalletUiEntry } from './ui/wallet-ui-entry'
 import { WalletUiProfile } from './ui/wallet-ui-profile'
-import { entryDetail, entryTitle, signed } from './util/history-copy'
+import { entryDetail, entryTitle, explorerPage, signed } from './util/history-copy'
 
 export function WalletFeatureYou() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
   const { blind, blurOf, book, real, setBlind } = useMatches()
-  const { logout } = useAccount()
+  const { address, logout } = useAccount()
 
   // The chat sends a stake you won on to its own page.
   const open = (personId: string) => router.push({ pathname: '/chat/[id]', params: { id: personId } })
@@ -48,9 +50,17 @@ export function WalletFeatureYou() {
         <WalletUiBlind on={blind} onChange={setBlind} />
         {book.history.length ? (
           <View style={styles.history}>
-            <Text accessibilityRole="header" style={styles.heading}>
-              Activity
-            </Text>
+            <View style={styles.headingRow}>
+              <Text accessibilityRole="header" style={styles.heading}>
+                Activity
+              </Text>
+              {address && real !== null ? (
+                <UiQuietButton
+                  onPress={() => void WebBrowser.openBrowserAsync(explorerPage(address, real)).catch(() => null)}
+                  title="View on Stellar"
+                />
+              ) : null}
+            </View>
             {book.history.map((entry, index) => {
               const personId = 'personId' in entry ? entry.personId : undefined
               const name = (personId && personOf(personId)?.name) || 'someone'
@@ -101,7 +111,8 @@ export function WalletFeatureYou() {
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
-  heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5, marginBottom: 6 },
+  heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5 },
+  headingRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   history: { marginTop: 8 },
   network: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6, marginTop: 8 },
   networkText: { color: color.muted, fontFamily: font.bold, fontSize: 14 },
