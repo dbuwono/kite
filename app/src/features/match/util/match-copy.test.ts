@@ -21,10 +21,16 @@ test('one reply and one hour are singular', () => {
   assert.equal(timeLeft(match, 0), '2 hours left')
 })
 
+test('the last minute and a half counts seconds, and never below zero', () => {
+  assert.equal(timeLeft(match, 7200 - 89), '89 seconds left')
+  assert.equal(timeLeft(match, 7200 - 1), '1 second left')
+  assert.equal(timeLeft(match, 9000), '0 seconds left')
+  assert.equal(timeLeftShort(match, 7200 - 45), '45s')
+})
+
 test('a window or a wait under an hour counts minutes, never zero hours', () => {
   assert.match(matchTerms({ ...RULE, window: 40 }, 'Lin'), /Reply within 1 minute, or Lin gets yours/)
   assert.equal(timeLeft(match, 7200 - 90), '2 minutes left')
-  assert.equal(timeLeft(match, 9000), '0 minutes left')
   assert.equal(timeLeftShort(match, 7200 - 90), '2m')
   assert.equal(timeLeftShort(match, 0), '2h')
   assert.equal(timeLeft(match, 7200 - 3590), '1 hour left')

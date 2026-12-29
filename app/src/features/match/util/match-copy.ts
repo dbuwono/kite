@@ -2,6 +2,8 @@ import { payout, type Match, type Rule } from '@kite/sdk'
 
 import { repliesToGo, usdc, type Book } from './match-book.ts'
 
+export const LAST_SECONDS = 90
+
 // Under an hour it counts minutes, so a short window never reads as zero hours.
 // Hours round down, since a deadline must never read later than it is. The slack keeps a fresh 48 from reading as 47.
 const parts = (seconds: number): [number, string] => {
@@ -28,9 +30,18 @@ export const repliesLeft = (match: Match, rule: Rule) => {
 
 export const thenBothBack = (rule: Rule) => `Then you both get $${usdc(rule.stake)} back`
 
-export const timeLeft = (match: Match, now: number) => `${span(match.deadline - now)} left`
+// The last minute and a half counts seconds: "2 minutes" for 61 seconds would read later than the deadline is.
+const lastSeconds = (match: Match, now: number) =>
+  match.deadline - now < LAST_SECONDS ? Math.max(0, match.deadline - now) : null
+
+export const timeLeft = (match: Match, now: number) => {
+  const left = lastSeconds(match, now)
+  return left === null ? `${span(match.deadline - now)} left` : `${left} second${left === 1 ? '' : 's'} left`
+}
 
 export const timeLeftShort = (match: Match, now: number) => {
+  const left = lastSeconds(match, now)
+  if (left !== null) return `${left}s`
   const [count, unit] = parts(match.deadline - now)
   return `${count}${unit[0]}`
 }

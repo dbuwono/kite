@@ -20,6 +20,7 @@ import {
   type Book,
   type Label,
 } from '../util/match-book'
+import { LAST_SECONDS } from '../util/match-copy'
 import { readMatches, writeMatches } from './match-store'
 
 const seconds = () => Math.floor(Date.now() / 1000)
@@ -217,7 +218,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   }
 
   const refresh = async (who: string) => {
-    // The screens count in minutes at the finest, so a minute is fine and spares a redraw every pass.
+    // A minute is fine here and spares a redraw every pass; the last seconds of a turn have their own timer.
     setNow((n) => (seconds() - n >= 60 ? seconds() : n))
     const { rule } = await configure()
     const lost = await find(who, rule).then(
@@ -229,6 +230,17 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     await Promise.allSettled([...open.map((c) => sync(who, c, rule)), refreshAccount(who)])
     if (lost) throw lost
   }
+
+  useEffect(() => {
+    const tick = setInterval(() => {
+      const time = seconds()
+      const closing = live.current.book.chats.some(
+        ({ match }) => match.state === 'open' && Math.abs(match.deadline - time) <= LAST_SECONDS,
+      )
+      if (closing) setNow(time)
+    }, 1000)
+    return () => clearInterval(tick)
+  }, [])
 
   useEffect(() => {
     if (!address) return
