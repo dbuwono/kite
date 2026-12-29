@@ -30,7 +30,7 @@ export const repliesLeft = (match: Match, rule: Rule) => {
 
 export const thenBothBack = (rule: Rule) => `Then you both get $${usdc(rule.stake)} back`
 
-// The last minute and a half counts seconds: "2 minutes" for 61 seconds would read later than the deadline is.
+// Minutes round up, which is too kind when only one is left.
 const lastSeconds = (match: Match, now: number) =>
   match.deadline - now < LAST_SECONDS ? Math.max(0, match.deadline - now) : null
 

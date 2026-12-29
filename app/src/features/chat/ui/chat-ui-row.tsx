@@ -1,7 +1,7 @@
 import type { Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { usdc, YOU, type Chat } from '@/features/match/util/match-book'
+import { canWrite, usdc, YOU, type Chat } from '@/features/match/util/match-book'
 import { closedLine, timeLeft, timeLeftShort } from '@/features/match/util/match-copy'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -21,13 +21,16 @@ type Props = {
 
 export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Props) {
   const open = chat.match.state === 'open'
-  const yourTurn = open && chat.match.turn === YOU
+  const running = canWrite(chat.match, now)
+  const yourTurn = running && chat.match.turn === YOU
   const line = preview(chat, person.name)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const won = chat.match.state === 'forfeited' && !lost
   const stake = usdc(rule.stake)
   const status = open
-    ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
+    ? running
+      ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
+      : 'Time ran out'
     : closedLine(chat.match, rule, person.name)
   return (
     <Pressable
