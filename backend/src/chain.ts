@@ -411,7 +411,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       const read = await readTogether(ids)
       count = read.count
       for (const one of ids.filter((i) => i < count)) {
-        // The network leaves out what it has archived. The contract can still say how such a match stands.
+        // A node may leave out what is archived. The contract can still say how such a match stands.
         const m =
           read.found.get(one) ??
           (await match(one).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
@@ -430,16 +430,17 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
   // Who opened a match never changes, so other people's are read once.
   const notMine = new Set<number>()
   const pass = async (me: string) => {
-    let waiting = 0
+    const mine: MatchResponse[] = []
+    const onTheWay = new Set(opening)
     for await (const m of live(notMine)) {
-      if (m.a !== me) {
-        notMine.add(m.id)
-        continue
-      }
-      if (m.state === 'waiting') waiting++
-      await move(m.id, m).catch(console.error)
+      if (m.a === me) mine.push(m)
+      else notMine.add(m.id)
     }
-    waitingNow = waiting
+    // Counted before the moves, which take long enough for new matches to open. One on its way may count twice: too
+    // strict until the next pass, never too loose.
+    for (const who of opening) onTheWay.add(who)
+    waitingNow = mine.filter((m) => m.state === 'waiting').length + onTheWay.size
+    for (const m of mine) await move(m.id, m).catch(console.error)
   }
   // ponytail: kept in memory, so a restart forgets. Move to storage with the first database.
   const waiting = new Map<string, number>()
