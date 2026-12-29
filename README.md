@@ -37,11 +37,11 @@ Kite is swipe and match as you know it, with one rule changed. With the numbers 
 Kite never takes a cut. Be decent and the rule costs you nothing. The stake, the window and the number of replies are set when the contract is deployed.
 
 <p align="center">
-  <img src=".github/readme/matched.jpg" width="250" alt="The match screen: You both put in $2. Reply within 48 hours or Lin gets yours." />
+  <img src=".github/readme/matched.jpg" width="250" alt="The match screen: You each put in $2. Reply within 48 hours, or Lin gets yours." />
   &nbsp;&nbsp;&nbsp;
   <img src=".github/readme/goodbye.jpg" width="250" alt="The goodbye sheet: Let go kindly. You both get $2 back." />
   &nbsp;&nbsp;&nbsp;
-  <img src=".github/readme/you.jpg" width="250" alt="The You page: balance, history and the line Your card says: Replies to 100%." />
+  <img src=".github/readme/you.jpg" width="250" alt="The You page: chats kept going, goodbyes, the balance in USDC on Stellar, and the activity list with a link to the explorer" />
 </p>
 
 ## How a match moves
@@ -158,6 +158,7 @@ cd landing && npm run dev                            # http://localhost:3000
 - `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
 - The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are accounts you fund yourself, on testnet to try it out, and the house also needs a trustline to the stake token and a balance of it.
 - To host the backend, build `backend/Dockerfile` from the root of the repository and pass the names in `backend/.env.example` as environment variables. With `PRIVY_APP_ID` set, every route but `/health` and `/config` asks for a Privy sign-in and limits each person. A mainnet backend refuses to start without it once it listens beyond its own computer. Leave `HOST` out there, since the image sets it. The limits are counted in memory and all transactions share one account, so run one copy and turn zero-downtime deploys off. Give it a minute to stop, so a transaction on its way can finish.
+- To host the landing page, build `landing/Dockerfile` from the root of the repository. It serves plain files on port 8080 and needs no settings.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
 `npm run check` at the root runs every check.
