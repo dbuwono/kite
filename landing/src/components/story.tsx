@@ -179,7 +179,7 @@ export const Story = () => {
               Where the $2 goes
             </a>
           </div>
-          <p className="note">In testing on Stellar testnet. No real money yet.</p>
+          <p className="note">The contract is live on Stellar mainnet. The app is a hackathon demo.</p>
         </div>
 
         <div className="stage">
