@@ -12,6 +12,7 @@
     "contracts": "cargo test --manifest-path contracts/Cargo.toml"
   },
   "overrides": {
-    "domutils": "^4.1.1"
+    "domutils": "^4.1.1",
+    "node-forge": "~1.5.0"
   }
 }
