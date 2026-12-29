@@ -9,7 +9,8 @@ COPY backend/package.json backend/
 COPY packages/sdk/package.json packages/sdk/
 RUN npm ci --omit=dev --ignore-scripts --workspace backend --workspace packages/sdk
 
-FROM oven/bun:1.2-alpine
+# The version CI tests with: the Postgres client is part of Bun.
+FROM oven/bun:1.3.3-alpine
 WORKDIR /kite
 # All of it: npm keeps some packages under backend/node_modules.
 COPY --from=deps /kite ./

@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test'
 import { createApp } from './app'
 import { BadCall, parseCall } from './chain'
 import { loadEnv } from './env'
+import { memoryStore, type Store } from './store'
 import { privy } from './guard'
 
 test('the backend starts on the example values alone and reports no contract', async () => {
@@ -82,13 +83,13 @@ test('a mainnet backend does not open up without a sign-in', () => {
   expect(loadEnv({ ...open, DATABASE_URL: 'postgres://db' }).host).toBe('0.0.0.0')
 })
 
-const signedIn = () => {
+const signedIn = (store?: Store) => {
   const verify = async (token: string) => {
     if (token === 'away') throw new Error('fetch failed')
     if (!token.startsWith('good')) throw Object.assign(new Error('bad'), { code: 'ERR_JWS_INVALID' })
     return token
   }
-  const app = createApp(loadEnv({}), null, verify)
+  const app = createApp(loadEnv({}), null, verify, store)
   return async (path: string, token?: string, body: unknown = {}) =>
     (
       await app.request(path, {
@@ -126,11 +127,26 @@ test('only what sends a transaction counts against the send limit, and each pers
   expect(await ask('/calls/submit', 'good b')).toBe(503)
 })
 
+test('the daily limits are kept in the store, and never stop what gets a stake back', async () => {
+  const store = memoryStore()
+  const day = 86_400_000
+  for (let i = 0; i < 20; i++) await store.within('match good a', 20, day)
+  for (let i = 0; i < 150; i++) await store.within('sends good b', 150, day)
+  const ask = signedIn(store)
+  expect(await ask('/house/open', 'good a')).toBe(429)
+  expect(await ask('/calls/submit', 'good a')).toBe(503)
+  expect(await ask('/calls/submit', 'good b')).toBe(429)
+  expect(await ask('/calls/claim', 'good b')).toBe(503)
+  expect(await ask('/calls/withdraw', 'good b')).toBe(503)
+})
+
 test('a person has one account, so nobody can ask in the name of strangers', async () => {
   const ask = signedIn()
   expect(await ask('/house/open', 'good a', { who: A })).toBe(503)
   expect(await ask('/house/open', 'good a', { who: B })).toBe(403)
-  expect(await ask('/calls/prepare', 'good a', { who: B })).toBe(403)
+  expect(await ask('/setup/submit', 'good a', { who: B })).toBe(403)
+  // Their own signature covers these, and with a new wallet they must still reach what they staked.
+  expect(await ask('/calls/prepare', 'good a', { who: B })).toBe(503)
   expect(await ask('/house/open', 'good b', { who: B })).toBe(503)
 })
 

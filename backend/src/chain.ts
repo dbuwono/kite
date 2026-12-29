@@ -32,8 +32,12 @@ const READ_TOGETHER = 199
 /** 20 XLM. The first call after a deploy pays weeks of storage rent; anything above this is not our call. */
 const MAX_RESOURCE_FEE = 200_000_000n
 const VALID_SECONDS = 30
+/** How long after a transaction's own expiry the network is still asked about it. */
+const LATE_SECONDS = 15
 /** Long enough for a phone to sign and answer. Any call landing in between makes the setup stale. */
 const SETUP_SECONDS = 60
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const isAccount = (value: unknown): value is string =>
   typeof value === 'string' && StrKey.isValidEd25519PublicKey(value)
@@ -114,7 +118,10 @@ export const houseMove = (match: Turn, house: string, now: number) => {
   return match.state === 'open' && match.turn === 'a' ? 'reply' : null
 }
 
+/** What the house's own opens are noted as; a person's are `open`. */
+const HOUSE_OPEN = 'house open'
 const MOST_WAITING = 20
+/** A day. */
 const MOST_GIFTS = 50
 /** At a few seconds a call, the last of these still lands inside the 90 seconds the app waits for an answer. */
 const MOST_QUEUED = 12
@@ -145,7 +152,6 @@ export const createChain = (
     throw new Error('USDC_ISSUER is not the issuer behind USDC_CONTRACT_ID')
 
   // ponytail: one source account means one transaction at a time. Use a pool of accounts when traffic needs it.
-  let last: Promise<unknown> = Promise.resolve()
   let queued = 0
   // `ours` is work the backend started itself. It is bounded by what really happened, so a crowd cannot shut it out.
   const oneAtATime = async <T>(job: () => Promise<T>, ours = false): Promise<T> => {
@@ -168,7 +174,7 @@ export const createChain = (
     for (let tries = 0; tries < 20; tries++) {
       const found = await ask()
       if (!(found.latestLedger < landedIn)) return found
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await pause(500)
     }
     // Not a BadCall: an old answer says nothing about what the contract would do now.
     throw new Error('the network node is behind our last transaction')
@@ -214,7 +220,7 @@ export const createChain = (
       )
     let status = await deliver()
     for (let tries = 0; (status === 'TRY_AGAIN_LATER' || status === 'txBadSeq') && tries < 5; tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await pause(2000)
       status = await deliver()
     }
     if (status !== 'PENDING' && status !== 'DUPLICATE') {
@@ -222,9 +228,9 @@ export const createChain = (
       throw new Error(`the network did not take the transaction: ${status}`)
     }
     // Waits past the transaction's own expiry, so giving up here means it can no longer land.
-    const giveUp = (expires + 15) * 1000
+    const giveUp = (expires + LATE_SECONDS) * 1000
     while (Date.now() < giveUp) {
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await pause(1000)
       const done = await server.getTransaction(hash).catch(() => null)
       if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
       const success = done.status === rpc.Api.GetTransactionStatus.SUCCESS
@@ -244,21 +250,34 @@ export const createChain = (
     if (before.sequence > lastSequence) lastSequence = before.sequence
     for (const { hash, sequence, expires } of await store.pending())
       for (;;) {
-        const done = await server.getTransaction(hash)
-        if (done.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
+        // One that cannot be read must not keep the others, or the house's answers, waiting.
+        const done = await server.getTransaction(hash).catch((e) => (console.error(e), null))
+        if (done && done.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
           await ended(hash, sequence, done.status === rpc.Api.GetTransactionStatus.SUCCESS, done.ledger)
           break
         }
         // The network has closed a ledger past its time, so it can no longer land.
-        if (done.latestLedgerCloseTime > expires) {
+        if (done && done.latestLedgerCloseTime > expires) {
           await store.ended(hash, 'lost')
           break
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000))
+        // By our own clock it is over too, but this node cannot say how. The next pass asks again.
+        if (Date.now() > (expires + LATE_SECONDS) * 1000) break
+        await pause(1000)
       }
   }
-  // Everything queued waits for this: what was in flight when the last backend stopped comes before anything new.
-  last = settle().catch(console.error)
+  // Everything new waits for this: what was in flight when the last backend stopped comes first.
+  const settled = (async () => {
+    for (;;) {
+      try {
+        return await settle()
+      } catch (error) {
+        console.error(error)
+        await pause(2000)
+      }
+    }
+  })()
+  let last: Promise<unknown> = settled
 
   const send = async (
     method: string,
@@ -404,10 +423,11 @@ export const createChain = (
   /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
   const sweep = async () => {
     // A pass can outlast the timer that starts the next one.
-    if (!house || sweeping) return
+    if (sweeping) return
     sweeping = true
     try {
-      if ((await store.pending()).length) await oneAtATime(settle, true)
+      if ((await store.pending()).length) await oneAtATime(settle, true).catch(console.error)
+      if (!house) return
       for (const m of await unclosed({ a: house.publicKey() })) await move(m.id, m).catch(console.error)
     } finally {
       sweeping = false
@@ -449,10 +469,11 @@ export const createChain = (
    */
   const unclosed = async (side: Side) => {
     const mine: MatchResponse[] = []
-    const ask = await store.unclosed(side)
+    await settled
+    // In this order: a match saved in between is then in both answers and dropped from one, never in neither.
     let next = await store.next()
+    const ask = (await store.unclosed(side)).filter((id) => id < next)
     let count = Infinity
-    let failed = 0
     while (ask.length || next < count) {
       const ids = ask.splice(0, READ_TOGETHER)
       while (ids.length < READ_TOGETHER && next < count) ids.push(next++)
@@ -464,13 +485,12 @@ export const createChain = (
         const m =
           read.found.get(id) ?? (await match(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
         if (m instanceof Error) {
-          // One match that cannot be read must not hide the ones after it.
-          if (++failed === 3) throw m
+          if (!(m instanceof BadCall)) throw m
+          // One match the contract cannot show must not hide the others.
           console.error(m)
           seen.push({ id, a: null, b: null, closed: false })
           continue
         }
-        failed = 0
         const closed = m.state !== 'open' && m.state !== 'waiting'
         seen.push({ id, a: m.a, b: m.b, closed })
         if (!closed && ('a' in side ? m.a === side.a : m.b === side.b)) mine.push(m)
@@ -624,7 +644,12 @@ export const createChain = (
       try {
         const { token, stake } = await rule()
         if ((await balance(who)) < stake) throw new BadCall('this account cannot cover a stake yet')
+        await settled
         const done = finished
+        // Opened by an earlier call whose end is still unknown, so the contract may not show it yet.
+        const unclear = (await store.pending()).filter((t) => t.kind === HOUSE_OPEN)
+        if (unclear.some((t) => t.who === who)) throw new BadCall('a sample person is already on the way')
+        const missed = unclear.filter((t) => !opening.has(t.who!)).length
         const waiting = (await unclosed({ a: house.publicKey() })).filter((m) => m.state === 'waiting')
         for (const m of waiting.filter((m) => m.b === who)) {
           // A match nobody joined in time is settled here, so the person can be liked again.
@@ -634,12 +659,12 @@ export const createChain = (
         }
         await mustHaveRoom()
         // Whatever had not ended before the matches were read may be missing from them, so it counts too.
-        if (waiting.length + begun - done >= MOST_WAITING)
+        if (waiting.length + begun - done + missed >= MOST_WAITING)
           throw new BadCall('the sample people are busy, try again later')
         const me = account(house.publicKey())
         const stakeIn = invocation(token, 'transfer', [me, account(contractId), nativeToScVal(stake, { type: 'i128' })])
         begun++
-        return await asHouse('open', [me, account(who)], contractId, [stakeIn], { kind: 'open', who }).finally(
+        return await asHouse('open', [me, account(who)], contractId, [stakeIn], { kind: HOUSE_OPEN, who }).finally(
           () => finished++,
         )
       } finally {
@@ -664,9 +689,10 @@ export const createChain = (
       if (gifting.has(who)) throw new BadCall('this account already has test money')
       gifting.add(who)
       try {
+        await settled
         // One whose end is unknown counts as paid: the money may still arrive.
         if (await store.count('faucet', { who })) throw new BadCall('this account already has test money')
-        if ((await store.count('faucet')) + gifting.size > MOST_GIFTS)
+        if ((await store.count('faucet', { since: Date.now() - 86_400_000 })) + gifting.size > MOST_GIFTS)
           throw new BadCall('the test money has run out for now')
         const { token, stake } = await rule()
         const amount = stake * 5n

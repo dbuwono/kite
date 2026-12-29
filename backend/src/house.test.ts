@@ -58,6 +58,10 @@ const network = (
     askAs: null as string | null,
     /** Makes a sent transaction untraceable: taken by the network, then never found. */
     vanish: false,
+    /** How one transaction, or `any`, ends instead of landing. */
+    fate: new Map<string, 'FAILED' | 'unreadable'>(),
+    /** Makes the network turn every transaction away. */
+    refuse: false,
     /** When the network closed its last ledger, in seconds. */
     clock: 0,
     /** How many answers still come from a node that has not seen our last transaction. */
@@ -240,6 +244,7 @@ const network = (
     sendTransaction: async (tx: never) => {
       if (world.stall) return new Promise(() => {})
       world.sequences.push((tx as { sequence: string }).sequence)
+      if (world.refuse) return { status: 'ERROR', errorResult: { result: { type: 'txInsufficientFee' } } }
       if (world.badSeq-- > 0) return { status: 'ERROR', errorResult: { result: { type: 'txBadSeq' } } }
       const c = read(tx)
       world.sent.push({ method: c.method, args: c.args })
@@ -247,10 +252,14 @@ const network = (
       landed.set(Buffer.from((tx as { hash: () => Uint8Array }).hash()).toString('hex'), run(c, true))
       return { status: 'PENDING' }
     },
-    getTransaction: async (hash: string) =>
-      world.vanish
+    getTransaction: async (hash: string) => {
+      const fate = world.fate.get(hash) ?? world.fate.get('any')
+      if (fate === 'unreadable') throw new Error('cannot be decoded')
+      if (fate) return { status: fate, ledger: 100 }
+      return world.vanish
         ? { status: 'NOT_FOUND', latestLedgerCloseTime: world.clock }
-        : { status: 'SUCCESS', ledger: 100, returnValue: landed.get(hash) },
+        : { status: 'SUCCESS', ledger: 100, returnValue: landed.get(hash) }
+    },
   }
   const env = loadEnv({
     KITE_CONTRACT_ID: KITE,
@@ -552,19 +561,132 @@ test('what was in flight at a stop is settled before anything new is sent', asyn
   const { store, start, world } = network()
   world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
   world.vanish = true
-  await store.sent({ hash: crypto.randomUUID(), kind: 'faucet', who: null, sequence: '1', expires: 50 })
+  await store.sent({ hash: crypto.randomUUID(), kind: 'faucet', who: null, sequence: '1', expires: 1e11 })
   const claim = start().claim(0)
   await new Promise((resolve) => setTimeout(resolve, 200))
   expect(world.sent).toEqual([])
   expect(await store.count('faucet')).toBe(1)
   // Its time has passed on the network's own clock, so it never landed.
-  world.clock = 51
+  world.clock = 1e11 + 1
   await new Promise((resolve) => setTimeout(resolve, 1200))
   world.vanish = false
   await claim
   expect(methods(world.sent)).toEqual(['claim'])
   expect([await store.count('faucet'), await store.count('claim')]).toEqual([0, 1])
   expect(await store.pending()).toEqual([])
+})
+
+test('one transaction nobody can read does not stop the house, and the others are settled', async () => {
+  const { store, start, world } = network()
+  const row = { a: house.publicKey(), b: someone(), state: 'Open', turnA: true, deadline: 1e12, repliesA: 0 }
+  world.matches.push(row)
+  const note = { kind: 'old', who: null, sequence: '1', expires: 1 }
+  const [stuck, failed, landed, later] = Array.from({ length: 4 }, () => crypto.randomUUID()) as [
+    string,
+    string,
+    string,
+    string,
+  ]
+  world.fate.set(stuck, 'unreadable').set(failed, 'FAILED')
+  for (const hash of [stuck, failed, landed]) await store.sent({ ...note, hash })
+  const chain = start()
+  await chain.sweep()
+  expect(methods(world.sent)).toEqual(['reply'])
+  expect((await store.pending()).map((t) => t.hash)).toEqual([stuck])
+  expect(await store.count('old')).toBe(2)
+  // One whose end was unclear while running is settled by the next pass.
+  await store.sent({ ...note, hash: later })
+  await chain.sweep()
+  expect((await store.pending()).map((t) => t.hash)).toEqual([stuck])
+  expect(await store.reached()).toMatchObject({ ledger: 100 })
+})
+
+test('a node that never gets past the last ledger does not hold up new work', async () => {
+  const { store, start, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  world.vanish = true
+  await store.sent({ hash: crypto.randomUUID(), kind: 'old', who: null, sequence: '1', expires: 1 })
+  const claim = start().claim(0)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(methods(world.sent)).toEqual(['claim'])
+  world.vanish = false
+  await claim
+  expect(await store.pending()).toHaveLength(1)
+})
+
+test('a transaction that fails or is turned away is written down as failed', async () => {
+  const { chain, store, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  world.fate.set('any', 'FAILED')
+  await expect(chain.claim(0)).rejects.toThrow('ended as FAILED')
+  world.matches[0]!.state = 'Open'
+  world.refuse = true
+  await expect(chain.claim(0)).rejects.toThrow('txInsufficientFee')
+  expect([await store.count('claim'), (await store.pending()).length]).toEqual([0, 0])
+})
+
+test('a payment that landed is answered even when its end cannot be written down', async () => {
+  const { chain, world } = network({}, { ...memoryStore(), ended: () => Promise.reject(new Error('no database')) })
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  expect((await chain.claim(0)).hash).toMatch(/^[0-9a-f]{64}$/)
+})
+
+test('after a restart a node that is behind our last transaction is still not believed', async () => {
+  const { store, start, world } = network()
+  const who = someone()
+  world.matches.push({ a: someone(), b: who, state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  const hash = crypto.randomUUID()
+  await store.sent({ hash, kind: 'old', who: null, sequence: '1', expires: 1 })
+  await store.ended(hash, 'landed', 100)
+  world.behind = 1
+  expect(await start().matchesOf(who)).toHaveLength(1)
+})
+
+test('a match someone else saves in the middle of a look is not missed', async () => {
+  for (const between of ['next', 'unclosed'] as const) {
+    const real = testStore()
+    const who = someone()
+    const a = someone()
+    const save = () => real.save([{ id: 0, a, b: who, closed: false }])
+    const next = async () => {
+      const found = await real.next()
+      if (between === 'next') await save()
+      return found
+    }
+    const unclosed: typeof real.unclosed = async (side) => {
+      const found = await real.unclosed(side)
+      if (between === 'unclosed') await save()
+      return found
+    }
+    const { chain, world } = network({}, { ...real, next, unclosed })
+    world.matches.push({ a, b: who, state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+    expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([0])
+  }
+})
+
+test('an open whose end is unknown counts for its person and toward the limit', async () => {
+  const { store, start, world } = network()
+  const [who, other] = [someone(), someone()]
+  world.balance.set(who, STAKE).set(other, STAKE)
+  const row = { a: house.publicKey(), state: 'Waiting', turnA: false, deadline: 1e12, repliesA: 0 }
+  for (let i = 0; i < 19; i++) world.matches.push({ ...row, b: someone() })
+  world.vanish = true
+  await store.sent({ hash: crypto.randomUUID(), kind: 'house open', who, sequence: '1', expires: 1 })
+  const chain = start()
+  await expect(chain.houseOpen(who)).rejects.toThrow('already on the way')
+  await expect(chain.houseOpen(other)).rejects.toThrow('busy')
+  expect(world.sent).toEqual([])
+})
+
+test('test money runs out for the day', async () => {
+  const { chain, store, world } = network()
+  for (let i = 0; i < 50; i++) {
+    const hash = crypto.randomUUID()
+    await store.sent({ hash, kind: 'faucet', who: someone(), sequence: '1', expires: 1 })
+    await store.ended(hash, 'landed', 100)
+  }
+  await expect(chain.faucet(someone())).rejects.toThrow('run out')
+  expect(world.sent).toEqual([])
 })
 
 test('nothing is sent while it cannot be written down first', async () => {
