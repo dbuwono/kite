@@ -59,7 +59,15 @@ export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Prop
           ]}
         >
           {/* Your own money coming back is not a gain, so only a stake you won carries a plus. */}
-          {open ? timeLeftShort(chat.match, now) : lost ? `−$${stake}` : won ? `+$${stake}` : `$${stake} back`}
+          {open
+            ? running
+              ? timeLeftShort(chat.match, now)
+              : 'Time ran out'
+            : lost
+              ? `−$${stake}`
+              : won
+                ? `+$${stake}`
+                : `$${stake} back`}
         </Text>
         {yourTurn ? <View style={styles.dot} /> : null}
       </View>

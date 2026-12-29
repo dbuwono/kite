@@ -132,7 +132,8 @@ export const createApp = (
 
   app.onError((error, c) => {
     if (error instanceof BadCall) {
-      const step = c.req.param('step') ?? ''
+      // From the URL, so quoted: a line break in it must not write a log line of its own.
+      const step = JSON.stringify(c.req.param('step') ?? '')
       console.warn(`${c.req.method} ${c.req.routePath} ${step} refused: ${error.message.split('\n')[0]}`)
       return c.json({ error: error.message }, 400)
     }
