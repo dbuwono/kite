@@ -154,15 +154,28 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     return run
   }
 
+  // A public node may answer from before our last transaction landed. Reads wait for that ledger, and the sequence
+  // number never goes back.
+  let landedIn = 0
+  let lastSequence = 0n
+  const payerAccount = async () => {
+    const found = await server.getAccount(payer.publicKey())
+    return BigInt(found.sequenceNumber()) < lastSequence ? new Account(payer.publicKey(), String(lastSequence)) : found
+  }
+
   type Auth = xdr.SorobanAuthorizationEntry[]
   // Only a transaction that will be sent needs the real sequence number; a simulation does not check it.
   const simulate = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId, toSend = false) => {
-    const source = toSend ? await server.getAccount(payer.publicKey()) : new Account(payer.publicKey(), '0')
+    const source = toSend ? await payerAccount() : new Account(payer.publicKey(), '0')
     const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
       .addOperation(Operation.invokeContractFunction({ contract, function: method, args: values, auth }))
       .setTimeout(VALID_SECONDS)
       .build()
-    const sim = await server.simulateTransaction(tx)
+    let sim = await server.simulateTransaction(tx)
+    for (let tries = 0; sim.latestLedger < landedIn && tries < 10; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      sim = await server.simulateTransaction(tx)
+    }
     if (!rpc.Api.isSimulationSuccess(sim)) throw new BadCall(`the contract refused: ${sim.error}`)
     return { tx, sim }
   }
@@ -188,6 +201,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       await new Promise((resolve) => setTimeout(resolve, 1000))
       const done = await server.getTransaction(hash).catch(() => null)
       if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
+      landedIn = Math.max(landedIn, done.ledger)
+      if (BigInt(ready.sequence) > lastSequence) lastSequence = BigInt(ready.sequence)
       if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
         throw new Error(`transaction ${hash} ended as ${done.status}`)
       const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
@@ -586,7 +601,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       await last
       const need = await missing(who, usdc)
       if (done(need)) return { ready: true }
-      const source = await server.getAccount(payer.publicKey())
+      const source = await payerAccount()
       const tx = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
       tx.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: who }))
       if (need.account) tx.addOperation(Operation.createAccount({ destination: who, startingBalance: '0' }))
@@ -623,7 +638,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       }
       // Another call used the sequence number, or the time ran out. Sending would only be refused.
       const fresh = async () => {
-        const source = await server.getAccount(payer.publicKey())
+        const source = await payerAccount()
         if (
           BigInt(source.sequenceNumber()) + 1n !== BigInt(tx.sequence) ||
           Number(tx.timeBounds!.maxTime) * 1000 < Date.now()
