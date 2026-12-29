@@ -50,6 +50,7 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     askAs: null as string | null,
     /** Makes a sent transaction untraceable: taken by the network, then never found. */
     vanish: false,
+    behind: 0,
     /** Makes a sent transaction never come back, so the queue stays full. */
     stall: false,
     /** Ledger keys that exist, as base64. */
@@ -145,12 +146,13 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     }),
     simulateTransaction: async (tx: never) => {
       if (world.down) throw new Error('timeout')
+      if (world.behind-- > 0) return { error: 'HostError: Error(Contract, #1)', latestLedger: 99 }
       const c = read(tx)
       let retval: xdr.ScVal
       try {
         retval = run(c, false)
       } catch (e) {
-        return { error: String(e) }
+        return { error: String(e), latestLedger: 100 }
       }
       const me = house.publicKey()
       // The contract takes the stake from whoever opens, and from the invited side when they join.
@@ -190,7 +192,7 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
       return { status: 'PENDING' }
     },
     getTransaction: async (hash: string) =>
-      world.vanish ? { status: 'NOT_FOUND' } : { status: 'SUCCESS', returnValue: landed.get(hash) },
+      world.vanish ? { status: 'NOT_FOUND' } : { status: 'SUCCESS', ledger: 100, returnValue: landed.get(hash) },
   }
   const env = loadEnv({
     KITE_CONTRACT_ID: KITE,
@@ -419,6 +421,16 @@ test('joining and opening are approved with one stake going in, and nothing else
   world.asked = STAKE + 1n
   await expect(chain.prepare(join)).rejects.toThrow('something other than the call')
   await expect(chain.prepare(open)).rejects.toThrow('something other than the call')
+})
+
+test('a node that is behind our last transaction is asked again, not believed', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.balance.set(who, STAKE)
+  await chain.houseOpen(who)
+  world.behind = 2
+  expect((await chain.prepare({ method: 'join', who, id: 0 })).payload).toMatch(/^[0-9a-f]{64}$/)
+  expect(world.behind).toBeLessThan(1)
 })
 
 test('test money that was never sent can be asked for again', async () => {
