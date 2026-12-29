@@ -13,4 +13,5 @@ RUN npm run build --workspace landing
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 COPY --from=build /kite/landing/out /usr/share/nginx/html
+COPY landing/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
