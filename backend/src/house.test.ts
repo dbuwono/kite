@@ -61,6 +61,10 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     accounts: new Set<string>(),
     /** A match number the network cannot read, for a reason other than it not existing. */
     broken: null as number | null,
+    /** Matches the network has put away. The contract can still be asked about them. */
+    archived: new Set<number>(),
+    /** How many times the ledger was read, however many keys at once. */
+    reads: 0,
     /** The stake the network asks a person to approve when they join or open. */
     asked: STAKE,
     /** Makes every simulation fail before anything is sent, as a network that is down would. */
@@ -78,6 +82,29 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
       values: call.args,
       args: call.args.map((v) => scValToNative(v)) as unknown[],
     }
+  }
+  const row = (m: Row) =>
+    record({
+      a: addr(m.a),
+      b: addr(m.b),
+      deadline: u64(m.deadline),
+      replies_a: xdr.ScVal.scvU32(m.repliesA),
+      replies_b: xdr.ScVal.scvU32(0),
+      state: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(m.state)]),
+      turn_a: xdr.ScVal.scvBool(m.turnA),
+    })
+  // What the network keeps for the contract: the count beside the contract itself, and one entry a match.
+  const kept = (key: xdr.LedgerKey) => {
+    if (key.type !== 'contractData') return []
+    const asked = key.contractData.key
+    const entry = (val: unknown) => [{ key, val: { type: 'contractData', contractData: { key: asked, val } } }]
+    if (asked.type === 'scvLedgerKeyContractInstance') {
+      const storage = [{ key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('NextId')]), val: u64(world.matches.length) }]
+      return entry({ type: 'scvContractInstance', instance: { storage } })
+    }
+    const id = Number((scValToNative(asked) as [string, bigint])[1])
+    const m = world.matches[id]
+    return m && id !== world.broken && !world.archived.has(id) ? entry(row(m)) : []
   }
   const run = (c: ReturnType<typeof read>, commit: boolean): xdr.ScVal => {
     const now = Math.floor(Date.now() / 1000)
@@ -98,16 +125,7 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     const m = world.matches[Number(first)]
     if (!m) throw new Error('HostError: Error(Contract, #1)')
     if (Number(first) === world.broken) throw new Error('HostError: Error(Storage, MissingValue)')
-    if (c.method === 'get_match')
-      return record({
-        a: addr(m.a),
-        b: addr(m.b),
-        deadline: u64(m.deadline),
-        replies_a: xdr.ScVal.scvU32(m.repliesA),
-        replies_b: xdr.ScVal.scvU32(0),
-        state: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(m.state)]),
-        turn_a: xdr.ScVal.scvBool(m.turnA),
-      })
+    if (c.method === 'get_match') return row(m)
     if (c.method === 'claim') {
       if (now <= m.deadline) throw new Error('ClockStillRunning')
       if (commit) m.state = m.state === 'Waiting' ? 'Expired' : 'Forfeited'
@@ -145,9 +163,15 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
       numSubEntries: 0,
       ext: { type: 'v1', v1: { ext: { type: 'v2', v2: { numSponsored: 0, numSponsoring: 4 } } } },
     }),
-    getLedgerEntries: async (...keys: xdr.LedgerKey[]) => ({
-      entries: keys.filter((k) => world.accounts.has(k.toXDR('base64'))).map((key) => ({ key })),
-    }),
+    getLedgerEntries: async (...keys: xdr.LedgerKey[]) => {
+      if (world.down) throw new Error('timeout')
+      if (keys.length > 200) throw new Error('too many keys')
+      world.reads++
+      return {
+        latestLedger: 100,
+        entries: keys.flatMap((k) => (world.accounts.has(k.toXDR('base64')) ? [{ key: k }] : kept(k))),
+      }
+    },
     simulateTransaction: async (tx: never) => {
       if (world.down) throw new Error('timeout')
       if (world.behind-- > 0) return { error: 'HostError: Error(Contract, #1)', latestLedger: 99 }
@@ -480,6 +504,23 @@ test('preparing an account setup takes no place in the queue', async () => {
     (e) => String(e),
   )
   expect(await Promise.race([setup, soon(100)])).toBe('still waiting')
+})
+
+test('hundreds of matches are read together, and an archived one is still found', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  for (let i = 0; i < 450; i++)
+    world.matches.push({
+      a: someone(),
+      b: i % 150 ? someone() : who,
+      state: 'Open',
+      turnA: false,
+      deadline: 1e12,
+      repliesA: 0,
+    })
+  world.archived.add(300)
+  expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([0, 150, 300])
+  expect(world.reads).toBe(3)
 })
 
 test('a match that cannot be read does not hide the ones after it from the house', async () => {
