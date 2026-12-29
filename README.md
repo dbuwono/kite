@@ -8,7 +8,7 @@
 
 <p align="center">
   A dating app on Stellar where going silent costs you $2 and replying costs nothing.<br />
-  Built for Stellar Hacks: Full Orbit. Running on Stellar testnet.
+  Built for Stellar Hacks: Full Orbit. Live on Stellar mainnet, with real USDC.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ You match, you say hi, and nobody answers. Ghosting costs the person who does it
 
 ## The rule
 
-Kite is swipe and match as you know it, with one rule changed. With the numbers of the testnet deploy:
+Kite is swipe and match as you know it, with one rule changed. With the numbers of the mainnet deploy:
 
 1. At a match, each person puts in **$2** (2 USDC). A contract on Stellar holds both.
 2. You take turns, and the person who joined second writes first. Each reply gives the other person a fresh **48 hours**.
@@ -64,7 +64,7 @@ Anyone may send a `claim` once a clock has run out; the app and the backend do i
 - **Nobody needs XLM**, the coin Stellar charges fees in. The backend is the source of every transaction and pays the fee. To join, reply or say goodbye, the person signs one approval for that one call, and the backend checks that it covers exactly that call before handing it out. The app does not decode the approval itself yet.
 - **No wallet app and no seed phrase.** Sign in with email or Google. A new person gets a Stellar account and a USDC trustline (what an account needs before it can hold USDC) in one transaction, with the backend lending the XLM both must hold in reserve.
 - **The stake is in dollars.** USDC is an asset on Stellar itself, so $2 means $2.
-- **Every turn can afford to be a transaction.** An ordinary reply cost the fee payer about 0.0008 XLM when measured on testnet.
+- **Every turn can afford to be a transaction.** An ordinary reply cost the fee payer about 0.0009 XLM when measured on mainnet.
 - **The record lives on the chain.** For each person the contract counts the chats they kept going, the goodbyes they said, the times they vanished, and every chat of theirs that closed. Only the contract writes it, so the reply rate on your card is one the app cannot dress up.
 
 ## How a call reaches the chain
@@ -88,22 +88,30 @@ sequenceDiagram
 
 ## What is real, and what is a stand-in
 
-| Part             | State                                                                                                                                                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar testnet. The stake, the window and the goal are set when it is deployed. |
-| `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                              |
-| `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Off until `FEE_PAYER_SECRET` is set.               |
-| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction on testnet.  |
-| `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                            |
+| Part             | State                                                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar mainnet and testnet. The stake, the window and the goal are set when it is deployed. |
+| `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                                          |
+| `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Off until `FEE_PAYER_SECRET` is set.                           |
+| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction.                         |
+| `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                        |
 
-The contract on Stellar testnet: `CBYSGLDYCUVKYI7FKL5QWXMPJY73CL6IGE47MWZQFS2DU7OKBMOFMAXE`.
+The contract, all three from the same code:
+
+| Where   | Contract                                                                                                                                                               | Rule                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Mainnet | [`CAXL7O4DG3BWW3B3D2TTAUHFMF2LPBTK262FQE2RD7AXLRGFLJTLBQHM`](https://stellar.expert/explorer/public/contract/CAXL7O4DG3BWW3B3D2TTAUHFMF2LPBTK262FQE2RD7AXLRGFLJTLBQHM) | 2 USDC, 48 hours, 10 replies each. The official one.                                                                   |
+| Mainnet | [`CDUBMWLPFUZRP5RAGQ3HSB55RB3OA5O5CEV7K2RTQNZARXJGDAAI6KAB`](https://stellar.expert/explorer/public/contract/CDUBMWLPFUZRP5RAGQ3HSB55RB3OA5O5CEV7K2RTQNZARXJGDAAI6KAB) | 2 USDC, **1 minute**, 2 replies each. Only for the demo video, so nobody has to wait 48 hours to see someone go quiet. |
+| Testnet | `CBYSGLDYCUVKYI7FKL5QWXMPJY73CL6IGE47MWZQFS2DU7OKBMOFMAXE`                                                                                                             | 2 test USDC, 48 hours, 10 replies each.                                                                                |
+
+The matches in the demo video are real transactions with real USDC on the 1-minute contract. The waits are cut or sped up.
 
 **Stand-ins, so the app can be tried alone:**
 
 - The people in Discover and on the landing page are sample people, and their reply rates are sample numbers. Your own rate, on the You page, is counted from your record.
-- One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Its answers are pre-written lines, and which sample people like you back is fixed.
+- One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Its answers are pre-written lines, and which sample people like you back is fixed. In the demo video, `HOUSE_REPLIES` makes one of them go quiet on purpose.
 - Two real people cannot match or message each other yet. Chat messages and your card never leave your phone.
-- Deposit hands out test money from that same account.
+- On testnet, Deposit hands out test money from that same account. On mainnet it shows your address, and the money is your own.
 
 ## The contract
 

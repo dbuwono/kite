@@ -22,7 +22,7 @@ const questions = [
   {
     ask: 'Can I use Kite today?',
     answer:
-      'Not yet. The app is being tested on Stellar testnet with sample people and test money, built for the Stellar Hacks: Full Orbit hackathon.',
+      'Not yet. The contract is live on Stellar mainnet with real USDC, but the people in the app are still sample people. It was built for the Stellar Hacks: Full Orbit hackathon.',
   },
 ]
 
