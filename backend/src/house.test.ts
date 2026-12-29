@@ -65,6 +65,12 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     archived: new Set<number>(),
     /** How many times the ledger was read, however many keys at once. */
     reads: 0,
+    /** How many matches were asked of the contract one by one. */
+    singles: 0,
+    /** Runs at every such read, before it is answered. */
+    onRead: null as (() => void) | null,
+    /** Makes the node leave out the contract itself. */
+    gone: false,
     /** The stake the network asks a person to approve when they join or open. */
     asked: STAKE,
     /** Makes every simulation fail before anything is sent, as a network that is down would. */
@@ -96,13 +102,18 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
   // What the network keeps for the contract: the count beside the contract itself, and one entry a match.
   const kept = (key: xdr.LedgerKey) => {
     if (key.type !== 'contractData') return []
+    if (Address.fromScAddress(key.contractData.contract).toString() !== KITE) return []
+    if (key.contractData.durability !== xdr.ContractDataDurability.persistent) return []
     const asked = key.contractData.key
     const entry = (val: unknown) => [{ key, val: { type: 'contractData', contractData: { key: asked, val } } }]
     if (asked.type === 'scvLedgerKeyContractInstance') {
+      if (world.gone) return []
       const storage = [{ key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('NextId')]), val: u64(world.matches.length) }]
       return entry({ type: 'scvContractInstance', instance: { storage } })
     }
-    const id = Number((scValToNative(asked) as [string, bigint])[1])
+    const [name, number] = scValToNative(asked) as [string, bigint]
+    if (name !== 'Match') return []
+    const id = Number(number)
     const m = world.matches[id]
     return m && id !== world.broken && !world.archived.has(id) ? entry(row(m)) : []
   }
@@ -125,7 +136,10 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     const m = world.matches[Number(first)]
     if (!m) throw new Error('HostError: Error(Contract, #1)')
     if (Number(first) === world.broken) throw new Error('HostError: Error(Storage, MissingValue)')
-    if (c.method === 'get_match') return row(m)
+    if (c.method === 'get_match') {
+      world.singles++
+      return row(m)
+    }
     if (c.method === 'claim') {
       if (now <= m.deadline) throw new Error('ClockStillRunning')
       if (commit) m.state = m.state === 'Waiting' ? 'Expired' : 'Forfeited'
@@ -166,7 +180,9 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     getLedgerEntries: async (...keys: xdr.LedgerKey[]) => {
       if (world.down) throw new Error('timeout')
       if (keys.length > 200) throw new Error('too many keys')
+      if (world.behind-- > 0) return { latestLedger: 99, entries: [] }
       world.reads++
+      world.onRead?.()
       return {
         latestLedger: 100,
         entries: keys.flatMap((k) => (world.accounts.has(k.toXDR('base64')) ? [{ key: k }] : kept(k))),
@@ -521,7 +537,48 @@ test('hundreds of matches are read together, and an archived one is still found'
   world.archived.add(300)
   expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([0, 150, 300])
   expect(world.reads).toBe(3)
+  expect(world.singles).toBe(1)
 })
+
+test('a match opened between two reads is found in the same pass', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  const row = { a: someone(), state: 'Open', turnA: false, deadline: 1e12, repliesA: 0 }
+  for (let i = 0; i < 250; i++) world.matches.push({ ...row, b: someone() })
+  world.onRead = () => void (world.reads === 2 && world.matches.push({ ...row, b: who }))
+  expect((await chain.matchesOf(who)).map((m) => m.id)).toEqual([250])
+})
+
+test('matches are not said to be none when the node is behind or leaves the contract out', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.balance.set(who, STAKE)
+  await chain.houseOpen(who)
+  world.behind = 1
+  expect(await chain.matchesOf(who)).toHaveLength(1)
+  expect(world.reads).toBe(1)
+  world.gone = true
+  await expect(chain.matchesOf(who)).rejects.toThrow('could not be read')
+})
+
+test('matches opened while the house goes through the others still count toward its limit of 20', async () => {
+  const { chain, world } = network()
+  const row = { a: house.publicKey(), state: 'Waiting', turnA: false, repliesA: 0 }
+  // Seventeen that wait, and one whose settling keeps the pass busy.
+  for (let i = 0; i < 18; i++) world.matches.push({ ...row, b: someone(), deadline: i ? 1e12 : 0 })
+  const open = () => {
+    const who = someone()
+    world.balance.set(who, STAKE)
+    return chain.houseOpen(who).catch(() => null)
+  }
+  const five = () => Promise.all(Array.from({ length: 5 }, open))
+  const onTheWay = open()
+  const sweep = chain.sweep()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await Promise.all([onTheWay, sweep, five()])
+  await five()
+  expect(methods(world.sent).filter((m) => m === 'open')).toHaveLength(2)
+}, 15_000)
 
 test('a match that cannot be read does not hide the ones after it from the house', async () => {
   const { chain, world } = network()
