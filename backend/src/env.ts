@@ -14,6 +14,8 @@ export type Env = {
   testAccountSecret: string | null
   /** The Privy app people sign in with. With it, every route that reads or spends asks for a sign-in. */
   privyAppId: string | null
+  /** Where to keep what must outlive a restart. Without it that is kept in memory. */
+  databaseUrl: string | null
   /** New accounts a day, for everyone together. */
   newPeoplePerDay: number
   /** Below this much spendable XLM no match or account is started, so the open ones can still be finished. */
@@ -46,6 +48,9 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
   // Without a sign-in anyone who can reach the routes can spend the money behind them.
   if (network === 'mainnet' && !privyAppId && source.HOST && source.HOST !== local)
     throw new Error('PRIVY_APP_ID must be set before a mainnet backend listens beyond this computer')
+  // Without a database every restart hands out the daily limits again and forgets what was in flight.
+  if (network === 'mainnet' && !source.DATABASE_URL && source.HOST && source.HOST !== local)
+    throw new Error('DATABASE_URL must be set before a mainnet backend listens beyond this computer')
   // A sample person who goes quiet hands real money to whoever matched, so that is only for a recording at home.
   if (network === 'mainnet' && source.HOUSE_REPLIES && source.HOST && source.HOST !== local)
     throw new Error('HOUSE_REPLIES must be empty on a mainnet backend that listens beyond this computer')
@@ -60,6 +65,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     houseSecret: source.HOUSE_SECRET || null,
     testAccountSecret: source.TEST_ACCOUNT_SECRET || null,
     privyAppId,
+    databaseUrl: source.DATABASE_URL || null,
     newPeoplePerDay: positive('NEW_PEOPLE_PER_DAY', source.NEW_PEOPLE_PER_DAY, 10),
     minXlm: network === 'mainnet' ? positive('MIN_XLM', source.MIN_XLM, 10) : 0,
     houseReplies: source.HOUSE_REPLIES ? positive('HOUSE_REPLIES', source.HOUSE_REPLIES, 1) : Infinity,

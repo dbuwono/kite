@@ -6,11 +6,13 @@ import { Hono } from 'hono'
 import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
 import type { Env } from './env'
 import { guard, privy, type Verify } from './guard'
+import { memoryStore, type Store } from './store'
 
 export const createApp = (
   env: Env,
   chain: Chain | null = createChain(env),
   verify: Verify | null = env.privyAppId ? privy(env.privyAppId) : null,
+  store: Store = memoryStore(),
 ) => {
   const app = new Hono()
   if (env.network === 'mainnet') {
@@ -25,7 +27,7 @@ export const createApp = (
     app.use(cors())
   }
 
-  if (verify) app.use(guard(verify))
+  if (verify) app.use(guard(verify, store))
 
   app.get('/health', (c) => c.json({ ok: true }))
 

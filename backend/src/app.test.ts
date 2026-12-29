@@ -77,7 +77,9 @@ test('a mainnet backend does not open up without a sign-in', () => {
   const mainnet = { STELLAR_NETWORK: 'mainnet', STELLAR_RPC_URL: 'https://rpc.example' }
   expect(loadEnv(mainnet).host).toBe('127.0.0.1')
   expect(() => loadEnv({ ...mainnet, HOST: '0.0.0.0' })).toThrow('PRIVY_APP_ID')
-  expect(loadEnv({ ...mainnet, HOST: '0.0.0.0', PRIVY_APP_ID: 'app' }).host).toBe('0.0.0.0')
+  const open = { ...mainnet, HOST: '0.0.0.0', PRIVY_APP_ID: 'app' }
+  expect(() => loadEnv(open)).toThrow('DATABASE_URL')
+  expect(loadEnv({ ...open, DATABASE_URL: 'postgres://db' }).host).toBe('0.0.0.0')
 })
 
 const signedIn = () => {
@@ -161,7 +163,12 @@ test('only a token Privy signed for this app counts', async () => {
 })
 
 test('a hosted mainnet backend never lets the sample people go quiet', () => {
-  const mainnet = { STELLAR_NETWORK: 'mainnet', STELLAR_RPC_URL: 'https://rpc.example', PRIVY_APP_ID: 'app' }
+  const mainnet = {
+    STELLAR_NETWORK: 'mainnet',
+    STELLAR_RPC_URL: 'https://rpc.example',
+    PRIVY_APP_ID: 'app',
+    DATABASE_URL: 'postgres://db',
+  }
   expect(() => loadEnv({ ...mainnet, HOST: '0.0.0.0', HOUSE_REPLIES: '1' })).toThrow('HOUSE_REPLIES')
   expect(loadEnv({ ...mainnet, HOST: '0.0.0.0', HOUSE_REPLIES: '' }).houseReplies).toBe(Infinity)
   expect(loadEnv({ ...mainnet, HOUSE_REPLIES: '2' }).houseReplies).toBe(2)

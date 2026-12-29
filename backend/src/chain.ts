@@ -19,10 +19,9 @@ import {
 import type { AccountResponse, Call, MatchResponse, PrepareResponse, SetupResponse, SubmitResponse } from '@kite/sdk'
 
 import type { Env } from './env'
+import { memoryStore, type Known, type Side, type Store } from './store'
 
 export class BadCall extends Error {}
-/** The transaction was handed to the network and its fate could not be read. It may still have landed. */
-class Unclear extends Error {}
 
 /** About ten minutes of ledgers: long enough to approve on a phone, short enough that a leaked approval dies. */
 const APPROVAL_LEDGERS = 120
@@ -131,7 +130,11 @@ type Server = Pick<
   | 'getTransaction'
 >
 
-export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 })) => {
+export const createChain = (
+  env: Env,
+  server: Server = new rpc.Server(env.rpcUrl, { timeout: 10_000 }),
+  store: Store = memoryStore(),
+) => {
   if (!env.contractId || !env.feePayerSecret) return null
   const contractId = env.contractId
   const payer = Keypair.fromSecret(env.feePayerSecret)
@@ -190,9 +193,19 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     return { tx, sim }
   }
 
-  const land = async (ready: Transaction): Promise<SubmitResponse> => {
-    // A request that throws may still have delivered the transaction, so it is watched like a sent one.
+  type Note = { kind: string; who?: string }
+  /** Notes how a transaction ended. Its answer is already certain, so a database that is away must not hide it. */
+  const ended = (hash: string, sequence: string, success: boolean, ledger: number) => {
+    landedIn = Math.max(landedIn, ledger)
+    if (BigInt(sequence) > lastSequence) lastSequence = BigInt(sequence)
+    return store.ended(hash, success ? 'landed' : 'failed', ledger).catch(console.error)
+  }
+
+  const land = async (ready: Transaction, { kind, who = null }: { kind: string; who?: string | null }) => {
     const hash = Buffer.from(ready.hash()).toString('hex')
+    const expires = Number(ready.timeBounds!.maxTime)
+    await store.sent({ hash, kind, who, sequence: ready.sequence, expires })
+    // A request that throws may still have delivered the transaction, so it is watched like a sent one.
     const deliver = () =>
       server.sendTransaction(ready).then(
         // A node that has not seen our last transaction calls the next number wrong. The same bytes cannot pay twice.
@@ -204,25 +217,57 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       await new Promise((resolve) => setTimeout(resolve, 2000))
       status = await deliver()
     }
-    if (status !== 'PENDING' && status !== 'DUPLICATE')
+    if (status !== 'PENDING' && status !== 'DUPLICATE') {
+      await store.ended(hash, 'failed').catch(console.error)
       throw new Error(`the network did not take the transaction: ${status}`)
+    }
     // Waits past the transaction's own expiry, so giving up here means it can no longer land.
-    const giveUp = (Number(ready.timeBounds!.maxTime) + 15) * 1000
+    const giveUp = (expires + 15) * 1000
     while (Date.now() < giveUp) {
       await new Promise((resolve) => setTimeout(resolve, 1000))
       const done = await server.getTransaction(hash).catch(() => null)
       if (!done || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) continue
-      landedIn = Math.max(landedIn, done.ledger)
-      if (BigInt(ready.sequence) > lastSequence) lastSequence = BigInt(ready.sequence)
-      if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
-        throw new Error(`transaction ${hash} ended as ${done.status}`)
+      const success = done.status === rpc.Api.GetTransactionStatus.SUCCESS
+      await ended(hash, ready.sequence, success, done.ledger)
+      if (!success) throw new Error(`transaction ${hash} ended as ${done.status}`)
       const result: unknown = done.returnValue ? scValToNative(done.returnValue) : null
       return { hash, result: typeof result === 'bigint' ? Number(result) : null }
     }
-    throw new Unclear(`transaction ${hash} did not land`)
+    // Left as sent: the next pass finds out whether it landed after all.
+    throw new Error(`transaction ${hash} did not land`)
   }
 
-  const send = async (method: string, values: xdr.ScVal[], auth?: Auth, contract = contractId, ours = false) => {
+  /** Finds out how earlier transactions ended. Runs in the queue, so nothing new leaves while one may still land. */
+  const settle = async () => {
+    const before = await store.reached()
+    landedIn = Math.max(landedIn, before.ledger)
+    if (before.sequence > lastSequence) lastSequence = before.sequence
+    for (const { hash, sequence, expires } of await store.pending())
+      for (;;) {
+        const done = await server.getTransaction(hash)
+        if (done.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
+          await ended(hash, sequence, done.status === rpc.Api.GetTransactionStatus.SUCCESS, done.ledger)
+          break
+        }
+        // The network has closed a ledger past its time, so it can no longer land.
+        if (done.latestLedgerCloseTime > expires) {
+          await store.ended(hash, 'lost')
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
+  }
+  // Everything queued waits for this: what was in flight when the last backend stopped comes before anything new.
+  last = settle().catch(console.error)
+
+  const send = async (
+    method: string,
+    values: xdr.ScVal[],
+    auth?: Auth,
+    contract = contractId,
+    ours = false,
+    note: Note = { kind: method },
+  ) => {
     // A call the contract refuses is turned away here, so it never holds up the people behind it.
     await simulate(method, values, auth, contract)
     return oneAtATime(async () => {
@@ -233,7 +278,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       // Read off the transaction itself: that is the number the signature commits to.
       if (BigInt(ready.fee) > MAX_RESOURCE_FEE) throw new Error(`refusing a fee of ${ready.fee}`)
       ready.sign(payer)
-      return land(ready)
+      return land(ready, note)
     }, ours)
   }
 
@@ -245,8 +290,6 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     const reserve = BigInt(2 + numSubEntries + held.numSponsoring - held.numSponsored) * 5_000_000n
     if (balance - reserve < BigInt(env.minXlm) * 10_000_000n) throw new BadCall(`Kite is not starting new ${what}`)
   }
-
-  const today = { day: 0, people: 0 }
 
   const tagFor = (tx: Transaction) => createHmac('sha256', payer.rawSecretKey()).update(tx.hash()).digest()
 
@@ -276,7 +319,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
 
   const withdraw = async (who: string) => {
     if ((await owed(who)) <= 0n) throw new BadCall('nothing is owed to this account')
-    return send('withdraw', [account(who)])
+    return send('withdraw', [account(who)], undefined, contractId, false, { kind: 'withdraw', who })
   }
 
   const read = async <T>(method: string, values: xdr.ScVal[] = [], contract = contractId) =>
@@ -326,6 +369,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     values: xdr.ScVal[],
     contract = contractId,
     beneath: xdr.SorobanAuthorizedInvocation[] = [],
+    note: Note = { kind: method },
   ) => {
     if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')
     const { sim } = await simulate(method, values, undefined, contract)
@@ -334,7 +378,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     mustBeApprovedBy(entry, house.publicKey())
     mustBeExactly(entry, invocation(contract, method, values, beneath))
     const signed = await authorizeEntry(entry, house, sim.latestLedger + APPROVAL_LEDGERS, passphrase)
-    return send(method, values, [signed], contract, true)
+    return send(method, values, [signed], contract, true, note)
   }
 
   /** Does what the house owes this match, if anything. Anyone may ask. */
@@ -356,8 +400,6 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     return sent
   }
 
-  const closed = new Set<number>()
-  let waitingNow = 0
   let sweeping = false
   /** Goes through the matches so the house never misses an answer or leaves a stake behind. Run it on a timer. */
   const sweep = async () => {
@@ -365,7 +407,8 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     if (!house || sweeping) return
     sweeping = true
     try {
-      await pass(house.publicKey())
+      if ((await store.pending()).length) await oneAtATime(settle, true)
+      for (const m of await unclosed({ a: house.publicKey() })) await move(m.id, m).catch(console.error)
     } finally {
       sweeping = false
     }
@@ -400,52 +443,47 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     if (count === null) throw new Error('the contract could not be read')
     return { count, found }
   }
-  // ponytail: every pass reads all unclosed matches, 199 a call. Index them by person once there are thousands.
-  const live = async function* (skip?: Set<number>) {
-    let failed = 0
+  /**
+   * The unclosed matches with this person on this side, as the contract has them now. The store says which ones to
+   * ask about; matches it has never seen are read along the way, so one opened without this backend is found too.
+   */
+  const unclosed = async (side: Side) => {
+    const mine: MatchResponse[] = []
+    const ask = await store.unclosed(side)
+    let next = await store.next()
     let count = Infinity
-    for (let id = 0; id < count;) {
-      const ids: number[] = []
-      for (; ids.length < READ_TOGETHER && id < count; id++) if (!closed.has(id) && !skip?.has(id)) ids.push(id)
-      if (!ids.length) return
+    let failed = 0
+    while (ask.length || next < count) {
+      const ids = ask.splice(0, READ_TOGETHER)
+      while (ids.length < READ_TOGETHER && next < count) ids.push(next++)
       const read = await readTogether(ids)
       count = read.count
-      for (const one of ids.filter((i) => i < count)) {
+      const seen: Known[] = []
+      for (const id of ids.filter((i) => i < count)) {
         // A node may leave out what is archived. The contract can still say how such a match stands.
         const m =
-          read.found.get(one) ??
-          (await match(one).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
+          read.found.get(id) ?? (await match(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
         if (m instanceof Error) {
           // One match that cannot be read must not hide the ones after it.
           if (++failed === 3) throw m
           console.error(m)
+          seen.push({ id, a: null, b: null, closed: false })
           continue
         }
         failed = 0
-        if (m.state !== 'open' && m.state !== 'waiting') closed.add(one)
-        else yield m
+        const closed = m.state !== 'open' && m.state !== 'waiting'
+        seen.push({ id, a: m.a, b: m.b, closed })
+        if (!closed && ('a' in side ? m.a === side.a : m.b === side.b)) mine.push(m)
       }
+      await store.save(seen)
     }
+    return mine
   }
-  // Who opened a match never changes, so other people's are read once.
-  const notMine = new Set<number>()
-  const pass = async (me: string) => {
-    const mine: MatchResponse[] = []
-    const onTheWay = new Set(opening)
-    for await (const m of live(notMine)) {
-      if (m.a === me) mine.push(m)
-      else notMine.add(m.id)
-    }
-    // Counted before the moves, which take long enough for new matches to open. One on its way may count twice: too
-    // strict until the next pass, never too loose.
-    for (const who of opening) onTheWay.add(who)
-    waitingNow = mine.filter((m) => m.state === 'waiting').length + onTheWay.size
-    for (const m of mine) await move(m.id, m).catch(console.error)
-  }
-  // ponytail: kept in memory, so a restart forgets. Move to storage with the first database.
-  const waiting = new Map<string, number>()
-  const gifted = new Set<string>()
+  const gifting = new Set<string>()
   const opening = new Set<string>()
+  // Stakes the house began to put in since the start, and how many of those calls have ended.
+  let begun = 0
+  let finished = 0
 
   // Closing a match only credits the payouts. Runs after the response, so a slow collection never fails the call.
   const collect = (id: number) =>
@@ -532,7 +570,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       if (call.method === 'open' || call.method === 'join') await mustHaveRoom()
       // The signed entry covers contract, function and arguments, so the host refuses it for any other call.
       const { contract, method } = await target(call)
-      const sent = await send(method, args(call), [signed], contract)
+      const sent = await send(method, args(call), [signed], contract, false, { kind: call.method, who: call.who })
       if (call.method === 'reply' || call.method === 'goodbye') collect(call.id)
       if (call.method === 'reply') move(call.id).catch(console.error)
       return sent
@@ -554,11 +592,7 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
     match,
 
     /** The unclosed matches `who` was invited to, so a phone that lost its notes can find its stakes again. */
-    matchesOf: async (who: string) => {
-      const found: MatchResponse[] = []
-      for await (const m of live()) if (m.b === who) found.push(m)
-      return found
-    },
+    matchesOf: (who: string) => unclosed({ b: who }),
 
     account: async (who: string): Promise<AccountResponse> => {
       const [record, need, held, due] = await Promise.all([
@@ -590,21 +624,24 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       try {
         const { token, stake } = await rule()
         if ((await balance(who)) < stake) throw new BadCall('this account cannot cover a stake yet')
-        const before = waiting.get(who)
-        if (before !== undefined) {
+        const done = finished
+        const waiting = (await unclosed({ a: house.publicKey() })).filter((m) => m.state === 'waiting')
+        for (const m of waiting.filter((m) => m.b === who)) {
           // A match nobody joined in time is settled here, so the person can be liked again.
-          await move(before).catch(() => null)
+          await move(m.id, m).catch(() => null)
           // Asked again after a join that failed: the same match, not a refusal that lasts the whole window.
-          if ((await match(before)).state === 'waiting') return { hash: null, result: before }
+          if ((await match(m.id)).state === 'waiting') return { hash: null, result: m.id }
         }
         await mustHaveRoom()
-        if (waitingNow >= MOST_WAITING) throw new BadCall('the sample people are busy, try again later')
-        waitingNow++
+        // Whatever had not ended before the matches were read may be missing from them, so it counts too.
+        if (waiting.length + begun - done >= MOST_WAITING)
+          throw new BadCall('the sample people are busy, try again later')
         const me = account(house.publicKey())
         const stakeIn = invocation(token, 'transfer', [me, account(contractId), nativeToScVal(stake, { type: 'i128' })])
-        const sent = await asHouse('open', [me, account(who)], contractId, [stakeIn])
-        if (sent.result !== null) waiting.set(who, sent.result)
-        return sent
+        begun++
+        return await asHouse('open', [me, account(who)], contractId, [stakeIn], { kind: 'open', who }).finally(
+          () => finished++,
+        )
       } finally {
         opening.delete(who)
       }
@@ -623,21 +660,21 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       if (!house) throw new BadCall('test money is off: set HOUSE_SECRET')
       if (env.network !== 'testnet') throw new BadCall('there is no test money on mainnet')
       if (who === house.publicKey() || who === payer.publicKey()) throw new BadCall('who must be someone else')
-      if (gifted.has(who)) throw new BadCall('this account already has test money')
-      if (gifted.size >= MOST_GIFTS) throw new BadCall('the test money has run out for now')
-      // Marked before sending, so calls made at the same moment cannot each be paid.
-      gifted.add(who)
+      // Held from here to the end, so calls made at the same moment cannot each be paid.
+      if (gifting.has(who)) throw new BadCall('this account already has test money')
+      gifting.add(who)
       try {
+        // One whose end is unknown counts as paid: the money may still arrive.
+        if (await store.count('faucet', { who })) throw new BadCall('this account already has test money')
+        if ((await store.count('faucet')) + gifting.size > MOST_GIFTS)
+          throw new BadCall('the test money has run out for now')
         const { token, stake } = await rule()
         const amount = stake * 5n
         if ((await balance(who)) >= amount) throw new BadCall('this account already has test money')
         const values = [account(house.publicKey()), account(who), nativeToScVal(amount, { type: 'i128' })]
-        return await asHouse('transfer', values, token)
-      } catch (error) {
-        // The mark stays only when the money may still arrive, or is already there.
-        const keep = error instanceof Unclear || (error instanceof BadCall && error.message.includes('already'))
-        if (!keep) gifted.delete(who)
-        throw error
+        return await asHouse('transfer', values, token, [], { kind: 'faucet', who })
+      } finally {
+        gifting.delete(who)
       }
     },
 
@@ -703,13 +740,11 @@ export const createChain = (env: Env, server: Server = new rpc.Server(env.rpcUrl
       await mustHaveRoom('accounts')
       return oneAtATime(async () => {
         await fresh()
-        const day = Math.floor(Date.now() / 86_400_000)
-        if (today.day !== day) Object.assign(today, { day, people: 0 })
-        if (today.people >= env.newPeoplePerDay) throw new BadCall('no more new accounts today')
+        const since = Math.floor(Date.now() / 86_400_000) * 86_400_000
+        if ((await store.count('setup', { since })) >= env.newPeoplePerDay)
+          throw new BadCall('no more new accounts today')
         tx.sign(payer)
-        const sent = await land(tx)
-        today.people++
-        return sent
+        return land(tx, { kind: 'setup', who })
       })
     },
   }

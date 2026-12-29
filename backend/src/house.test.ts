@@ -1,3 +1,4 @@
+import { SQL } from 'bun'
 import {
   Account,
   Address,
@@ -13,6 +14,7 @@ import { expect, test } from 'bun:test'
 
 import { createChain, invocation, parseCall } from './chain'
 import { loadEnv } from './env'
+import { memoryStore, postgresStore } from './store'
 
 const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'
 const TOKEN = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'
@@ -33,7 +35,13 @@ const record = (fields: Record<string, xdr.ScVal>) =>
   )
 
 /** A network that keeps matches and balances in memory and answers the way the contract would. */
-const network = (set: { token?: string; issuer?: boolean; minXlm?: number; houseReplies?: number } = {}) => {
+const db = process.env.TEST_DATABASE_URL ? new SQL(process.env.TEST_DATABASE_URL) : null
+const testStore = () => (db ? postgresStore(db, crypto.randomUUID()) : memoryStore())
+
+const network = (
+  set: { token?: string; issuer?: boolean; minXlm?: number; houseReplies?: number } = {},
+  store = testStore(),
+) => {
   const world = {
     matches: [] as Row[],
     balance: new Map<string, bigint>(),
@@ -50,6 +58,8 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     askAs: null as string | null,
     /** Makes a sent transaction untraceable: taken by the network, then never found. */
     vanish: false,
+    /** When the network closed its last ledger, in seconds. */
+    clock: 0,
     /** How many answers still come from a node that has not seen our last transaction. */
     behind: 0,
     /** How many sends still reach a node that calls the sequence number wrong. */
@@ -238,7 +248,9 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
       return { status: 'PENDING' }
     },
     getTransaction: async (hash: string) =>
-      world.vanish ? { status: 'NOT_FOUND' } : { status: 'SUCCESS', ledger: 100, returnValue: landed.get(hash) },
+      world.vanish
+        ? { status: 'NOT_FOUND', latestLedgerCloseTime: world.clock }
+        : { status: 'SUCCESS', ledger: 100, returnValue: landed.get(hash) },
   }
   const env = loadEnv({
     KITE_CONTRACT_ID: KITE,
@@ -248,13 +260,14 @@ const network = (set: { token?: string; issuer?: boolean; minXlm?: number; house
     ...(set.issuer ? { USDC_ISSUER: ISSUER } : {}),
     STAKE: String(STAKE),
   })
-  return {
-    world,
-    chain: createChain(
+  const start = () =>
+    createChain(
       { ...env, minXlm: set.minXlm ?? 0, houseReplies: set.houseReplies ?? Infinity },
       server as never,
-    )!,
-  }
+      store,
+    )!
+  /** `start` again is a restart: the same network and database, and nothing left in memory. */
+  return { world, store, start, chain: start() }
 }
 
 const methods = (sent: Sent[]) => sent.map((s) => s.method)
@@ -522,6 +535,46 @@ test('preparing an account setup takes no place in the queue', async () => {
   expect(await Promise.race([setup, soon(100)])).toBe('still waiting')
 })
 
+test('a restart forgets neither the match a sample person opened nor who has had test money', async () => {
+  const { chain, start, world } = network()
+  const who = someone()
+  await chain.faucet(who)
+  // Spent, so only the note of it can say no.
+  world.balance.set(who, STAKE)
+  await chain.houseOpen(who)
+  const again = start()
+  expect(await again.houseOpen(who)).toEqual({ hash: null, result: 0 })
+  await expect(again.faucet(who)).rejects.toThrow('already has test money')
+  expect(methods(world.sent)).toEqual(['transfer', 'open'])
+})
+
+test('what was in flight at a stop is settled before anything new is sent', async () => {
+  const { store, start, world } = network()
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  world.vanish = true
+  await store.sent({ hash: crypto.randomUUID(), kind: 'faucet', who: null, sequence: '1', expires: 50 })
+  const claim = start().claim(0)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(world.sent).toEqual([])
+  expect(await store.count('faucet')).toBe(1)
+  // Its time has passed on the network's own clock, so it never landed.
+  world.clock = 51
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  world.vanish = false
+  await claim
+  expect(methods(world.sent)).toEqual(['claim'])
+  expect([await store.count('faucet'), await store.count('claim')]).toEqual([0, 1])
+  expect(await store.pending()).toEqual([])
+})
+
+test('nothing is sent while it cannot be written down first', async () => {
+  const store = { ...memoryStore(), sent: () => Promise.reject(new Error('no database')) }
+  const { chain, world } = network({}, store)
+  world.matches.push({ a: someone(), b: someone(), state: 'Open', turnA: true, deadline: 0, repliesA: 0 })
+  await expect(chain.claim(0)).rejects.toThrow('no database')
+  expect(world.sent).toEqual([])
+})
+
 test('hundreds of matches are read together, and an archived one is still found', async () => {
   const { chain, world } = network()
   const who = someone()
@@ -555,6 +608,7 @@ test('matches are not said to be none when the node is behind or leaves the cont
   world.balance.set(who, STAKE)
   await chain.houseOpen(who)
   world.behind = 1
+  world.reads = 0
   expect(await chain.matchesOf(who)).toHaveLength(1)
   expect(world.reads).toBe(1)
   world.gone = true
@@ -577,7 +631,7 @@ test('matches opened while the house goes through the others still count toward 
   await new Promise((resolve) => setTimeout(resolve, 50))
   await Promise.all([onTheWay, sweep, five()])
   await five()
-  expect(methods(world.sent).filter((m) => m === 'open')).toHaveLength(2)
+  expect(world.matches.filter((m) => m.state === 'Waiting')).toHaveLength(20)
 }, 15_000)
 
 test('a match that cannot be read does not hide the ones after it from the house', async () => {
