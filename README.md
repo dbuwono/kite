@@ -12,6 +12,12 @@
 </p>
 
 <p align="center">
+  <a href="https://usekite.love">Website</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dbuwono/kite/releases/latest/download/kite-demo.mp4">Demo video</a> &nbsp;·&nbsp;
+  <a href="https://github.com/dbuwono/kite/releases/latest/download/kite.apk">Android app</a>
+</p>
+
+<p align="center">
   <img src=".github/readme/banner.jpg" width="820" alt="The Kite landing page: Someone is always on the other end" />
 </p>
 
@@ -158,6 +164,7 @@ cd landing && npm run dev                            # http://localhost:3000
 - `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
 - The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are accounts you fund yourself, on testnet to try it out, and the house also needs a trustline to the stake token and a balance of it.
 - To host the backend, build `backend/Dockerfile` from the root of the repository and pass the names in `backend/.env.example` as environment variables. With `PRIVY_APP_ID` set, every route but `/health` and `/config` asks for a Privy sign-in and limits each person. A mainnet backend refuses to start without it once it listens beyond its own computer. Leave `HOST` out there, since the image sets it. It also needs `DATABASE_URL`, a Postgres database: the backend makes its own tables and keeps the daily limits, the matches to ask the contract about and what was sent, so a restart loses none of it. All transactions share one account, so run one copy and turn zero-downtime deploys off. Give it a minute to stop, so a transaction on its way can finish.
+- The Android app linked at the top runs on mainnet: a match there takes $2 of real USDC from you, by the official 48-hour contract.
 - To host the landing page, build `landing/Dockerfile` from the root of the repository. It serves plain files on port 8080 and needs no settings.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
