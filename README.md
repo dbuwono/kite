@@ -8,7 +8,7 @@
 
 <p align="center">
   A dating app on Stellar where going silent costs you $2 and replying costs nothing.<br />
-  Built for Stellar Hacks: Full Orbit. Live on Stellar mainnet, with real USDC.
+  Built for Stellar Hacks: Full Orbit. The contract is live on Stellar mainnet, with real USDC.
 </p>
 
 <p align="center">
@@ -156,7 +156,7 @@ cd landing && npm run dev                            # http://localhost:3000
 
 - The app has native modules, so it needs its own build (`npm run android` or `npm run ios`) and does not run in Expo Go.
 - `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
-- The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are testnet accounts you fund yourself, and the house also needs a trustline to the stake token and a balance of it.
+- The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are accounts you fund yourself, on testnet to try it out, and the house also needs a trustline to the stake token and a balance of it.
 - To host the backend, build `backend/Dockerfile` from the root of the repository and pass the names in `backend/.env.example` as environment variables. With `PRIVY_APP_ID` set, every route but `/health` and `/config` asks for a Privy sign-in and limits each person. A mainnet backend refuses to start without it once it listens beyond its own computer. Leave `HOST` out there, since the image sets it. The limits are counted in memory and all transactions share one account, so run one copy and turn zero-downtime deploys off. Give it a minute to stop, so a transaction on its way can finish.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 
