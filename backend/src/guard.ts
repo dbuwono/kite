@@ -71,9 +71,11 @@ export const guard = (verify: Verify, store: Store) => {
 
     // Otherwise one person could have the house stake against the public address of everyone who holds USDC.
     const { who } = ((await c.req.json().catch(() => null)) ?? {}) as { who?: unknown }
-    if (isAccount(who)) {
-      // ponytail: the first account a person comes with is theirs. Ask Privy for the wallet when that is not enough.
-      if ((await store.accountOf(me, who)) !== who) return c.json({ error: 'that is not your account' }, 403)
+    // Only where the backend's own money moves: elsewhere the account signs, and a new wallet must still reach its stakes.
+    if (isAccount(who) && /^\/(house|setup)\//.test(path)) {
+      // ponytail: the first account a person comes with is theirs for a day. Ask Privy for the wallet when that is not
+      // enough.
+      if ((await store.accountOf(me, who, DAY)) !== who) return c.json({ error: 'that is not your account' }, 403)
     }
     if (!SENDS.includes(path)) return next()
     if (!within(`send ${me}`, SENDS_PER_MINUTE, MINUTE)) return c.json({ error: 'too many requests' }, 429)

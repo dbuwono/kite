@@ -27,8 +27,8 @@ export type Store = {
   count: (kind: string, only?: { who?: string; since?: number }) => Promise<number>
   /** Counts one more use of `key`, or says no when `most` were counted in this span. */
   within: (key: string, most: number, span: number) => Promise<boolean>
-  /** The account this person uses: the first one they came with. */
-  accountOf: (person: string, account: string) => Promise<string>
+  /** The account this person uses: the first one they came with, until `span` is over. */
+  accountOf: (person: string, account: string, span: number) => Promise<string>
   close: () => Promise<void>
 }
 
@@ -37,7 +37,7 @@ export const memoryStore = (): Store => {
   const matches = new Map<number, Known>()
   const txs = new Map<string, Sent & { how: Ending | null; ledger: number; at: number }>()
   const uses = new Map<string, { count: number; until: number }>()
-  const accounts = new Map<string, string>()
+  const accounts = new Map<string, { account: string; until: number }>()
   return {
     unclosed: async (side) =>
       [...matches.values()]
@@ -81,9 +81,10 @@ export const memoryStore = (): Store => {
       uses.set(key, { ...live, count: live.count + 1 })
       return true
     },
-    accountOf: async (person, account) => {
-      if (!accounts.has(person)) accounts.set(person, account)
-      return accounts.get(person)!
+    accountOf: async (person, account, span) => {
+      const now = Date.now()
+      if ((accounts.get(person)?.until ?? 0) <= now) accounts.set(person, { account, until: now + span })
+      return accounts.get(person)!.account
     },
     close: async () => {},
   }
@@ -101,13 +102,25 @@ const TABLES = [
     created_at timestamptz not null default now())`,
   `create index if not exists transactions_kind on transactions (scope, kind, created_at)`,
   `create index if not exists transactions_pending on transactions (scope) where status = 'sent'`,
+  `create index if not exists transactions_reached on transactions (scope, sequence) where ledger is not null`,
   `create table if not exists uses (
     scope text not null, key text not null, count integer not null, until timestamptz not null,
     primary key (scope, key))`,
   `create table if not exists people (
-    scope text not null, person text not null, account text not null,
+    scope text not null, person text not null, account text not null, until timestamptz not null,
     primary key (scope, person))`,
 ]
+
+type Ask = (...asked: unknown[]) => Promise<unknown>
+const inTime =
+  (ask: Ask): Ask =>
+  (...asked) => {
+    let timer: Timer
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('the database did not answer')), 6000)
+    })
+    return Promise.race([ask(...asked), late]).finally(() => clearTimeout(timer))
+  }
 
 /** `scope` keeps one contract and fee payer apart from another in the same database. */
 export const postgresStore = (db: SQL, scope: string): Store => {
@@ -128,7 +141,7 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     sequence: String(r.sequence),
     expires: Number(r.expires),
   })
-  return {
+  const store: Store = {
     unclosed: async (side) => {
       await ready()
       const rows: Row[] =
@@ -153,9 +166,11 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     sent: async (tx) => {
       await ready()
       await db`insert into transactions (hash, scope, kind, who, sequence, expires)
-        values (${tx.hash}, ${scope}, ${tx.kind}, ${tx.who}, ${tx.sequence}::numeric, ${tx.expires})`
+        values (${tx.hash}, ${scope}, ${tx.kind}, ${tx.who}, ${tx.sequence}::numeric, ${tx.expires})
+        on conflict (hash) do update set status = 'sent', ledger = null`
     },
     ended: async (hash, how, ledger) => {
+      await ready()
       await db`update transactions set status = ${how}, ledger = ${ledger ?? null} where hash = ${hash}`
     },
     pending: async () => {
@@ -166,9 +181,10 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     },
     reached: async () => {
       await ready()
-      const [row] = await db`select coalesce(max(ledger), 0) as ledger, coalesce(max(sequence), 0) as sequence
-        from transactions where scope = ${scope} and ledger is not null`
-      return { ledger: Number(row.ledger), sequence: BigInt(row.sequence) }
+      // The highest number of one account is also in its latest ledger.
+      const [row] = await db`select ledger, sequence from transactions
+        where scope = ${scope} and ledger is not null order by sequence desc limit 1`
+      return { ledger: Number(row?.ledger ?? 0), sequence: BigInt(row?.sequence ?? 0) }
     },
     count: async (kind, { who, since = 0 } = {}) => {
       await ready()
@@ -188,12 +204,18 @@ export const postgresStore = (db: SQL, scope: string): Store => {
         where uses.until <= now() or uses.count < ${most} returning count`
       return rows.length > 0
     },
-    accountOf: async (person, account) => {
+    accountOf: async (person, account, span) => {
       await ready()
-      await db`insert into people (scope, person, account) values (${scope}, ${person}, ${account}) on conflict do nothing`
+      await db`insert into people (scope, person, account, until)
+        values (${scope}, ${person}, ${account}, ${new Date(Date.now() + span)})
+        on conflict (scope, person) do update set account = excluded.account, until = excluded.until
+        where people.until <= now()`
       const [row] = await db`select account from people where scope = ${scope} and person = ${person}`
       return row.account
     },
-    close: () => db.close(),
+    close: () => db.close({ timeout: 5 }),
   }
+  // The client has no limit of its own, and a link that went dead without a word would hold up every transaction.
+  const limited = Object.entries(store).map(([name, ask]) => [name, inTime(ask as Ask)])
+  return Object.fromEntries(limited) as Store
 }

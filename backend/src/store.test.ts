@@ -58,6 +58,9 @@ test.each(kinds)(
     expect(await store.count('open', { who: 'you' })).toBe(0)
     expect(await store.count('open', { who: 'me', since: Date.now() + 60_000 })).toBe(0)
     expect(await store.count('setup')).toBe(0)
+    // The same bytes sent again are on their way again.
+    await store.sent(tx(`${id}2`))
+    expect(await store.pending()).toHaveLength(1)
     await store.close()
   },
 )
@@ -69,8 +72,10 @@ test.each(kinds)('%s: a limit holds for calls made together and opens again afte
   expect(await store.within('send you', 5, 300)).toBe(true)
   await new Promise((resolve) => setTimeout(resolve, 400))
   expect(await store.within('send me', 5, 300)).toBe(true)
-  expect(await store.accountOf('me', 'first')).toBe('first')
-  expect(await store.accountOf('me', 'second')).toBe('first')
+  expect(await store.accountOf('me', 'first', 300)).toBe('first')
+  expect(await store.accountOf('me', 'second', 300)).toBe('first')
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(await store.accountOf('me', 'second', 300)).toBe('second')
   await store.close()
 })
 
@@ -85,3 +90,42 @@ test.if(!!url)('postgres: another backend on the same scope finds what the first
   expect(await two.unclosed({ b: 'me' })).toEqual([0])
   await two.close()
 })
+
+test.if(!!url)(
+  'postgres: a database that stops answering is given up on',
+  async () => {
+    const real = new URL(url!)
+    let dead = false
+    // Passes everything on until it goes quiet, as a link that died without a word.
+    const proxy = Bun.listen<{ up?: Awaited<ReturnType<typeof Bun.connect>>; early: Buffer[] }>({
+      hostname: '127.0.0.1',
+      port: 0,
+      socket: {
+        open: async (down) => {
+          down.data = { early: [] }
+          const up = await Bun.connect({
+            hostname: real.hostname,
+            port: Number(real.port || 5432),
+            socket: { data: (_, chunk) => void (dead || down.write(chunk)) },
+          })
+          for (const chunk of down.data.early) up.write(chunk)
+          down.data.up = up
+        },
+        data: (down, chunk) => {
+          if (dead) return
+          if (down.data.up) down.data.up.write(chunk)
+          else down.data.early.push(Buffer.from(chunk))
+        },
+      },
+    })
+    const through = new URL(url!)
+    through.hostname = '127.0.0.1'
+    through.port = String(proxy.port)
+    const store = postgresStore(new SQL(through.href), scope())
+    expect(await store.next()).toBe(0)
+    dead = true
+    await expect(store.next()).rejects.toThrow('did not answer')
+    proxy.stop(true)
+  },
+  15_000,
+)
