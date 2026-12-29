@@ -132,7 +132,8 @@ export const createApp = (
 
   app.onError((error, c) => {
     if (error instanceof BadCall) {
-      console.warn(`${c.req.method} ${c.req.routePath} refused: ${error.message.slice(0, 200)}`)
+      const step = c.req.param('step') ?? ''
+      console.warn(`${c.req.method} ${c.req.routePath} ${step} refused: ${error.message.split('\n')[0]}`)
       return c.json({ error: error.message }, 400)
     }
     console.error(error)
