@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   chosen: { backgroundColor: color.ink },
   chosenName: { color: color.white },
   // As wide as the longest question, so the answers line up.
-  label: { color: color.ink, fontFamily: font.bold, fontSize: 17, minWidth: 76 },
+  label: { color: color.ink, fontFamily: font.bold, fontSize: 17, minWidth: 84 },
   name: { color: color.muted, fontFamily: font.bold, fontSize: 15 },
   option: {
     alignItems: 'center',
