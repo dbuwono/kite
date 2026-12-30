@@ -3,9 +3,9 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
-import { api } from '@/features/chain/api'
 import { plainWords, Refused, saidNo, turnWords } from '@/features/chain/words'
 import { matchable, personOf } from '@/features/people/people'
+import { useWorld, type World } from '@/features/world/world-provider'
 import { useToast } from '@/ui/ui-toast'
 
 import {
@@ -80,12 +80,13 @@ const plain = ({ state, turn, deadline, repliesA, repliesB }: Match): Match => (
 
 type Setup = { contract: string; real: boolean; rule: Rule }
 
-export function MatchProvider({ children }: { children: ReactNode }) {
+export function MatchProvider({ children, world }: { children: ReactNode; world: World }) {
+  const { api } = useWorld()
   const { address, sign } = useAccount()
   const toast = useToast()
   const [now, setNow] = useState(seconds)
-  // The provider is keyed by account, so this reads the right person's notes once.
-  const [saved] = useState(() => (address ? readMatches(address) : null))
+  // The provider is keyed by account and world, so this reads the right person's notes once.
+  const [saved] = useState(() => (address ? readMatches(address, world) : null))
   const [book, setBook] = useState<Book>(() => ({
     ...empty,
     balance: saved?.balance ?? 0n,
@@ -116,7 +117,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const save = () => {
     if (!address) return
     const { blind: hide, book: b, label: l, setup: s } = live.current
-    writeMatches(address, {
+    writeMatches(address, world, {
       contract: s?.contract ?? saved?.contract,
       balance: b.balance,
       blind: hide,
@@ -282,7 +283,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address])
 
-  useEffect(save, [address, saved, book.balance, book.chats, book.history, book.record, label, setup])
+  useEffect(save, [address, saved, book.balance, book.chats, book.history, book.record, label, setup, world])
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {
@@ -302,7 +303,10 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       .finally(() => address && refreshAccount(address).catch(() => null))
 
   const rule = setup?.rule ?? RULE
-  useReminders(reminders(book.chats, rule, now, (id) => personOf(id)?.name ?? 'someone'))
+  useReminders(
+    world === 'real',
+    reminders(book.chats, rule, now, (id) => personOf(id)?.name ?? 'someone'),
+  )
 
   const store: Store = {
     blind,

@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AccountProvider, useAccount } from '@/features/account/account-provider'
 import { MatchProvider } from '@/features/match/data-access/match-provider'
 import { ProfileProvider, useProfile } from '@/features/profile/data-access/profile-provider'
+import { useWorld, WorldProvider } from '@/features/world/world-provider'
 import { color } from '@/ui/theme'
 import { UiToastProvider } from '@/ui/ui-toast'
 
@@ -34,24 +35,32 @@ export default function RootLayout() {
   if (!ready) return null
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AccountProvider>
-        <ProfileProvider>
-          <UiToastProvider>
-            <Matches>
-              <StatusBar style="dark" />
-              <Screens />
-            </Matches>
-          </UiToastProvider>
-        </ProfileProvider>
-      </AccountProvider>
+      <WorldProvider>
+        <AccountProvider>
+          <ProfileProvider>
+            <UiToastProvider>
+              <Matches>
+                <StatusBar style="dark" />
+                <Screens />
+              </Matches>
+            </UiToastProvider>
+          </ProfileProvider>
+        </AccountProvider>
+      </WorldProvider>
     </GestureHandlerRootView>
   )
 }
 
-/** A new account starts with its own chats and money, never the last person's. */
+/** A new account or world starts with its own chats and money, never the last one's. */
 function Matches({ children }: { children: ReactNode }) {
   const { address } = useAccount()
-  return <MatchProvider key={address ?? 'nobody'}>{children}</MatchProvider>
+  const { world } = useWorld()
+  const here = world ?? 'real'
+  return (
+    <MatchProvider key={`${here} ${address}`} world={here}>
+      {children}
+    </MatchProvider>
+  )
 }
 
 /** A sheet over the page it belongs to, as tall as what is in it. */
@@ -82,6 +91,7 @@ function Screens() {
         <Stack.Screen name="goodbye/[id]" options={sheet()} />
         <Stack.Screen name="withdraw" options={sheet()} />
         <Stack.Screen name="deposit" options={sheet()} />
+        <Stack.Screen name="world" options={sheet()} />
       </Stack.Protected>
       <Stack.Protected guard={!!address}>
         <Stack.Screen name="card" />

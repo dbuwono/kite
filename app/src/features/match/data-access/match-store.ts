@@ -1,13 +1,16 @@
 import { File, Paths } from 'expo-file-system'
 
+import type { World } from '@/features/world/world-provider'
+
 import { pack, unpack, type Saved } from '../util/saved'
 
-// One file per account, so signing in as someone else never shows the last person's chats.
-const saved = (address: string) => new File(Paths.document, `matches-${address}.json`)
+// One file per account and world, so nobody else's chats show and test money never mixes with real.
+const saved = (address: string, world: World) =>
+  new File(Paths.document, `matches-${world === 'demo' ? 'demo-' : ''}${address}.json`)
 
-export const readMatches = (address: string): Saved => {
+export const readMatches = (address: string, world: World): Saved => {
   try {
-    const file = saved(address)
+    const file = saved(address, world)
     return file.exists ? unpack(file.textSync()) : { chats: [], history: [] }
   } catch {
     return { chats: [], history: [] }
@@ -15,8 +18,10 @@ export const readMatches = (address: string): Saved => {
 }
 
 export const forgetMatches = (address: string) => {
-  const file = saved(address)
-  if (file.exists) file.delete()
+  for (const world of ['demo', 'real'] as const) {
+    const file = saved(address, world)
+    if (file.exists) file.delete()
+  }
 }
 
-export const writeMatches = (address: string, data: Saved) => saved(address).writeSync(pack(data))
+export const writeMatches = (address: string, world: World, data: Saved) => saved(address, world).writeSync(pack(data))

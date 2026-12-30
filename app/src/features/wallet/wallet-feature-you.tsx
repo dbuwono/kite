@@ -12,6 +12,8 @@ import { useAccount } from '@/features/account/account-provider'
 import { chatWith, YOU } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
 import { useProfile } from '@/features/profile/data-access/profile-provider'
+import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
+import { useWorld } from '@/features/world/world-provider'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -33,6 +35,7 @@ export function WalletFeatureYou() {
   const { blind, blurOf, book, real, setBlind } = useMatches()
   const { address, logout, remove } = useAccount()
   const { forget } = useProfile()
+  const { canChoose, world } = useWorld()
   const [deleting, setDeleting] = useState(false)
   // Two quick taps can put up two questions.
   const busy = useRef(false)
@@ -79,9 +82,12 @@ export function WalletFeatureYou() {
         contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
-          You
-        </Text>
+        <View style={styles.head}>
+          <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
+            You
+          </Text>
+          <WorldUiBadge />
+        </View>
         <WalletUiProfile onEdit={() => router.push('/card')} record={book.record} />
         <WalletUiCard
           amount={formatUsdc(book.balance)}
@@ -135,6 +141,8 @@ export function WalletFeatureYou() {
           onDelete={askToDelete}
           onPrivacy={() => void WebBrowser.openBrowserAsync('https://usekite.love/privacy').catch(() => null)}
           onSignOut={() => void logout()}
+          onSwitch={canChoose ? () => router.push('/world') : undefined}
+          switchTitle={world === 'demo' ? 'Meet real people' : 'Try the demo'}
         />
         {real === null ? null : (
           <View style={styles.network}>
@@ -157,6 +165,7 @@ export function WalletFeatureYou() {
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: 16, paddingHorizontal: 20 },
+  head: { alignItems: 'center', flexDirection: 'row', gap: 10, marginBottom: -8 },
   heading: { color: color.ink, fontFamily: font.heavy, fontSize: 23, letterSpacing: -0.5 },
   headingRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   history: { marginTop: 8 },
@@ -165,5 +174,5 @@ const styles = StyleSheet.create({
   notice: { color: color.muted, fontFamily: font.body, fontSize: 13, marginTop: -8, textAlign: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },
   // As tall as the title of Chats.
-  title: { lineHeight: 46, marginBottom: -8 },
+  title: { lineHeight: 46 },
 })

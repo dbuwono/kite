@@ -18,6 +18,7 @@ import { deck } from '@/features/people/people'
 import { usePlace } from '@/features/people/use-place'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { wants } from '@/features/profile/util/profile'
+import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -93,6 +94,7 @@ export function DiscoverFeature() {
             <Text accessibilityRole="header" style={screenTitle}>
               Kite
             </Text>
+            <WorldUiBadge />
           </View>
           <Pressable
             accessibilityLabel={`Your balance, $${usdc(book.balance)}`}

@@ -4,10 +4,13 @@ import { repliesToGo, usdc, type Book } from './match-book.ts'
 
 export const LAST_SECONDS = 90
 
+// Our clock is a little behind the chain's, so a fresh ten minutes must not read as eleven.
+const SLACK = 20
+
 // Under an hour it counts minutes, so a short window never reads as zero hours.
 // Hours round down, since a deadline must never read later than it is. The slack keeps a fresh 48 from reading as 47.
 const parts = (seconds: number): [number, string] => {
-  const minutes = Math.max(0, Math.ceil(seconds / 60))
+  const minutes = Math.max(0, Math.ceil((seconds - SLACK) / 60))
   return minutes < 60 ? [minutes, 'minute'] : [Math.max(1, Math.floor((seconds + 120) / 3600)), 'hour']
 }
 

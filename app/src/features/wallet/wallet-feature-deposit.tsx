@@ -50,7 +50,7 @@ export function WalletFeatureDeposit() {
             <Text style={styles.strong}>{real ? 'Stellar' : 'Stellar testnet'}</Text>
           </View>
           <Text style={styles.detail}>
-            {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
+            {real ? 'It shows in your balance within seconds.' : 'Test money, for the demo. It is worth nothing.'}
           </Text>
           {real ? (
             <Text style={styles.notice}>The people here are sample people for now. The money is real USDC.</Text>

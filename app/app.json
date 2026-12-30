@@ -67,7 +67,8 @@
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
-          "isIosReducedAccuracyByDefault": true
+          "isIosReducedAccuracyByDefault": true,
+          "locationFullAccuracyPermission": false
         }
       ],
       [

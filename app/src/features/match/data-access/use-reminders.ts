@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 
+import { useWorld } from '@/features/world/world-provider'
+
 import type { Reminder } from '../util/reminders'
 
 const CHANNEL = 'turns'
@@ -30,22 +32,27 @@ const put = async (plan: Reminder[]) => {
 let last = Promise.resolve()
 
 /** Keeps the phone's reminders the same as `plan`. The first one asks whether Kite may send them. */
-export function useReminders(plan: Reminder[]) {
+export function useReminders(on: boolean, plan: Reminder[]) {
   const wanted = JSON.stringify(plan)
   useEffect(() => {
+    // Real money keeps its reminders while you look around the demo.
+    if (!on) return
     last = last.then(() => put(JSON.parse(wanted) as Reminder[])).catch(() => undefined)
-  }, [wanted])
+  }, [on, wanted])
 }
 
 /** A tap on a reminder opens that chat. */
 export function useReminderTaps() {
   const router = useRouter()
+  const { choose, world } = useWorld()
   const tapped = Notifications.useLastNotificationResponse()
   useEffect(() => {
     const id = tapped?.notification.request.content.data?.personId
     if (typeof id !== 'string') return
+    // Only real matches have reminders. The tap is still there once that world has opened.
+    if (world !== 'real') return choose('real')
     // Kept by the phone otherwise, and it would open again on the next start.
     Notifications.clearLastNotificationResponse()
     router.push({ pathname: '/chat/[id]', params: { id } })
-  }, [router, tapped])
+  }, [choose, router, tapped, world])
 }
