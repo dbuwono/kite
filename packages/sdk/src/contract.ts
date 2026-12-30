@@ -72,3 +72,47 @@ export type AccountResponse = {
 
 /** `POST /house/nudge`: asks the sample person to answer if the clock is on them. `hash` is null when it was not. */
 export type NudgeResponse = { hash: string | null; result: number | null }
+
+export type Gender = 'women' | 'men' | 'other'
+export type Show = 'women' | 'men' | 'everyone'
+
+/** What a person tells others about themselves. `gender`, `show` and `place` are never sent to anyone else. */
+export type CardRequest = {
+  who: string
+  name: string
+  age: number
+  bio: string
+  gender: Gender
+  show: Show
+  /** A JPEG in base64. Left out, the photo from before stays. */
+  photo?: string
+  /** Rounded on the phone. Left out, distances are not shown. */
+  place?: { latitude: number; longitude: number }
+}
+
+/** Another person, as far as you may see them. */
+export type PersonResponse = {
+  account: string
+  name: string
+  age: number
+  bio: string
+  /** For `GET /photos/:id`. */
+  photo: string
+  /** Null when either of you has not shared a place. */
+  km: number | null
+  record: AccountResponse['record']
+}
+
+/** You both said yes. The stakes are a match of the contract, if there is one yet. */
+export type PairResponse = PersonResponse & {
+  /** Unix milliseconds. */
+  since: number
+}
+
+export type MessageResponse = { id: number; from: string; text: string; at: number }
+
+/**
+ * `turn` marks the words that go with a reply on the chain: the number of replies this person had made before it.
+ * `goodbye` marks the words that go with a goodbye. Both show only once the chain has the call.
+ */
+export type MessageRequest = { text: string; turn?: number; goodbye?: true }

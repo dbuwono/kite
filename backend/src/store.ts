@@ -2,7 +2,9 @@ import type { SQL } from 'bun'
 
 /** What the index knows of a match. `a` is null while the network could not say who is in it. */
 export type Known = { id: number; a: string | null; b: string | null; closed: boolean }
-export type Side = { a: string } | { b: string }
+export type Side = { a: string } | { b: string } | { either: string }
+export const isOn = (side: Side, m: { a: string | null; b: string | null }) =>
+  'a' in side ? m.a === side.a : 'b' in side ? m.b === side.b : m.a === side.either || m.b === side.either
 /** `sent` until the network says how it ended. `lost` ran out of time without landing. */
 export type Ending = 'landed' | 'failed' | 'lost'
 export type Sent = { hash: string; kind: string; who: string | null; sequence: string; expires: number }
@@ -46,7 +48,7 @@ export const memoryStore = (): Store => {
   return {
     unclosed: async (side) =>
       [...matches.values()]
-        .filter((m) => !m.closed && (m.a === null || ('a' in side ? m.a === side.a : m.b === side.b)))
+        .filter((m) => !m.closed && (m.a === null || isOn(side, m)))
         .map((m) => m.id)
         .sort((x, y) => x - y),
     next: async () => [...matches.keys()].reduce((most, id) => Math.max(most, id + 1), 0),
@@ -153,7 +155,10 @@ export const postgresStore = (db: SQL, scope: string): Store => {
       const rows: Row[] =
         'a' in side
           ? await db`select id from matches where scope = ${scope} and not closed and (a = ${side.a} or a is null) order by id`
-          : await db`select id from matches where scope = ${scope} and not closed and (b = ${side.b} or a is null) order by id`
+          : 'b' in side
+            ? await db`select id from matches where scope = ${scope} and not closed and (b = ${side.b} or a is null) order by id`
+            : await db`select id from matches where scope = ${scope} and not closed
+                and (a = ${side.either} or b = ${side.either} or a is null) order by id`
       return rows.map((r) => Number(r.id))
     },
     next: async () => {
@@ -212,6 +217,9 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     },
     accountOf: async (person, account, span) => {
       await ready()
+      // What tied a person to an account or a count is of no use once its time is over.
+      await db`delete from people where scope = ${scope} and until <= now()`
+      await db`delete from uses where scope = ${scope} and until <= now()`
       await db`insert into people (scope, person, account, until)
         values (${scope}, ${person}, ${account}, ${new Date(Date.now() + span)})
         on conflict (scope, person) do update set account = excluded.account, until = excluded.until

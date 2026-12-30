@@ -12,7 +12,8 @@ import {
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
-import { BadCall, createChain, houseMove, invocation, mustBeApprovedBy, mustBeExactly } from './chain'
+import { BadCall, invocation, mustBeApprovedBy, mustBeExactly } from './calls'
+import { createChain, houseMove } from './chain'
 import { loadEnv } from './env'
 
 const KITE = 'CAQT3H5OYLLAFR76RERSFT45NT7XCQGQVKPZWMBK3IXCKS3JZNREYI4A'

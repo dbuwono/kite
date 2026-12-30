@@ -13,7 +13,8 @@ import {
 } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
-import { createChain, invocation, parseCall } from './chain'
+import { invocation, parseCall } from './calls'
+import { createChain } from './chain'
 import { loadEnv } from './env'
 import { memoryStore, postgresStore } from './store'
 
@@ -566,13 +567,18 @@ test('a restart forgets neither the match a sample person opened nor who has had
   const { chain, start, world } = network()
   const who = someone()
   await chain.faucet(who)
-  // Spent, so only the note of it can say no.
-  world.balance.set(who, STAKE)
   await chain.houseOpen(who)
   const again = start()
   expect(await again.houseOpen(who)).toEqual({ hash: null, result: 0 })
   await expect(again.faucet(who)).rejects.toThrow('already has test money')
-  expect(methods(world.sent)).toEqual(['transfer', 'open'])
+  // Someone who lost it all may have more, but only the note of it knows how often.
+  for (let i = 0; i < 2; i++) {
+    world.balance.set(who, 0n)
+    await again.faucet(who)
+  }
+  world.balance.set(who, 0n)
+  await expect(start().faucet(who)).rejects.toThrow('all the test money for today')
+  expect(methods(world.sent)).toEqual(['transfer', 'open', 'transfer', 'transfer'])
 })
 
 test('what was in flight at a stop is settled before anything new is sent', async () => {
