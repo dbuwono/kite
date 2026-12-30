@@ -76,7 +76,7 @@ export const nobody = (id: string): Person => ({
   age: 0,
   bio: '',
   says: '',
-  photo: require('@/assets/images/icon.png'),
+  photo: require('@/assets/images/someone.png'),
   focus: { x: 0.5, y: 0.5 },
 })
 

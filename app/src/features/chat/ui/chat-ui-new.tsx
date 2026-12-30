@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { timeLeft } from '@/features/match/util/match-copy'
+import { timeLeft, timeLeftShort } from '@/features/match/util/match-copy'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 import { UiIcon } from '@/ui/ui-icon'
@@ -17,10 +17,11 @@ type Props = {
 
 /** You both said yes, and it is your move. */
 export function ChatUiNew({ blur, deadline, now, onPress, person }: Props) {
-  const line = deadline ? `Said hi. ${timeLeft({ deadline }, now)} to join` : 'You matched. Say hi first'
+  const line = deadline ? `Said hi, ${timeLeftShort({ deadline }, now)} to join` : 'Say hi first'
+  const spoken = deadline ? `Said hi, ${timeLeft({ deadline }, now)} to join` : line
   return (
     <Pressable
-      accessibilityLabel={`${person.name}. ${line}`}
+      accessibilityLabel={`${person.name}. ${spoken}`}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, !!deadline && styles.invite, pressed && styles.pressed]}

@@ -24,7 +24,7 @@ export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Prop
   const open = holdsStake(chat.match)
   const running = waiting ? now <= chat.match.deadline : canWrite(chat.match, now)
   const yourTurn = running && !waiting && chat.match.turn === YOU
-  const line = preview(chat, person.name)
+  const line = preview(chat, person.name, !person.sample)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const won = chat.match.state === 'forfeited' && !lost
   const stake = usdc(rule.stake)

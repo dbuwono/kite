@@ -42,7 +42,7 @@ export const timeLeft = (match: Pick<Match, 'deadline'>, now: number) => {
   return left === null ? `${span(match.deadline - now)} left` : `${left} second${left === 1 ? '' : 's'} left`
 }
 
-export const timeLeftShort = (match: Match, now: number) => {
+export const timeLeftShort = (match: Pick<Match, 'deadline'>, now: number) => {
   const left = lastSeconds(match, now)
   if (left !== null) return `${left}s`
   const [count, unit] = parts(match.deadline - now)

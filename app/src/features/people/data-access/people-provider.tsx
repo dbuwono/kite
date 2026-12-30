@@ -30,6 +30,8 @@ type Store = {
   /** Brings back the people you passed on. */
   again: () => void
   retry: () => void
+  /** Looks for new people when there is nobody left to show. */
+  refresh: () => void
   locate: (place: Place) => void
   /** Hides you from each other for good. */
   block: (id: string) => Promise<void>
@@ -60,6 +62,7 @@ function Samples({ children }: { children: ReactNode }) {
     },
     again: () => setPassed([]),
     retry: () => undefined,
+    refresh: () => undefined,
     locate: () => undefined,
     block: nothing,
     report: nothing,
@@ -169,6 +172,7 @@ function Real({ children }: { children: ReactNode }) {
       setProblem(null)
       setAttempt((n) => n + 1)
     },
+    refresh: () => void (people?.length === 0 && loadPeople().catch(() => null)),
     locate: (at) => setPlace(rough(at)),
     block: async (id) => {
       await api.block(id)

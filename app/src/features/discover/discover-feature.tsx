@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   interpolate,
@@ -42,7 +42,7 @@ export function DiscoverFeature() {
   const router = useRouter()
   const me = useMe()
   const { blurOf, book } = useMatches()
-  const { again, choose: note, locate, people, problem, retry } = usePeople()
+  const { again, choose: note, locate, people, problem, refresh, retry } = usePeople()
   const { canChoose, world } = useWorld()
   const toast = useToast()
   const [swiped, setSwiped] = useState(false)
@@ -54,6 +54,8 @@ export function DiscoverFeature() {
   const scroll = useAnimatedRef<Animated.ScrollView>()
   const offset = useScrollOffset(scroll)
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when you come back to this screen
+  useFocusEffect(useCallback(() => refresh(), []))
   useEffect(() => {
     if (place) locate(place)
     // Only a new place is worth telling.
@@ -161,7 +163,7 @@ export function DiscoverFeature() {
                 </Text>
                 {problem ? <Text style={styles.emptyText}>{problem}</Text> : null}
                 {!problem && world === 'real' ? (
-                  <Text style={styles.emptyText}>New people join all the time. Look again later.</Text>
+                  <Text style={styles.emptyText}>Look again later for new people.</Text>
                 ) : null}
                 <View style={styles.choices}>
                   {problem ? (

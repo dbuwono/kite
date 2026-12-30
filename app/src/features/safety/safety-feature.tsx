@@ -52,7 +52,7 @@ export function SafetyFeature({ personId }: { personId: string }) {
   }
 
   return (
-    <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 0 : insets.bottom + 20 }]}>
+    <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 8 : insets.bottom + 20 }]}>
       <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
         Block {name}?
       </Text>
