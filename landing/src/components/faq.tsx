@@ -21,8 +21,7 @@ const questions = [
   },
   {
     ask: 'Can I use Kite today?',
-    answer:
-      'Not yet. The contract is live on Stellar mainnet with real USDC, but the people in the app are still sample people. It was built for the Stellar Hacks: Full Orbit hackathon.',
+    answer: 'Kite is in early access on Android. The $2 is real, and the people you meet are sample people for now.',
   },
 ]
 

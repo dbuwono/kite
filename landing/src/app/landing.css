@@ -169,7 +169,7 @@ h2 {
   margin: 12px 12px 0;
 }
 .copy {
-  will-change: transform, opacity;
+  will-change: transform;
   position: relative;
   z-index: 3;
   height: 100%;
@@ -250,11 +250,6 @@ h1 em {
   background: #7a10184d;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-}
-.note {
-  margin-top: 18px;
-  font-size: 0.9rem;
-  text-shadow: 0 1px 10px #7a101866;
 }
 @media (hover: hover) {
   .cta-main:hover {
@@ -465,9 +460,6 @@ h1 em {
 .copy > :nth-child(4) {
   transition-delay: 0.74s !important;
 }
-.copy > :nth-child(5) {
-  transition-delay: 0.84s !important;
-}
 .fl > img {
   transition-delay: calc(0.8s + var(--n) * 0.07s) !important;
 }
@@ -605,6 +597,10 @@ h1 em {
     inset 0 0 0 0.2em #55555c,
     0 3em 5em -2em #3d060acc;
   will-change: transform;
+}
+/* Until the script has filled it and moved it away */
+.phone:empty {
+  visibility: hidden;
 }
 .screen {
   position: relative;
