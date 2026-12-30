@@ -33,7 +33,10 @@ export const unpack = (text: string): Saved => {
           : value,
     ) as Saved
     // Chats from before matches lived on the chain have no number and cannot be followed.
-    const chats = data.chats.filter((c) => typeof c.id === 'number' && !!c.match)
+    // Words still on their way when the app stopped are asked for again, so what shows is what was really said.
+    const chats = data.chats
+      .filter((c) => typeof c.id === 'number' && !!c.match)
+      .map((c) => ({ ...c, messages: c.messages.filter((m) => !m.pending) }))
     return { ...data, chats, history: data.history ?? [] }
   } catch {
     return { chats: [], history: [] }

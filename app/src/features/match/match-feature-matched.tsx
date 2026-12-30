@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { personOf } from '@/features/people/people'
+import { usePeople } from '@/features/people/data-access/people-provider'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
@@ -29,6 +29,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
   const { adding, addTestMoney, blurOf, book, joining, joinMatch, real, rule, ruleKnown } = useMatches()
+  const { personOf } = usePeople()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />

@@ -16,6 +16,8 @@ export const entryTitle = (entry: Entry, name: string) => {
       return `Goodbye to ${name}`
     case 'wentQuiet':
       return `${name} went quiet`
+    case 'nobodyCame':
+      return `${name} did not join`
   }
 }
 
@@ -30,6 +32,7 @@ export const entryDetail = (entry: Entry, name: string, chat?: 'open' | 'lost') 
       return chat === 'open' ? 'Held while you chat' : chat === 'lost' ? 'Lost: you went quiet' : 'Put in at the match'
     case 'keptGoing':
     case 'goodbye':
+    case 'nobodyCame':
       return 'Your stake, returned'
     case 'wentQuiet':
       return `Yours back, plus ${name}'s`

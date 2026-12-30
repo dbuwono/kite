@@ -34,10 +34,10 @@ export const repliesLeft = (match: Match, rule: Rule) => {
 export const thenBothBack = (rule: Rule) => `Then you both get $${usdc(rule.stake)} back`
 
 // Minutes round up, which is too kind when only one is left.
-const lastSeconds = (match: Match, now: number) =>
+const lastSeconds = (match: Pick<Match, 'deadline'>, now: number) =>
   match.deadline - now < LAST_SECONDS ? Math.max(0, match.deadline - now) : null
 
-export const timeLeft = (match: Match, now: number) => {
+export const timeLeft = (match: Pick<Match, 'deadline'>, now: number) => {
   const left = lastSeconds(match, now)
   return left === null ? `${span(match.deadline - now)} left` : `${left} second${left === 1 ? '' : 's'} left`
 }

@@ -9,8 +9,9 @@ import { plainWords, saidNo } from '@/features/chain/words'
 import { forgetMatches } from '@/features/match/data-access/match-store'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { useAccount } from '@/features/account/account-provider'
-import { chatWith, YOU } from '@/features/match/util/match-book'
-import { personOf } from '@/features/people/people'
+import { chatWith, holdsStake, YOU } from '@/features/match/util/match-book'
+import { usePeople } from '@/features/people/data-access/people-provider'
+import { forgetPeople } from '@/features/people/data-access/people-store'
 import { useProfile } from '@/features/profile/data-access/profile-provider'
 import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { useWorld } from '@/features/world/world-provider'
@@ -36,6 +37,7 @@ export function WalletFeatureYou() {
   const { accounts, address, logout, remove } = useAccount()
   const { forget } = useProfile()
   const { canChoose, world } = useWorld()
+  const { personOf } = usePeople()
   const [deleting, setDeleting] = useState(false)
   // Two quick taps can put up two questions.
   const busy = useRef(false)
@@ -62,7 +64,10 @@ export function WalletFeatureYou() {
     }
     // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
     try {
-      for (const account of accounts) forgetMatches(account)
+      for (const account of accounts) {
+        forgetMatches(account)
+        forgetPeople(account)
+      }
     } finally {
       forget()
     }
@@ -122,7 +127,7 @@ export function WalletFeatureYou() {
                 <WalletUiEntry
                   amount={signed(entry.amount)}
                   came={entry.amount > 0n}
-                  detail={entryDetail(entry, name, match?.state === 'open' ? 'open' : lost ? 'lost' : undefined)}
+                  detail={entryDetail(entry, name, match && holdsStake(match) ? 'open' : lost ? 'lost' : undefined)}
                   face={
                     person && personId ? (
                       <UiAvatar blur={blurOf(personId)} focus={person.focus} size={FACE} source={person.photo} />
@@ -156,9 +161,7 @@ export function WalletFeatureYou() {
         )}
         {real === null ? null : (
           <Text style={styles.notice}>
-            {real
-              ? 'The people here are sample people. The money is real USDC.'
-              : 'The people here are sample people and the money is test money.'}
+            {real ? 'The money here is real USDC.' : 'The people here are sample people and the money is test money.'}
           </Text>
         )}
       </ScrollView>

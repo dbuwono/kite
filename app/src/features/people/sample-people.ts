@@ -1,7 +1,7 @@
-import type { Person } from './people'
+import type { Sample } from './people'
 
 // Sample people. The portraits are generated; nobody here is real.
-export const samplePeople: Person[] = [
+export const samplePeople: Sample[] = [
   {
     id: 'lin',
     name: 'Lin',

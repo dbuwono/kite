@@ -19,13 +19,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
 import { useToast } from '@/ui/ui-toast'
+import { useWorld } from '@/features/world/world-provider'
 
 import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
+import { ProfileUiChoice } from './ui/profile-ui-choice'
 import { ProfileUiField } from './ui/profile-ui-field'
 import { ProfileUiHint } from './ui/profile-ui-hint'
-import { ProfileUiShow } from './ui/profile-ui-show'
-import { unfinished, type Draft, type Part } from './util/profile'
+import { unfinished, type Draft, type Gender, type Part, type Show } from './util/profile'
+
+const SHOW: { name: string; value: Show }[] = [
+  { name: 'Women', value: 'women' },
+  { name: 'Men', value: 'men' },
+  { name: 'Everyone', value: 'everyone' },
+]
+const IAM: { name: string; value: Gender }[] = [
+  { name: 'Woman', value: 'women' },
+  { name: 'Man', value: 'men' },
+  { name: 'Other', value: 'other' },
+]
 
 const BUTTON = 58
 // A long name gets smaller, so it stays on one line beside the age.
@@ -39,7 +51,10 @@ export function ProfileFeatureCard() {
   const router = useRouter()
   const { profile, save } = useProfile()
   const toast = useToast()
-  const [first] = useState(!profile)
+  // The demo never shows your card to anyone, so it does not ask.
+  const real = useWorld().world === 'real'
+  const done = !!profile && (!real || !!profile.gender)
+  const [first] = useState(!done)
   const [draft, setDraft] = useState<Draft>(() =>
     profile
       ? {
@@ -48,6 +63,7 @@ export function ProfileFeatureCard() {
           bio: profile.bio,
           photo: photoUri(profile.photo),
           show: profile.show,
+          gender: profile.gender,
         }
       : { name: '', age: '', bio: '', photo: null, show: 'everyone' },
   )
@@ -68,12 +84,13 @@ export function ProfileFeatureCard() {
   }, [])
 
   // The other screens open once there is a profile.
-  if (first && profile) return <Redirect href="/" />
+  if (first && done) return <Redirect href="/" />
 
   const { photo } = draft
   const change = (part: Partial<Draft>) => setDraft((current) => ({ ...current, ...part }))
   const left = unfinished(draft)
   const next = left[0]
+  const unsaid = real && !draft.gender
   const field = (part: Part) => ({
     // What is done stays bright. Only the parts still to come step back.
     dim: !!active && active !== part && left.includes(part),
@@ -93,6 +110,7 @@ export function ProfileFeatureCard() {
   const finish = () => {
     if (next === 'photo' || !photo) return pick()
     if (next) return { age, bio, name }[next].current?.focus()
+    if (unsaid) return
     try {
       save({ ...draft, photo })
     } catch {
@@ -232,20 +250,39 @@ export function ProfileFeatureCard() {
         </View>
       </View>
 
-      {writing ? null : <ProfileUiShow onChange={(show) => change({ show })} show={draft.show} />}
+      {writing ? null : (
+        <View style={styles.choices}>
+          {real ? (
+            <ProfileUiChoice
+              label="I am"
+              onChange={(gender) => change({ gender })}
+              options={IAM}
+              value={draft.gender}
+            />
+          ) : null}
+          <ProfileUiChoice label="Show me" onChange={(show) => change({ show })} options={SHOW} value={draft.show} />
+        </View>
+      )}
       {writing ? (
         <View style={styles.gap} />
       ) : (
         <Pressable
           accessibilityHint={next ? 'Takes you to the part that is still empty' : undefined}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !next && unsaid }}
+          disabled={!next && unsaid}
           onPress={finish}
           style={[styles.finish, { marginBottom: insets.bottom + 8 }]}
         >
           {({ pressed }) => (
-            <UiGlass interactive pressed={pressed} style={styles.finishPill} tint={next ? undefined : color.red}>
-              <Text maxFontSizeMultiplier={1.2} style={[styles.finishText, !next && styles.finishReady]}>
-                {first ? 'Start meeting people' : 'Save'}
+            <UiGlass
+              interactive
+              pressed={pressed}
+              style={styles.finishPill}
+              tint={next || unsaid ? undefined : color.red}
+            >
+              <Text maxFontSizeMultiplier={1.2} style={[styles.finishText, !next && !unsaid && styles.finishReady]}>
+                {!next && unsaid ? 'Choose who you are' : first ? 'Start meeting people' : 'Save'}
               </Text>
             </UiGlass>
           )}
@@ -264,6 +301,7 @@ const styles = StyleSheet.create({
   camera: { alignItems: 'center', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
   card: { borderRadius: 40, flex: 1, marginHorizontal: 20, marginTop: 6, overflow: 'hidden' },
   change: { position: 'absolute', right: 16, top: 16 },
+  choices: { gap: 8, marginTop: 14 },
   empty: { borderColor: color.dash, borderStyle: 'dashed', borderWidth: 2 },
   finish: { marginHorizontal: 20, marginTop: 16 },
   finishPill: { alignItems: 'center', borderRadius: BUTTON / 2, height: BUTTON, justifyContent: 'center' },

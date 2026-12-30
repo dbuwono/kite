@@ -13,7 +13,7 @@ type Store = {
 
 const ProfileContext = createContext<Store | null>(null)
 
-/** Your own profile. It lives on this phone only, until there is a server to share it. */
+/** Your own profile, as this phone keeps it. Only the world of real people sends it on. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState(readProfile)
   const store: Store = {

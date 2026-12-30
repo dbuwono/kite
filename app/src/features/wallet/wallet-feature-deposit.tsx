@@ -52,9 +52,7 @@ export function WalletFeatureDeposit() {
           <Text style={styles.detail}>
             {real ? 'It shows in your balance within seconds.' : 'Test money, for the demo. It is worth nothing.'}
           </Text>
-          {real ? (
-            <Text style={styles.notice}>The people here are sample people for now. The money is real USDC.</Text>
-          ) : null}
+          {real ? <Text style={styles.notice}>This is real money.</Text> : null}
           <View style={styles.code}>
             <UiQr label="Your address as a QR code" size={196} value={address} />
           </View>

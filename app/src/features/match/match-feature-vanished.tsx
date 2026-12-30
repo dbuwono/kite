@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router'
 import { StyleSheet, Text } from 'react-native'
 
-import { personOf } from '@/features/people/people'
+import { usePeople } from '@/features/people/data-access/people-provider'
 import { useMe } from '@/features/profile/data-access/profile-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
@@ -16,6 +16,7 @@ export function MatchFeatureVanished({ personId }: { personId: string }) {
   const router = useRouter()
   const me = useMe()
   const { blurOf, book, rule } = useMatches()
+  const { personOf } = usePeople()
   const person = personOf(personId)
   const chat = chatWith(book, personId)
   if (!person || !chat || chat.match.state !== 'forfeited' || chat.match.turn === YOU) return <Redirect href="/chats" />

@@ -52,6 +52,9 @@ export function useReminders(on: boolean, plan: Reminder[]) {
   }, [on, wanted])
 }
 
+/** The chat a tapped reminder is about, until the real world has opened. */
+let wantedChat: string | null = null
+
 /** A tap on a reminder opens that chat. */
 export function useReminderTaps() {
   const router = useRouter()
@@ -59,12 +62,16 @@ export function useReminderTaps() {
   const tapped = Notifications.useLastNotificationResponse()
   useEffect(() => {
     const id = tapped?.notification.request.content.data?.personId
-    if (typeof id !== 'string') return
-    // Only real matches have reminders. The tap is still there once that world has opened.
-    if (world !== 'real') return choose('real')
-    // Kept by the phone otherwise, and it would open again on the next start.
-    Notifications.clearLastNotificationResponse()
-    router.push({ pathname: '/chat/[id]', params: { id } })
-    // `busy` is here to try again once switching is allowed.
+    // While switching is not allowed the tap waits.
+    if (typeof id === 'string' && !busy) {
+      wantedChat = id
+      // Kept by the phone otherwise, and it would open again on the next start or drag you back here.
+      Notifications.clearLastNotificationResponse()
+      // Only real matches have reminders.
+      if (world !== 'real') choose('real')
+    }
+    if (!wantedChat || world !== 'real') return
+    router.push({ pathname: '/chat/[id]', params: { id: wantedChat } })
+    wantedChat = null
   }, [busy, choose, router, tapped, world])
 }

@@ -63,7 +63,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kite shows how far away people are. Your location stays on this phone.",
+          "locationWhenInUsePermission": "Kite shows how far away people are. Others only ever see a rough distance.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

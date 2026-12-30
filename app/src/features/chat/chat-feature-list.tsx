@@ -3,8 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { YOU, type Chat } from '@/features/match/util/match-book'
-import { personOf } from '@/features/people/people'
+import { chatWith, YOU, type Chat } from '@/features/match/util/match-book'
+import { usePeople } from '@/features/people/data-access/people-provider'
 import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
@@ -12,6 +12,7 @@ import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
+import { ChatUiNew } from './ui/chat-ui-new'
 import { ChatUiRow } from './ui/chat-ui-row'
 
 const theyVanished = ({ match }: Chat) => match.state === 'forfeited' && match.turn !== YOU
@@ -22,13 +23,20 @@ export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blurOf, book, now, rule } = useMatches()
+  const { blurOf, book, invites, now, rule } = useMatches()
+  const { pairs, personOf } = usePeople()
   const rows = [...book.chats]
     .sort((x, y) => rank(x) - rank(y))
     .flatMap((chat) => {
       const person = personOf(chat.personId)
       return person ? [{ chat, person }] : []
     })
+
+  // You both said yes and no stake of yours is in. The ones who put theirs in already come first.
+  const fresh = pairs
+    .filter(({ id }) => !chatWith(book, id))
+    .map((person) => ({ invite: invites.find((i) => i.personId === person.id), person }))
+    .sort((x, y) => Number(!!y.invite) - Number(!!x.invite))
 
   const open = (chat: Chat) =>
     router.push({ pathname: theyVanished(chat) ? '/vanished/[id]' : '/chat/[id]', params: { id: chat.personId } })
@@ -45,6 +53,16 @@ export function ChatFeatureList() {
           </Text>
           <WorldUiBadge />
         </View>
+        {fresh.map(({ invite, person }) => (
+          <ChatUiNew
+            blur={blurOf(person.id)}
+            deadline={invite?.deadline}
+            key={person.id}
+            now={now}
+            onPress={() => router.push({ pathname: '/matched/[id]', params: { id: person.id } })}
+            person={person}
+          />
+        ))}
         {rows.length ? (
           rows.map(({ chat, person }, index) => (
             <ChatUiRow
@@ -58,7 +76,7 @@ export function ChatFeatureList() {
               rule={rule}
             />
           ))
-        ) : (
+        ) : fresh.length ? null : (
           <View style={styles.empty}>
             <UiKite size={84} />
             <Text style={styles.emptyTitle}>No chats yet</Text>

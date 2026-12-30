@@ -4,6 +4,7 @@ export const preview = ({ match, messages }: Chat, name: string) => {
   if (match.state === 'forfeited') return match.turn === YOU ? 'You went quiet' : 'Went quiet'
   if (match.state === 'ended') return 'A kind goodbye'
   if (match.state === 'returned') return 'You both kept going'
+  if (match.state === 'waiting') return `Waiting for ${name} to join`
   const last = messages.at(-1)
   if (!last) return match.turn === YOU ? 'Say hi first' : `Waiting for ${name}`
   return last.from === YOU ? `You: ${last.text}` : last.text

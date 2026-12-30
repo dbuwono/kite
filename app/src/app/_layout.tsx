@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { AccountProvider, useAccount } from '@/features/account/account-provider'
 import { MatchProvider } from '@/features/match/data-access/match-provider'
+import { PeopleProvider } from '@/features/people/data-access/people-provider'
 import { ProfileProvider, useProfile } from '@/features/profile/data-access/profile-provider'
 import { useWorld, WorldProvider } from '@/features/world/world-provider'
 import { color } from '@/ui/theme'
@@ -57,9 +58,9 @@ function Matches({ children }: { children: ReactNode }) {
   const { world } = useWorld()
   const here = world ?? 'real'
   return (
-    <MatchProvider key={`${here} ${address}`} world={here}>
-      {children}
-    </MatchProvider>
+    <PeopleProvider key={`${here} ${address}`} world={here}>
+      <MatchProvider world={here}>{children}</MatchProvider>
+    </PeopleProvider>
   )
 }
 
@@ -77,13 +78,16 @@ const sheet = () =>
 function Screens() {
   const { profile } = useProfile()
   const { address, ready } = useAccount()
+  const { world } = useWorld()
+  // Real people choose who they see, so they have to know who you are.
+  const done = !!profile && (world === 'demo' || !!profile.gender)
   if (!ready) return null
   return (
     <Stack screenOptions={{ contentStyle: { backgroundColor: color.ground }, headerShown: false }}>
       <Stack.Protected guard={!address}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Protected guard={!!address && !!profile}>
+      <Stack.Protected guard={!!address && done}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="vanished/[id]" />
@@ -92,6 +96,7 @@ function Screens() {
         <Stack.Screen name="withdraw" options={sheet()} />
         <Stack.Screen name="deposit" options={sheet()} />
         <Stack.Screen name="world" options={sheet()} />
+        <Stack.Screen name="safety/[id]" options={sheet()} />
       </Stack.Protected>
       <Stack.Protected guard={!!address}>
         <Stack.Screen name="card" />
