@@ -1313,6 +1313,9 @@ h1 em {
 .legal p {
   text-wrap: pretty;
 }
+.legal p + p {
+  margin-top: 12px;
+}
 .legal ul {
   display: grid;
   gap: 10px;

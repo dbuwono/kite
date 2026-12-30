@@ -22,7 +22,7 @@ const Privacy = () => (
     <h2>What stays on your phone</h2>
     <p>
       Your name, age, bio and photo, and every message you write. Kite does not send them to its servers, so we cannot
-      read them.
+      read them. If your phone makes backups, they can be in those too.
     </p>
 
     <h2>What we keep</h2>
@@ -43,14 +43,16 @@ const Privacy = () => (
       </li>
     </ul>
     <p>
-      The companies that host our servers and this website also see your IP address, as with any website. We use all of
-      this only to run Kite. There are no ads and no trackers, and we do not sell your data.
+      The companies that host our servers and this website also see your IP address, as with any website. Server logs
+      can hold your wallet address when something goes wrong, and Privy records technical events from the sign-in. We
+      use all of this only to run Kite. There are no ads and no trackers, and we do not sell your data.
     </p>
 
     <h2>What everyone can see</h2>
     <p>
-      Kite runs on Stellar, a public network. Anyone can see your wallet address, its balance and its transactions, and
-      when a match was answered or ended. Your name, photo and messages are never written there.
+      Kite runs on Stellar, a public network. Anyone can see your wallet address, its balance and its transactions,
+      which wallets were matched with each other, and how each match went: the replies, a goodbye, or who went quiet.
+      Your name, photo and messages are never written there.
     </p>
 
     <h2>Who we share it with</h2>
@@ -61,10 +63,13 @@ const Privacy = () => (
 
     <h2>Deleting your account</h2>
     <p>
-      In the app, open You and choose Delete account. This deletes your sign-in, takes your card and chats off your
-      phone, and removes the link between you and your wallet address from our servers. You lose access to that wallet,
-      so withdraw your money first. Privy keeps an archived record of it. Transactions on Stellar are permanent and
-      nobody can delete them, and we keep our copy of them.
+      In the app, open You and choose Delete account. This deletes your sign-in, takes your profile and chats off your
+      phone, and removes the link between you and your wallet address from our servers.
+    </p>
+    <p>
+      You lose access to that wallet, so Kite asks you to withdraw your money and finish your open chats first. Privy
+      archives the wallet, but do not count on getting it back. Transactions on Stellar are permanent and nobody can
+      delete them, and we keep our copy of them.
     </p>
 
     <h2>Age</h2>
