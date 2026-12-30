@@ -39,5 +39,6 @@ const FACE = { focus: { x: 0.5, y: 0.42 }, zoom: 1.2 }
 export function useMe() {
   const { profile } = useProfile()
   if (!profile) throw new Error('useMe needs a finished profile')
-  return { age: profile.age, face: { ...FACE, source: { uri: photoUri(profile.photo) } }, name: profile.name }
+  const { age, name, photo, show } = profile
+  return { age, face: { ...FACE, source: { uri: photoUri(photo) } }, name, show }
 }

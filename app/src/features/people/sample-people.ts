@@ -6,6 +6,7 @@ export const samplePeople: Person[] = [
     id: 'lin',
     name: 'Lin',
     age: 30,
+    gender: 'women',
     bio: 'Product designer. I get lost on hikes, mostly on purpose.',
     about:
       'I draw app screens all week, then go somewhere with no signal. I moved here three years ago and still find new streets.',
@@ -35,6 +36,7 @@ export const samplePeople: Person[] = [
     id: 'theo',
     name: 'Theo',
     age: 32,
+    gender: 'men',
     bio: 'Pastry chef. Up at four, asleep by nine.',
     about: 'I make croissants for a living and toast for myself. My friends plan dinners at five so I can come.',
     answers: [
@@ -63,6 +65,7 @@ export const samplePeople: Person[] = [
     id: 'sari',
     name: 'Sari',
     age: 29,
+    gender: 'women',
     bio: 'Radio host. I laugh before the joke ends.',
     about:
       'I play old Indonesian pop on Friday nights and take requests from taxi drivers. I collect tapes I cannot play.',
@@ -92,6 +95,7 @@ export const samplePeople: Person[] = [
     id: 'nadia',
     name: 'Nadia',
     age: 33,
+    gender: 'women',
     bio: 'Park walks, long lunches, bad puns.',
     about: 'I run a small plant shop and talk to every dog that comes in. My lunches are long because the stories are.',
     answers: [
@@ -109,6 +113,7 @@ export const samplePeople: Person[] = [
     id: 'joon',
     name: 'Joon',
     age: 30,
+    gender: 'men',
     bio: 'Bookseller. I judge covers, not people.',
     about:
       'I work in a small shop and hide notes in the books I love. Ask me for one and I will ask three questions first.',
@@ -138,6 +143,7 @@ export const samplePeople: Person[] = [
     id: 'zuri',
     name: 'Zuri',
     age: 30,
+    gender: 'women',
     bio: 'Basketball coach. I talk trash, kindly.',
     about:
       'I coach a team of twelve year olds who are all funnier than me. After games we eat fries and talk about the score.',
@@ -167,6 +173,7 @@ export const samplePeople: Person[] = [
     id: 'orla',
     name: 'Orla',
     age: 31,
+    gender: 'women',
     bio: 'Forest ranger. Yes, I have met a bear.',
     about:
       'I look after forty kilometres of trail and a very shy owl. I am quiet for the first ten minutes, then I am not.',
@@ -185,6 +192,7 @@ export const samplePeople: Person[] = [
     id: 'priya',
     name: 'Priya',
     age: 34,
+    gender: 'women',
     bio: 'Flower market at six, courtroom at nine.',
     about: 'I am a lawyer who would like to argue less. I buy too many flowers and give most of them away.',
     answers: [
@@ -213,6 +221,7 @@ export const samplePeople: Person[] = [
     id: 'nils',
     name: 'Nils',
     age: 34,
+    gender: 'men',
     bio: 'Ski teacher in winter, carpenter in summer.',
     about: 'I built my own kitchen table, and it only wobbles a little. I call my mother every Sunday.',
     answers: [
@@ -230,6 +239,7 @@ export const samplePeople: Person[] = [
     id: 'emi',
     name: 'Emi',
     age: 36,
+    gender: 'women',
     bio: 'Architect. I notice your ceiling first.',
     about:
       'I draw small houses for people who own too many books. In autumn I walk home the long way, for the yellow trees.',
@@ -248,6 +258,7 @@ export const samplePeople: Person[] = [
     id: 'bayu',
     name: 'Bayu',
     age: 29,
+    gender: 'men',
     bio: 'Surf in the morning, spreadsheets after.',
     about: 'I count things for a bank and fall off things for fun. My grandmother still checks if I have eaten.',
     answers: [
@@ -276,6 +287,7 @@ export const samplePeople: Person[] = [
     id: 'carla',
     name: 'Carla',
     age: 35,
+    gender: 'women',
     bio: 'Tram driver. I know every shortcut.',
     about: 'I drive line twelve and wave at people who are late. I know who is in love by how long they stay on.',
     answers: [
@@ -293,6 +305,7 @@ export const samplePeople: Person[] = [
     id: 'freya',
     name: 'Freya',
     age: 28,
+    gender: 'women',
     bio: 'Sailor. My hair is always like this.',
     about: 'I fix sails in a shed that smells of salt and coffee. I can sleep anywhere, and I have proof.',
     answers: [
@@ -310,6 +323,7 @@ export const samplePeople: Person[] = [
     id: 'karim',
     name: 'Karim',
     age: 33,
+    gender: 'men',
     bio: 'Olive oil, old films, loud family.',
     about:
       'I grew up between an orchard and a cinema. Now I show old films in a yard every summer, and everyone brings food.',
@@ -328,6 +342,7 @@ export const samplePeople: Person[] = [
     id: 'robin',
     name: 'Robin',
     age: 32,
+    gender: 'women',
     bio: 'Drummer. I count to four a lot.',
     about:
       'I play in two bands and teach drums to people over sixty. They are never on time and always better than me.',
@@ -346,6 +361,7 @@ export const samplePeople: Person[] = [
     id: 'maya',
     name: 'Maya',
     age: 28,
+    gender: 'women',
     bio: 'Ceramics teacher. Ask me about the wonky mug.',
     about: 'I teach evening classes for people who say they are not creative. They always are.',
     answers: [
@@ -374,6 +390,7 @@ export const samplePeople: Person[] = [
     id: 'sam',
     name: 'Sam',
     age: 31,
+    gender: 'men',
     bio: 'By the sea, usually.',
     about: 'I fix boats in summer and read in winter.',
     answers: [{ ask: 'Best sound', answer: 'Rain on a tent.' }],

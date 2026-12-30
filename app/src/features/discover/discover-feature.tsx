@@ -15,6 +15,7 @@ import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
 import { deck } from '@/features/people/people'
 import { useMe } from '@/features/profile/data-access/profile-provider'
+import { wants } from '@/features/profile/util/profile'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -44,7 +45,7 @@ export function DiscoverFeature() {
   const scroll = useAnimatedRef<Animated.ScrollView>()
   const offset = useScrollOffset(scroll)
 
-  const unmatched = deck.filter((person) => !chatWith(book, person.id))
+  const unmatched = deck.filter((person) => wants(me.show, person.gender) && !chatWith(book, person.id))
   const waiting = unmatched.filter((person) => !passed.includes(person.id))
   const [person, next] = waiting
   const away = useSharedValue(0)

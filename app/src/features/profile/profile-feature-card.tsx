@@ -24,6 +24,7 @@ import { useProfile } from './data-access/profile-provider'
 import { photoUri } from './data-access/profile-store'
 import { ProfileUiField } from './ui/profile-ui-field'
 import { ProfileUiHint } from './ui/profile-ui-hint'
+import { ProfileUiShow } from './ui/profile-ui-show'
 import { unfinished, type Draft, type Part } from './util/profile'
 
 const BUTTON = 58
@@ -41,8 +42,14 @@ export function ProfileFeatureCard() {
   const [first] = useState(!profile)
   const [draft, setDraft] = useState<Draft>(() =>
     profile
-      ? { name: profile.name, age: String(profile.age), bio: profile.bio, photo: photoUri(profile.photo) }
-      : { name: '', age: '', bio: '', photo: null },
+      ? {
+          name: profile.name,
+          age: String(profile.age),
+          bio: profile.bio,
+          photo: photoUri(profile.photo),
+          show: profile.show,
+        }
+      : { name: '', age: '', bio: '', photo: null, show: 'everyone' },
   )
   const [writing, setWriting] = useState(false)
   const [active, setActive] = useState<Part | null>(null)
@@ -225,6 +232,7 @@ export function ProfileFeatureCard() {
         </View>
       </View>
 
+      {writing ? null : <ProfileUiShow onChange={(show) => change({ show })} show={draft.show} />}
       {writing ? (
         <View style={styles.gap} />
       ) : (

@@ -6,6 +6,7 @@ export type Person = {
   id: string
   name: string
   age: number
+  gender: 'women' | 'men'
   /** One line, on the photo. */
   bio: string
   /** The longer story, under the photo. */

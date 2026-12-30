@@ -17,12 +17,12 @@ const Privacy = () => (
       Kite
     </Link>
     <h1>Privacy</h1>
-    <p>Last changed on 30 December 2026. This covers the Kite app and this website.</p>
+    <p>Last changed on 31 December 2026. This covers the Kite app and this website.</p>
 
     <h2>What stays on your phone</h2>
     <p>
-      Your name, age, bio and photo, and every message you write. Kite does not send them to its servers, so we cannot
-      read them. If your phone makes backups, they can be in those too.
+      Your name, age, bio and photo, who you want to see, and every message you write. Kite does not send them to its
+      servers, so we cannot read them. If your phone makes backups, they can be in those too.
     </p>
 
     <h2>What we keep</h2>
