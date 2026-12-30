@@ -100,6 +100,9 @@ having('people see who they asked for and who asked for them, with a rough dista
   ])
   const found = (await ask(ana.me, '/people')).body.find((p: { account: string }) => p.account === ben.who)
   expect(found.km).toBe(110)
+  const nowhere = await newcomer({ gender: 'men' })
+  const people = (await ask(ana.me, '/people')).body as { account: string; km: number | null }[]
+  expect(people.find((p) => p.account === nowhere.who)!.km).toBeNull()
   expect(Object.keys(found).sort()).toEqual(['account', 'age', 'bio', 'km', 'name', 'photo', 'record'])
   expect((await ask(ana.me, `/photos/${found.photo}`)).status).toBe(200)
   expect((await ask('did:nobody', `/photos/${found.photo}`)).status).toBe(400)

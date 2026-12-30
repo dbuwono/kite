@@ -102,9 +102,11 @@ export const postgresSocial = (db: SQL, contract: string): Social => {
   })
   // Everything `toCard` reads, for a card `c` seen from a card `me`.
   const seen = db.unsafe.bind(db)
-  const COLUMNS = `c.account, c.name, c.age, c.bio, c.photo_id, 2 * ${EARTH_KM} * asin(least(1, sqrt(
+  // `least` skips a null, so without the case someone without a place would be half the globe away.
+  const COLUMNS = `c.account, c.name, c.age, c.bio, c.photo_id,
+    case when c.latitude is null or me.latitude is null then null else 2 * ${EARTH_KM} * asin(least(1, sqrt(
     sin(radians(c.latitude - me.latitude) / 2) ^ 2 + cos(radians(me.latitude)) * cos(radians(c.latitude)) *
-    sin(radians(c.longitude - me.longitude) / 2) ^ 2))) as km`
+    sin(radians(c.longitude - me.longitude) / 2) ^ 2))) end as km`
   const UNBLOCKED = `not exists (select 1 from blocks b where (b.by_account = me.account and b.account = c.account)
     or (b.by_account = c.account and b.account = me.account))`
 
