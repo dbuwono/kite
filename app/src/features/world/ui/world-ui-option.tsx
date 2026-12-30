@@ -7,6 +7,7 @@ import { UiIcon } from '@/ui/ui-icon'
 type Props = {
   art: ReactNode
   detail: string
+  disabled?: boolean
   /** You are already in this one. */
   here?: boolean
   onPress: () => void
@@ -15,15 +16,17 @@ type Props = {
 }
 
 /** One of the two ways to use Kite. The whole card is the button. */
-export function WorldUiOption({ art, detail, here, onPress, title, tone }: Props) {
+export function WorldUiOption({ art, detail, disabled, here, onPress, title, tone }: Props) {
   const ink = tone === 'demo' ? color.ink : color.white
   return (
     <Pressable
       accessibilityHint={detail}
       accessibilityLabel={here ? `${title}. You are here` : title}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, styles[tone], pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, styles[tone], pressed && styles.pressed, disabled && styles.off]}
     >
       <View style={styles.top}>
         {art}
@@ -57,6 +60,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 40,
   },
+  off: { opacity: 0.45 },
   here: { fontFamily: font.bold, fontSize: 15 },
   pressed: { opacity: 0.85 },
   real: { backgroundColor: color.red },

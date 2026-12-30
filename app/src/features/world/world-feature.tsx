@@ -14,7 +14,9 @@ import { useWorld, type World } from './world-provider'
 
 const FACES = ['lin', 'theo', 'maya']
 
-function Options({ here, onChoose }: { here: World | null; onChoose: (world: World) => void }) {
+type Props = { busy?: boolean; here: World | null; onChoose: (world: World) => void }
+
+function Options({ busy, here, onChoose }: Props) {
   return (
     <View style={styles.options}>
       <WorldUiOption
@@ -31,6 +33,7 @@ function Options({ here, onChoose }: { here: World | null; onChoose: (world: Wor
           </View>
         }
         detail="Sample people and free test money. See a whole match in a few minutes."
+        disabled={busy && here !== 'demo'}
         here={here === 'demo'}
         onPress={() => onChoose('demo')}
         title="Try the demo"
@@ -43,6 +46,7 @@ function Options({ here, onChoose }: { here: World | null; onChoose: (world: Wor
           </View>
         }
         detail="Others can see your card, and every match holds real USDC."
+        disabled={busy && here !== 'real'}
         here={here === 'real'}
         onPress={() => onChoose('real')}
         title="Meet real people"
@@ -75,20 +79,25 @@ export function WorldFeature() {
 export function WorldFeatureSwitch() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { choose, world } = useWorld()
+  const { busy, choose, world } = useWorld()
   return (
     <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 8 : insets.bottom + 20 }]}>
       <Text accessibilityRole="header" style={[screenTitle, styles.sheetTitle]}>
         {world === 'demo' ? 'You are in the demo' : 'You are meeting real people'}
       </Text>
       <Options
+        busy={busy}
         here={world}
         onChoose={(next) => {
           router.back()
           if (next !== world) choose(next)
         }}
       />
-      <Text style={styles.later}>Each side keeps its own chats and balance.</Text>
+      <Text accessibilityLiveRegion="polite" style={styles.later}>
+        {busy
+          ? 'Something is still on its way. You can switch in a moment.'
+          : 'Each side keeps its own chats and balance.'}
+      </Text>
     </View>
   )
 }

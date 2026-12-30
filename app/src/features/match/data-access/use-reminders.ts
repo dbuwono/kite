@@ -31,11 +31,22 @@ const put = async (plan: Reminder[]) => {
 // One at a time, so an older plan can never land after a newer one.
 let last = Promise.resolve()
 
-/** Keeps the phone's reminders the same as `plan`. The first one asks whether Kite may send them. */
+/** At sign-out, from either world: the next person must not hear about these chats. */
+export const dropReminders = () =>
+  (last = last
+    .then(async () => {
+      await Notifications.cancelAllScheduledNotificationsAsync()
+      await Notifications.dismissAllNotificationsAsync()
+    })
+    .catch(() => undefined))
+
+/**
+ * Keeps the phone's reminders the same as `plan`. The first one asks whether Kite may send them. Off leaves them as they
+ * are: real money keeps its reminders while you look around the demo, or while the app is still starting.
+ */
 export function useReminders(on: boolean, plan: Reminder[]) {
   const wanted = JSON.stringify(plan)
   useEffect(() => {
-    // Real money keeps its reminders while you look around the demo.
     if (!on) return
     last = last.then(() => put(JSON.parse(wanted) as Reminder[])).catch(() => undefined)
   }, [on, wanted])
@@ -44,7 +55,7 @@ export function useReminders(on: boolean, plan: Reminder[]) {
 /** A tap on a reminder opens that chat. */
 export function useReminderTaps() {
   const router = useRouter()
-  const { choose, world } = useWorld()
+  const { busy, choose, world } = useWorld()
   const tapped = Notifications.useLastNotificationResponse()
   useEffect(() => {
     const id = tapped?.notification.request.content.data?.personId
@@ -54,5 +65,6 @@ export function useReminderTaps() {
     // Kept by the phone otherwise, and it would open again on the next start.
     Notifications.clearLastNotificationResponse()
     router.push({ pathname: '/chat/[id]', params: { id } })
-  }, [choose, router, tapped, world])
+    // `busy` is here to try again once switching is allowed.
+  }, [busy, choose, router, tapped, world])
 }

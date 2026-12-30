@@ -23,7 +23,7 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function AccountFeatureLogin() {
   const { logout, problem, retry, signedIn } = useAccount()
-  const { world } = useWorld()
+  const { canChoose, choose, world } = useWorld()
   const { loginWithCode, sendCode } = useLoginWithEmail()
   const { login } = useLoginWithOAuth()
   const [email, setEmail] = useState('')
@@ -71,6 +71,13 @@ export function AccountFeatureLogin() {
           problem ? (
             <View style={styles.actions}>
               <UiButton label="Try again" onPress={retry} title="Try again" />
+              {canChoose ? (
+                // Without it a world that does not work would lock you out of the one that holds your stake.
+                <UiQuietButton
+                  onPress={() => choose(world === 'demo' ? 'real' : 'demo')}
+                  title={world === 'demo' ? 'Meet real people' : 'Try the demo'}
+                />
+              ) : null}
               <UiQuietButton
                 onPress={() => {
                   restart()
