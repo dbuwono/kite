@@ -1,10 +1,16 @@
+import {
+  AppleAuthenticationButton,
+  AppleAuthenticationButtonStyle,
+  AppleAuthenticationButtonType,
+} from 'expo-apple-authentication'
 import { useLoginWithEmail, useLoginWithOAuth } from '@privy-io/expo'
 import { useRef, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiKite } from '@/ui/ui-kite'
+import { UiGoogle } from '@/ui/ui-marks'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { UiScreen } from '@/ui/ui-screen'
 
@@ -15,7 +21,7 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export function AccountFeatureLogin() {
   const { logout, problem, retry, signedIn } = useAccount()
   const { loginWithCode, sendCode } = useLoginWithEmail()
-  const google = useLoginWithOAuth()
+  const { login } = useLoginWithOAuth()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
@@ -36,6 +42,15 @@ export function AccountFeatureLogin() {
         setBusy(false)
       })
   }
+
+  const social = (provider: 'apple' | 'google') =>
+    run(() =>
+      login({ provider }).catch((e) => {
+        // Closing the sheet is a choice, not an error.
+        if (e?.code === 'login_with_oauth_was_cancelled_by_user') return
+        throw new Error(`We could not sign you in with ${provider === 'apple' ? 'Apple' : 'Google'}. Please try again.`)
+      }),
+    )
 
   const restart = () => {
     setSent(false)
@@ -101,11 +116,25 @@ export function AccountFeatureLogin() {
             {sent ? (
               <UiQuietButton disabled={busy} onPress={restart} title="Use a different email" />
             ) : (
-              <UiQuietButton
-                disabled={busy}
-                onPress={() => run(() => google.login({ provider: 'google' }))}
-                title="Continue with Google"
-              />
+              <>
+                {/* Apple wants its own button, at least as easy to see as the others. */}
+                {Platform.OS === 'ios' ? (
+                  <AppleAuthenticationButton
+                    buttonStyle={AppleAuthenticationButtonStyle.BLACK}
+                    buttonType={AppleAuthenticationButtonType.CONTINUE}
+                    cornerRadius={24}
+                    accessibilityState={{ disabled: busy }}
+                    onPress={() => social('apple')}
+                    style={[styles.apple, busy && styles.off]}
+                  />
+                ) : null}
+                <UiQuietButton
+                  disabled={busy}
+                  icon={<UiGoogle />}
+                  onPress={() => social('google')}
+                  title="Continue with Google"
+                />
+              </>
             )}
           </View>
         }
@@ -159,6 +188,7 @@ export function AccountFeatureLogin() {
 
 const styles = StyleSheet.create({
   actions: { gap: 10 },
+  apple: { height: 48 },
   body: { alignItems: 'center', flex: 1, gap: 14, justifyContent: 'center', paddingHorizontal: 28 },
   error: { color: color.redShade, fontFamily: font.body, fontSize: 15, textAlign: 'center' },
   field: {
@@ -172,6 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   line: { color: color.muted, fontFamily: font.body, fontSize: 17, textAlign: 'center' },
+  off: { opacity: 0.5 },
   page: { backgroundColor: color.ground, flex: 1 },
   title: { marginTop: 4 },
 })

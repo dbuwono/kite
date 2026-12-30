@@ -8,7 +8,12 @@
     "scheme": "kite",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.kite.app"
+      "bundleIdentifier": "love.usekite.app",
+      "buildNumber": "1",
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -35,9 +40,23 @@
           "imageWidth": 120
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-web-browser",
-      "react-native-quick-crypto"
+      "react-native-quick-crypto",
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kite lets you choose a photo for your card.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

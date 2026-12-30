@@ -9,6 +9,7 @@
     "@kite/sdk": "*",
     "@privy-io/expo": "^0.81.3",
     "expo": "~58.1.5",
+    "expo-apple-authentication": "~58.0.3",
     "expo-application": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.18",
