@@ -19,10 +19,6 @@ const questions = [
     answer:
       'No. You sign in with email or Google and a wallet is made for you. Your balance is in USDC, a digital dollar, and Kite pays the network fee.',
   },
-  {
-    ask: 'Can I use Kite today?',
-    answer: 'Kite is in early access on Android. The $2 is real, and the people you meet are sample people for now.',
-  },
 ]
 
 export const Faq = () => (
