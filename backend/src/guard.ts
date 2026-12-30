@@ -48,7 +48,7 @@ export const privyPeople = (appId: string, secret: string): People => {
 }
 
 const MINUTE = 60_000
-const DAY = 24 * 60 * MINUTE
+export const DAY = 24 * 60 * MINUTE
 
 // The app looks at each open chat every few seconds.
 const ASKS_PER_MINUTE = 240

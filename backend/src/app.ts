@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 
 import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
 import type { Env } from './env'
-import { guard, privy, privyPeople, type People, type Verify } from './guard'
+import { DAY, guard, privy, privyPeople, type People, type Verify } from './guard'
 import { memoryStore, type Store } from './store'
 
 export const createApp = (
@@ -145,7 +145,7 @@ export const createApp = (
       for (const account of accounts) await chain.mustBeEmpty(account)
       await people.remove(me)
     }
-    await store.forget(me)
+    await store.forget(me, DAY)
     return c.json({ deleted: true })
   })
 

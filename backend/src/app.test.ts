@@ -194,9 +194,11 @@ test('a hosted mainnet backend never lets the sample people go quiet', () => {
 test('an account is deleted only for its owner, only when empty, and can be asked for twice', async () => {
   let accounts: string[] | null = [A]
   let empty = false
+  const asked: string[] = []
   const removed: string[] = []
   const chain = {
-    mustBeEmpty: async () => {
+    mustBeEmpty: async (who: string) => {
+      asked.push(who)
       if (!empty) throw new BadCall('this account still holds money')
     },
   } as unknown as Chain
@@ -213,8 +215,10 @@ test('an account is deleted only for its owner, only when empty, and can be aske
   accounts = []
   expect(await ask(A)).toBe(400)
   expect(removed).toEqual([])
-  accounts = [A]
+  accounts = [A, B]
+  asked.length = 0
   expect(await ask(A)).toBe(200)
+  expect(asked).toEqual([A, B])
   expect(removed).toEqual(['did:me'])
   accounts = null
   expect(await ask(A)).toBe(200)
@@ -231,11 +235,17 @@ test('Privy is asked about one person, and an outage is never read as nobody', a
     ],
   })
   const urls: string[] = []
-  globalThis.fetch = (async (url: string) => (urls.push(url), answer)) as unknown as typeof fetch
+  globalThis.fetch = (async (url: string, { method }: RequestInit) => (
+    urls.push(`${method} ${url}`),
+    answer
+  )) as unknown as typeof fetch
   try {
     const people = privyPeople('app', 'secret')
     expect(await people.accountsOf('did:privy:me/../you')).toEqual([A])
-    expect(urls).toEqual(['https://api.privy.io/v1/users/did%3Aprivy%3Ame%2F..%2Fyou'])
+    expect(urls).toEqual(['GET https://api.privy.io/v1/users/did%3Aprivy%3Ame%2F..%2Fyou'])
+    answer = new Response(null, { status: 204 })
+    await people.remove('me')
+    expect(urls[1]).toBe('DELETE https://api.privy.io/v1/users/me')
     answer = new Response(null, { status: 404 })
     expect(await people.accountsOf('me')).toBe(null)
     answer = new Response(null, { status: 500 })
@@ -244,4 +254,27 @@ test('Privy is asked about one person, and an outage is never read as nobody', a
   } finally {
     globalThis.fetch = real
   }
+})
+
+test('a deletion waits for what the same person still has running', async () => {
+  let land = () => {}
+  const order: string[] = []
+  const chain = {
+    houseOpen: () =>
+      new Promise((resolve) => (land = () => (order.push('landed'), resolve({ hash: null, result: 0 })))),
+    mustBeEmpty: async () => void order.push('checked'),
+  } as unknown as Chain
+  const people = { accountsOf: async () => [A], remove: async () => {} }
+  const app = createApp(loadEnv({}), chain, async () => 'did:me', memoryStore(), people)
+  const init = { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify({ who: A }) }
+  const opening = app.request('/house/open', init)
+  await Bun.sleep(10)
+  const deleting = app.request('/account/delete', init)
+  await Bun.sleep(10)
+  land()
+  expect((await opening).status).toBe(200)
+  expect((await deleting).status).toBe(200)
+  expect(order).toEqual(['landed', 'checked'])
+  // Their sign-in still works for a while, but no longer for the money of the house.
+  expect((await app.request('/house/open', init)).status).toBe(403)
 })

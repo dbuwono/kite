@@ -20,7 +20,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     profile,
     save: (draft) => setProfile(writeProfile(draft, profile)),
     forget: () => {
-      forgetProfile(profile)
+      forgetProfile()
       setProfile(null)
     },
   }

@@ -2,6 +2,7 @@ import { SQL } from 'bun'
 import {
   Account,
   Address,
+  Asset,
   authorizeEntry,
   Keypair,
   nativeToScVal,
@@ -83,10 +84,14 @@ const network = (
     singles: 0,
     /** Runs at every such read, before it is answered. */
     onRead: null as (() => void) | null,
+    /** Runs at every question about what is owed, after it is answered. */
+    onOwed: null as (() => void) | null,
     /** Makes the node leave out the contract itself. */
     gone: false,
     /** The stake the network asks a person to approve when they join or open. */
     asked: STAKE,
+    /** Makes the token refuse to say what anyone holds. */
+    mute: false,
     /** What the contract still owes everyone. */
     owed: 0n,
     /** Makes every simulation fail before anything is sent, as a network that is down would. */
@@ -138,8 +143,13 @@ const network = (
     const [first, second, third] = c.args as [string, string, bigint]
     if (c.method === 'config')
       return record({ goal: xdr.ScVal.scvU32(10), stake: i128(STAKE), token: addr(TOKEN), window: u64(100) })
+    if (c.method === 'balance' && world.mute) throw new Error('HostError: Error(Budget, ExceededLimit)')
     if (c.method === 'balance') return i128(world.balance.get(first) ?? 0n)
-    if (c.method === 'owed') return i128(world.owed)
+    if (c.method === 'owed') {
+      const due = i128(world.owed)
+      world.onOwed?.()
+      return due
+    }
     if (c.method === 'transfer') {
       if (commit) world.balance.set(second, (world.balance.get(second) ?? 0n) + third)
       return xdr.ScVal.scvVoid()
@@ -827,4 +837,46 @@ test('an account is only empty with no money, no stake and nothing on its way', 
   await expect(chain.mustBeEmpty(who)).rejects.toThrow('on its way')
   world.down = true
   await expect(chain.mustBeEmpty(someone())).rejects.toThrow('timeout')
+})
+
+test('what cannot be read is never taken for an empty account', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.mute = true
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('refused')
+  world.mute = false
+  const deadline = Math.floor(Date.now() / 1000) + 100
+  world.matches.push({ a: house.publicKey(), b: who, state: 'Open', turnA: false, deadline, repliesA: 0 })
+  world.broken = 0
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('could not be read')
+})
+
+test('money on its way from a match to the balance does not slip past', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  const deadline = Math.floor(Date.now() / 1000) + 100
+  const match = { a: house.publicKey(), b: who, state: 'Open', turnA: false, deadline, repliesA: 0 }
+  world.matches.push(match)
+  // The match closes right after it was read, and the payout lands at once.
+  world.onOwed = () => {
+    world.balance.set(who, STAKE)
+    world.owed = 0n
+  }
+  world.onRead = () => {
+    if (match.state !== 'Open') return
+    match.state = 'Ended'
+    world.owed = STAKE
+  }
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('holds money')
+})
+
+test('with a USDC issuer, an account that has the trustline is still asked what it holds', async () => {
+  const { chain, world } = network({ issuer: true })
+  const who = someone()
+  await chain.mustBeEmpty(who)
+  const accountId = Keypair.fromPublicKey(who).xdrAccountId()
+  const asset = new Asset('USDC', ISSUER).toTrustLineXDRObject()
+  world.accounts.add(xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset })).toXDR('base64'))
+  world.balance.set(who, 1n)
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('holds money')
 })

@@ -1,11 +1,11 @@
 import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { plainWords } from '@/features/chain/words'
+import { plainWords, saidNo } from '@/features/chain/words'
 import { forgetMatches } from '@/features/match/data-access/match-store'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { useAccount } from '@/features/account/account-provider'
@@ -34,14 +34,24 @@ export function WalletFeatureYou() {
   const { address, logout, remove } = useAccount()
   const { forget } = useProfile()
   const [deleting, setDeleting] = useState(false)
+  // Two quick taps can put up two questions.
+  const busy = useRef(false)
 
   const deleteAccount = async () => {
+    if (busy.current) return
+    busy.current = true
     setDeleting(true)
     try {
       await remove()
     } catch (e) {
+      busy.current = false
       setDeleting(false)
-      return Alert.alert('Your account was not deleted', plainWords(e))
+      return saidNo(e)
+        ? Alert.alert('Your account was not deleted', plainWords(e))
+        : Alert.alert(
+            'We could not confirm it',
+            'Your account may already be gone, so do not add money. Tap Delete account again in a minute.',
+          )
     }
     // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
     if (address) forgetMatches(address)

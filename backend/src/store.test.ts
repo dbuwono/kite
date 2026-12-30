@@ -1,7 +1,7 @@
 import { SQL } from 'bun'
 import { expect, test } from 'bun:test'
 
-import { keysOf, memoryStore, postgresStore, type Store } from './store'
+import { memoryStore, postgresStore, type Store } from './store'
 
 const url = process.env.TEST_DATABASE_URL
 const scope = () => crypto.randomUUID()
@@ -130,17 +130,14 @@ test.if(!!url)(
   15_000,
 )
 
-test.each(kinds)('%s: a forgotten person starts over, and nobody else does', async (_, open) => {
+test.each(kinds)('%s: a forgotten person has no account for a while, and nobody else is touched', async (_, open) => {
   const store = open()
   const day = 86_400_000
-  for (const person of ['me', 'you']) {
-    await store.accountOf(person, 'old', day)
-    for (const key of keysOf(person)) await store.within(key, 1, day)
-  }
-  await store.forget('me')
-  expect(await store.accountOf('me', 'new', day)).toBe('new')
+  for (const person of ['me', 'you']) await store.accountOf(person, 'old', day)
+  await store.forget('me', day)
+  expect(await store.accountOf('me', 'old', day)).toBe('')
   expect(await store.accountOf('you', 'new', day)).toBe('old')
-  for (const key of keysOf('me')) expect(await store.within(key, 1, day)).toBe(true)
-  for (const key of keysOf('you')) expect(await store.within(key, 1, day)).toBe(false)
+  await store.forget('me', -1)
+  expect(await store.accountOf('me', 'new', day)).toBe('new')
   await store.close()
 })

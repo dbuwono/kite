@@ -29,13 +29,13 @@ export type Store = {
   within: (key: string, most: number, span: number) => Promise<boolean>
   /** The account this person uses: the first one they came with, until `span` is over. */
   accountOf: (person: string, account: string, span: number) => Promise<string>
-  /** Drops what ties this person to an account. The rest is a copy of what the chain shows everyone. */
-  forget: (person: string) => Promise<void>
+  /**
+   * Drops what ties this person to an account. They match no account until `span` is over, because their sign-in works a
+   * little longer than they exist. The rest is a copy of what the chain shows everyone.
+   */
+  forget: (person: string, span: number) => Promise<void>
   close: () => Promise<void>
 }
-
-/** What the daily limits of a person are counted under. */
-export const keysOf = (person: string) => [`sends ${person}`, `match ${person}`]
 
 /** For tests and for trying Kite at home. Forgets everything at a restart. */
 export const memoryStore = (): Store => {
@@ -91,10 +91,7 @@ export const memoryStore = (): Store => {
       if ((accounts.get(person)?.until ?? 0) <= now) accounts.set(person, { account, until: now + span })
       return accounts.get(person)!.account
     },
-    forget: async (person) => {
-      accounts.delete(person)
-      for (const key of keysOf(person)) uses.delete(key)
-    },
+    forget: async (person, span) => void accounts.set(person, { account: '', until: Date.now() + span }),
     close: async () => {},
   }
 }
@@ -222,10 +219,13 @@ export const postgresStore = (db: SQL, scope: string): Store => {
       const [row] = await db`select account from people where scope = ${scope} and person = ${person}`
       return row.account
     },
-    forget: async (person) => {
+    forget: async (person, span) => {
       await ready()
-      await db`delete from people where scope = ${scope} and person = ${person}`
-      for (const key of keysOf(person)) await db`delete from uses where scope = ${scope} and key = ${key}`
+      // Also under earlier contracts, which nothing else cleans up.
+      await db`delete from people where person = ${person} and scope <> ${scope}`
+      await db`insert into people (scope, person, account, until)
+        values (${scope}, ${person}, '', ${new Date(Date.now() + span)})
+        on conflict (scope, person) do update set account = excluded.account, until = excluded.until`
     },
     close: () => db.close({ timeout: 5 }),
   }
