@@ -16,10 +16,10 @@ import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
-import { UiTextButton } from '@/ui/ui-text-button'
 import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
+import { WalletUiAccount } from './ui/wallet-ui-account'
 import { WalletUiBlind } from './ui/wallet-ui-blind'
 import { WalletUiCard } from './ui/wallet-ui-card'
 import { FACE, WalletUiEntry } from './ui/wallet-ui-entry'
@@ -117,15 +117,11 @@ export function WalletFeatureYou() {
             })}
           </View>
         ) : null}
-        <UiTextButton onPress={() => void logout()} title="Sign out" />
-        <UiTextButton
-          onPress={() => (deleting ? undefined : askToDelete())}
-          title={deleting ? 'Deleting…' : 'Delete account'}
-        />
-        <UiTextButton
-          label="Privacy policy, opens the website"
-          onPress={() => void WebBrowser.openBrowserAsync('https://usekite.love/privacy').catch(() => null)}
-          title="Privacy policy"
+        <WalletUiAccount
+          deleting={deleting}
+          onDelete={askToDelete}
+          onPrivacy={() => void WebBrowser.openBrowserAsync('https://usekite.love/privacy').catch(() => null)}
+          onSignOut={() => void logout()}
         />
         {real === null ? null : (
           <View style={styles.network}>
