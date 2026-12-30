@@ -54,8 +54,11 @@ export function WalletFeatureYou() {
           )
     }
     // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
-    if (address) forgetMatches(address)
-    forget()
+    try {
+      if (address) forgetMatches(address)
+    } finally {
+      forget()
+    }
   }
   const askToDelete = () =>
     Alert.alert(

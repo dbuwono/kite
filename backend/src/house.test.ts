@@ -86,6 +86,8 @@ const network = (
     onRead: null as (() => void) | null,
     /** Runs at every question about what is owed, after it is answered. */
     onOwed: null as (() => void) | null,
+    /** The same for what an account holds. */
+    onBalance: null as (() => void) | null,
     /** Makes the node leave out the contract itself. */
     gone: false,
     /** The stake the network asks a person to approve when they join or open. */
@@ -144,7 +146,11 @@ const network = (
     if (c.method === 'config')
       return record({ goal: xdr.ScVal.scvU32(10), stake: i128(STAKE), token: addr(TOKEN), window: u64(100) })
     if (c.method === 'balance' && world.mute) throw new Error('HostError: Error(Budget, ExceededLimit)')
-    if (c.method === 'balance') return i128(world.balance.get(first) ?? 0n)
+    if (c.method === 'balance') {
+      const held = i128(world.balance.get(first) ?? 0n)
+      world.onBalance?.()
+      return held
+    }
     if (c.method === 'owed') {
       const due = i128(world.owed)
       world.onOwed?.()
@@ -851,23 +857,39 @@ test('what cannot be read is never taken for an empty account', async () => {
   await expect(chain.mustBeEmpty(who)).rejects.toThrow('could not be read')
 })
 
-test('money on its way from a match to the balance does not slip past', async () => {
+test('a match that closes while an account is checked still counts', async () => {
   const { chain, world } = network()
   const who = someone()
   const deadline = Math.floor(Date.now() / 1000) + 100
   const match = { a: house.publicKey(), b: who, state: 'Open', turnA: false, deadline, repliesA: 0 }
   world.matches.push(match)
-  // The match closes right after it was read, and the payout lands at once.
   world.onOwed = () => {
-    world.balance.set(who, STAKE)
-    world.owed = 0n
-  }
-  world.onRead = () => {
-    if (match.state !== 'Open') return
     match.state = 'Ended'
     world.owed = STAKE
   }
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('chat open')
+})
+
+test('a payout that lands while an account is checked still counts', async () => {
+  const { chain, world } = network()
+  const who = someone()
+  world.owed = STAKE
+  world.onBalance = () => {
+    world.balance.set(who, STAKE)
+    world.owed = 0n
+  }
   await expect(chain.mustBeEmpty(who)).rejects.toThrow('holds money')
+})
+
+test('an account is never checked against an older ledger than the answer before', async () => {
+  const { chain, world } = network()
+  world.owed = STAKE
+  let reads = 0
+  // Both sides of the matches are read by then; the next answer comes from a node that lags.
+  world.onRead = () => {
+    if (++reads === 2) world.behind = 1
+  }
+  await expect(chain.mustBeEmpty(someone())).rejects.toThrow('holds money')
 })
 
 test('with a USDC issuer, an account that has the trustline is still asked what it holds', async () => {

@@ -222,7 +222,7 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     forget: async (person, span) => {
       await ready()
       // Also under earlier contracts, which nothing else cleans up.
-      await db`delete from people where person = ${person} and scope <> ${scope}`
+      await db`update people set account = '', until = ${new Date(Date.now() + span)} where person = ${person}`
       await db`insert into people (scope, person, account, until)
         values (${scope}, ${person}, '', ${new Date(Date.now() + span)})
         on conflict (scope, person) do update set account = excluded.account, until = excluded.until`
