@@ -49,7 +49,7 @@ export const houseMove = (match: Turn, house: string, now: number) => {
 const HOUSE_OPEN = 'house open'
 const MOST_WAITING = 20
 /** A day. */
-const MOST_GIFTS = 50
+const MOST_GIFTS = 200
 /** So someone who lost it all can go on trying. */
 const GIFTS_EACH = 3
 /** At a few seconds a call, the last of these still lands inside the 90 seconds the app waits for an answer. */
@@ -441,12 +441,14 @@ export const createChain = (
   /** What many people's profiles show, in one call. Someone without a record is left out. */
   const records = async (who: string[]) => {
     const found = new Map<string, AccountResponse['record']>()
-    if (!who.length) return found
-    const keys = who.map((w) => stored(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Record'), account(w)])))
-    for (const { val } of (await caughtUp(() => server.getLedgerEntries(...keys))).entries) {
-      if (val.type !== 'contractData') continue
-      const [, person] = scValToNative(val.contractData.key) as [string, string]
-      found.set(person, toRecord(scValToNative(val.contractData.val) as Kept))
+    for (let at = 0; at < who.length; at += READ_TOGETHER) {
+      const some = who.slice(at, at + READ_TOGETHER)
+      const keys = some.map((w) => stored(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Record'), account(w)])))
+      for (const { val } of (await caughtUp(() => server.getLedgerEntries(...keys))).entries) {
+        if (val.type !== 'contractData') continue
+        const [, person] = scValToNative(val.contractData.key) as [string, string]
+        found.set(person, toRecord(scValToNative(val.contractData.val) as Kept))
+      }
     }
     return found
   }
@@ -566,6 +568,8 @@ export const createChain = (
     matchesOf: (who: string) => unclosed({ either: who }),
 
     records,
+
+    isHouse: (who: string) => who === house?.publicKey(),
 
     account: async (who: string): Promise<AccountResponse> => {
       const [record, need, held, due] = await Promise.all([

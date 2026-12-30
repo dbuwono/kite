@@ -704,7 +704,7 @@ test('an open whose end is unknown counts for its person and toward the limit', 
 
 test('test money runs out for the day', async () => {
   const { chain, store, world } = network()
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 200; i++) {
     const hash = crypto.randomUUID()
     await store.sent({ hash, kind: 'faucet', who: someone(), sequence: '1', expires: 1 })
     await store.ended(hash, 'landed', 100)

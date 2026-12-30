@@ -141,3 +141,14 @@ test.each(kinds)('%s: a forgotten person has no account for a while, and nobody 
   expect(await store.accountOf('me', 'new', day)).toBe('new')
   await store.close()
 })
+
+test.each(kinds)('%s: what is over is cleaned up, and a forgotten person leaves no counts behind', async (_, open) => {
+  const store = open()
+  for (const person of ['did:me', 'did:you']) await store.within(`like ${person}`, 1, 60_000)
+  await store.accountOf('did:old', 'x', -1)
+  await store.tidy()
+  await store.forget('did:me', 1000)
+  if (_ === 'postgres') expect(await store.within('like did:me', 1, 60_000)).toBe(true)
+  expect(await store.within('like did:you', 1, 60_000)).toBe(false)
+  await store.close()
+})

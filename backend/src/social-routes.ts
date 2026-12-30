@@ -1,5 +1,6 @@
 import type { MessageResponse, PairResponse, PersonResponse } from '@kite/sdk'
 import { Hono } from 'hono'
+import { etag } from 'hono/etag'
 
 import { BadCall, isAccount } from './calls'
 import type { Chain } from './chain'
@@ -111,14 +112,19 @@ export const socialRoutes = (social: Social, chain: Chain, people: People, store
     return { account, id, match }
   }
 
-  app.get('/matches/:id/messages', async (c) => {
+  // The app asks every few seconds, so an answer it already has costs nothing to send.
+  app.get('/matches/:id/messages', etag(), async (c) => {
     const { id, match } = await talk(c.get('me'), c.req.param('id'))
-    const said = (await social.said(id)).filter(({ from, turn }) => {
+    const said = (await social.said(id)).filter(({ from, kept, turn }) => {
       if (turn === null) return true
-      if (turn === GOODBYE) return match.state === 'ended'
+      // The match does not say who ended it, so only a goodbye we saw land counts.
+      if (turn === GOODBYE) return kept && match.state === 'ended'
       return (from === match.a ? match.repliesA : match.repliesB) > turn
     })
-    return c.json<MessageResponse[]>(said.map(({ at, from, id, text }) => ({ at, from, id, text })))
+    const stand = await social.keep(said.filter((m) => !m.kept).map((m) => m.id))
+    return c.json<MessageResponse[]>(
+      said.map(({ at, from, id, text }) => ({ at, from, id, text: stand.get(id) ?? text })),
+    )
   })
 
   app.post('/matches/:id/messages', async (c) => {
@@ -132,11 +138,18 @@ export const socialRoutes = (social: Social, chain: Chain, people: People, store
     if (match.state === 'open' ? turn !== GOODBYE && turn !== replies : match.state !== 'returned' || turn !== null)
       throw new BadCall('that is not what the chat is waiting for')
     await use(me, 'message')
-    await social.say(id, account, text, turn as number | null)
+    if (!(await social.say(id, account, text, turn as number | null))) throw new BadCall('that was already said')
     return c.json({ said: true })
   })
 
   return app
+}
+
+/** Joining starts a clock on both, so a block has to stop it too. The sample people like everyone. */
+export const mayJoin = async (social: Social, chain: Chain, who: string, id: number) => {
+  const { a, b } = await chain.match(id)
+  if (b !== who || (!chain.isHouse(a) && !(await social.paired(who, a))))
+    throw new BadCall('you have not both said yes')
 }
 
 /**
@@ -157,6 +170,8 @@ export const oneMatchEach = (social: Social, chain: Chain, store: Store) => {
       if (unclear) throw new BadCall('a match is already on its way')
       if ((await chain.matchesOf(who)).some((m) => m.a === other || m.b === other))
         throw new BadCall('you already have a match together')
+      // Asked again: a block can come while the chain is being read.
+      if (!(await social.paired(who, other))) throw new BadCall('you have not both said yes')
       return await send()
     } finally {
       busy.delete(pair)

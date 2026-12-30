@@ -2,12 +2,13 @@ import type { CardRequest, Gender, MessageResponse, Show } from '@kite/sdk'
 import type { SQL } from 'bun'
 
 import { BadCall } from './calls'
+import { allInTime } from './store'
 
 export type Card = { account: string; name: string; age: number; bio: string; photo: string; km: number | null }
 export type Pair = Card & { since: number }
 export type NewCard = Omit<CardRequest, 'who' | 'photo'> & { photo: Buffer | null }
 /** `turn` ties words to a reply on the chain, see `MessageRequest`. A goodbye has no number of its own. */
-export type Said = MessageResponse & { turn: number | null }
+export type Said = MessageResponse & { turn: number | null; kept: boolean }
 export const GOODBYE = -1
 
 /** People and what they say to each other. Everyone is known here by their Stellar account. */
@@ -27,10 +28,16 @@ export type Social = {
   paired: (one: string, two: string) => Promise<boolean>
   block: (by: string, who: string) => Promise<void>
   report: (by: string, who: string, reason: string) => Promise<void>
-  /** Words for the same call replace the ones before: that call was refused, so nobody has seen them. */
-  say: (match: number, from: string, text: string, turn: number | null) => Promise<void>
+  /** Words for the same call replace the ones before, unless they were kept. Answers whether they were taken. */
+  say: (match: number, from: string, text: string, turn: number | null) => Promise<boolean>
+  /** Their goodbye is on the chain, so the words that went with it stand. */
+  saidGoodbye: (match: number, from: string) => Promise<void>
+  /** Someone reads these now, so from here on they stand. Answers with the words as they are kept. */
+  keep: (ids: number[]) => Promise<Map<number, string>>
   said: (match: number) => Promise<Said[]>
   forget: (person: string) => Promise<void>
+  /** Drops reports that are old. Run it on a timer. */
+  tidy: () => Promise<void>
 }
 
 const TABLES = [
@@ -44,20 +51,22 @@ const TABLES = [
     to_account text not null references cards (account) on delete cascade,
     yes boolean not null, at timestamptz not null default now(), primary key (from_account, to_account))`,
   `create index if not exists likes_to on likes (to_account) where yes`,
-  // Without a link to the card, so making a new card does not undo a block.
+  // Only the one who blocks is linked to a card: the other cannot undo it by making a new one.
   `create table if not exists blocks (
-    by_account text not null, account text not null, at timestamptz not null default now(),
+    by_account text not null references cards (account) on delete cascade, account text not null, at timestamptz not null default now(),
     primary key (by_account, account))`,
   `create index if not exists blocks_account on blocks (account)`,
   // The words of the card are copied: the person may change them before anyone looks.
   `create table if not exists reports (
-    id bigint generated always as identity primary key, by_account text not null, account text not null,
+    id bigint generated always as identity primary key,
+    by_account text not null references cards (account) on delete cascade, account text not null,
     reason text not null, name text not null, bio text not null, at timestamptz not null default now(),
     unique (by_account, account))`,
   `create index if not exists reports_account on reports (account)`,
   `create table if not exists messages (
     id bigint generated always as identity primary key, contract text not null, match_id bigint not null,
-    from_account text not null, text text not null, turn integer, at timestamptz not null default now(),
+    from_account text not null references cards (account) on delete cascade, text text not null, turn integer,
+    kept boolean not null default false, at timestamptz not null default now(),
     unique (contract, match_id, from_account, turn))`,
   `create index if not exists messages_match on messages (contract, match_id, id)`,
   `create index if not exists messages_from on messages (from_account)`,
@@ -69,6 +78,8 @@ const STEP_KM = 10
 /** This many different people have to report someone before the card is no longer shown. */
 const REPORTS_TO_HIDE = 3
 const MOST_PEOPLE = 30
+/** ponytail: older words are not shown any more. Read them in pages when chats get that long. */
+const MOST_WORDS = 200
 
 /** `contract` keeps the chats of one contract apart from another's, since match numbers start again. */
 export const postgresSocial = (db: SQL, contract: string): Social => {
@@ -97,7 +108,7 @@ export const postgresSocial = (db: SQL, contract: string): Social => {
   const UNBLOCKED = `not exists (select 1 from blocks b where (b.by_account = me.account and b.account = c.account)
     or (b.by_account = c.account and b.account = me.account))`
 
-  return {
+  return allInTime<Social>({
     accountOf: async (person) => {
       await ready()
       const [row] = await db`select account from cards where person = ${person}`
@@ -149,7 +160,8 @@ export const postgresSocial = (db: SQL, contract: string): Social => {
       await ready()
       // A yes stays a yes: a match may already hold money because of it.
       const known = await db`insert into likes (from_account, to_account, yes)
-        select ${from}, account, ${yes} from cards where account = ${to}
+        select ${from}, c.account, ${yes} from cards c where c.account = ${to} and not exists (select 1 from blocks b
+          where (b.by_account = ${from} and b.account = ${to}) or (b.by_account = ${to} and b.account = ${from}))
         on conflict (from_account, to_account) do update set yes = likes.yes or excluded.yes, at = now() returning 1`
       if (!known.length) throw new BadCall('that person is no longer here')
       const [back] = await db`select 1 from likes where from_account = ${to} and to_account = ${from} and yes`
@@ -192,33 +204,46 @@ export const postgresSocial = (db: SQL, contract: string): Social => {
     },
     say: async (match, from, text, turn) => {
       await ready()
-      await db`insert into messages (contract, match_id, from_account, text, turn)
-        values (${contract}, ${match}, ${from}, ${text}, ${turn})
-        on conflict (contract, match_id, from_account, turn) do update set text = excluded.text, at = now()`
+      const rows = await db`insert into messages (contract, match_id, from_account, text, turn)
+        select ${contract}, ${match}, account, ${text}, ${turn} from cards where account = ${from}
+        on conflict (contract, match_id, from_account, turn) do update set text = excluded.text, at = now()
+        where not messages.kept returning 1`
+      return rows.length > 0
+    },
+    saidGoodbye: async (match, from) => {
+      await ready()
+      await db`update messages set kept = true where contract = ${contract} and match_id = ${match}
+        and from_account = ${from} and turn = ${GOODBYE}`
+    },
+    keep: async (ids) => {
+      if (!ids.length) return new Map()
+      await ready()
+      const rows: Row[] = await db`update messages set kept = true where id in ${db(ids)} returning id, text`
+      return new Map(rows.map((row) => [Number(row.id), row.text as string]))
     },
     said: async (match) => {
       await ready()
-      const rows: Row[] = await db`select id, from_account, text, turn, at from messages
-        where contract = ${contract} and match_id = ${match} order by id desc limit 500`
+      const rows: Row[] = await db`select id, from_account, text, turn, kept, at from messages
+        where contract = ${contract} and match_id = ${match} order by at desc, id desc limit ${MOST_WORDS}`
       return rows.reverse().map((r) => ({
         id: Number(r.id),
         from: r.from_account as string,
         text: r.text as string,
         at: (r.at as Date).getTime(),
         turn: r.turn as number | null,
+        kept: r.kept as boolean,
       }))
     },
     forget: async (person) => {
       await ready()
-      await db.begin(async (tx) => {
-        const [card] = await tx`delete from cards where person = ${person} returning account`
-        if (!card) return
-        await tx`delete from messages where from_account = ${card.account}`
-        await tx`delete from blocks where by_account = ${card.account}`
-        await tx`delete from reports where by_account = ${card.account}`
-      })
+      // Everything of theirs is linked to the card and goes with it, also what is being written right now.
+      await db`delete from cards where person = ${person}`
     },
-  }
+    tidy: async () => {
+      await ready()
+      await db`delete from reports where at < now() - interval '90 days'`
+    },
+  })
 }
 
 const words = (raw: unknown, name: string, most: number) => {
@@ -252,6 +277,9 @@ export const parseCard = (body: unknown): Omit<NewCard, 'photo'> => {
   const within = (v: unknown, most: number) => typeof v === 'number' && Math.abs(v) <= most
   if (!within(latitude, 90) || !within(longitude, 180)) throw new BadCall('place must be on the globe')
   // Rounded here too, so an app that forgets to cannot make us keep more than we said.
-  const rough = (v: unknown) => Math.round((v as number) * 10) / 10
-  return { ...card, place: { latitude: rough(latitude), longitude: rough(longitude) } }
+  const step = (v: number, by: number) => Math.round(v / by) * by
+  const north = step(latitude as number, 0.1)
+  // Lines of longitude come together towards the poles, so the same distance is more degrees there.
+  const east = step(longitude as number, 0.1 / Math.max(0.1, Math.cos((north * Math.PI) / 180)))
+  return { ...card, place: { latitude: north, longitude: Math.max(-180, Math.min(180, east)) } }
 }

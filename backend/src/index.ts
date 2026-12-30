@@ -22,6 +22,9 @@ chain?.rule().catch(console.error)
 
 // Without this the house would only answer when someone happens to ask it to.
 const timer = chain && setInterval(() => chain.sweep().catch(console.error), 30_000)
+const tidy = () => Promise.all([store.tidy(), social?.tidy()]).catch(console.error)
+void tidy()
+const cleaner = setInterval(tidy, 3_600_000)
 
 // A call waits for its transaction to land, and for the ones queued ahead of it.
 const server = Bun.serve({
@@ -35,6 +38,7 @@ console.log(`Listening on ${server.url}`)
 // A stop in the middle of a transaction would leave the person without an answer, and payouts unsent.
 process.on('SIGTERM', async () => {
   if (timer) clearInterval(timer)
+  clearInterval(cleaner)
   await server.stop()
   await chain?.idle()
   await store.close()

@@ -36,6 +36,8 @@ export type Store = {
    * little longer than they exist. The rest is a copy of what the chain shows everyone.
    */
   forget: (person: string, span: number) => Promise<void>
+  /** Drops what tied people to accounts and counts once its time is over. Run it on a timer. */
+  tidy: () => Promise<void>
   close: () => Promise<void>
 }
 
@@ -94,6 +96,8 @@ export const memoryStore = (): Store => {
       return accounts.get(person)!.account
     },
     forget: async (person, span) => void accounts.set(person, { account: '', until: Date.now() + span }),
+    // ponytail: gone at the next restart anyway.
+    tidy: async () => {},
     close: async () => {},
   }
 }
@@ -129,6 +133,10 @@ const inTime =
     })
     return Promise.race([ask(...asked), late]).finally(() => clearTimeout(timer))
   }
+
+/** The client has no limit of its own, and a link that went dead without a word would hold up every transaction. */
+export const allInTime = <T extends object>(store: T) =>
+  Object.fromEntries(Object.entries(store).map(([name, ask]) => [name, inTime(ask as Ask)])) as T
 
 /** `scope` keeps one contract and fee payer apart from another in the same database. */
 export const postgresStore = (db: SQL, scope: string): Store => {
@@ -217,9 +225,6 @@ export const postgresStore = (db: SQL, scope: string): Store => {
     },
     accountOf: async (person, account, span) => {
       await ready()
-      // What tied a person to an account or a count is of no use once its time is over.
-      await db`delete from people where scope = ${scope} and until <= now()`
-      await db`delete from uses where scope = ${scope} and until <= now()`
       await db`insert into people (scope, person, account, until)
         values (${scope}, ${person}, ${account}, ${new Date(Date.now() + span)})
         on conflict (scope, person) do update set account = excluded.account, until = excluded.until
@@ -231,13 +236,18 @@ export const postgresStore = (db: SQL, scope: string): Store => {
       await ready()
       // Also under earlier contracts, which nothing else cleans up.
       await db`update people set account = '', until = ${new Date(Date.now() + span)} where person = ${person}`
+      await db`delete from uses where right(key, ${person.length + 1}) = ${' ' + person}`
       await db`insert into people (scope, person, account, until)
         values (${scope}, ${person}, '', ${new Date(Date.now() + span)})
         on conflict (scope, person) do update set account = excluded.account, until = excluded.until`
     },
+    tidy: async () => {
+      await ready()
+      // Under every contract, since nothing else looks at the earlier ones.
+      await db`delete from people where until <= now()`
+      await db`delete from uses where until <= now()`
+    },
     close: () => db.close({ timeout: 5 }),
   }
-  // The client has no limit of its own, and a link that went dead without a word would hold up every transaction.
-  const limited = Object.entries(store).map(([name, ask]) => [name, inTime(ask as Ask)])
-  return Object.fromEntries(limited) as Store
+  return allInTime(store)
 }

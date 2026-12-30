@@ -23,9 +23,12 @@ const town = () => {
     match: async (id: number) => matches[id] ?? Promise.reject(new BadCall('no such match')),
     matchesOf: async (who: string) =>
       matches.filter((m) => (m.a === who || m.b === who) && (m.state === 'open' || m.state === 'waiting')),
+    isHouse: () => false,
     mustBeEmpty: async () => {},
     records: async () => new Map(),
-    submit: async (call: { who: string; other: string }) => {
+    submit: async (call: { method: string; who: string; other: string; id: number }) => {
+      if (call.method === 'goodbye') matches[call.id]!.state = 'ended'
+      if (call.method !== 'open') return { hash: 'h', result: null }
       await Bun.sleep(20)
       opened.push(call.who)
       matches.push({ a: call.who, b: call.other, state: 'waiting', repliesA: 0, repliesB: 0 })
@@ -146,12 +149,20 @@ having('words show once the chain has their call, and only to the two of them', 
   expect(await read(ana.me)).toEqual([])
   match.repliesB = 1
   expect(await read(ana.me)).toEqual(['hello'])
-  // Read by now, so it cannot be swapped for something else.
+  // Read by now, so it cannot be swapped for something else, not even when an old node says the turn is still open.
   expect(await say(ben.me, { text: 'other', turn: 0 })).toBe(400)
+  match.repliesB = 0
+  expect(await say(ben.me, { text: 'other', turn: 0 })).toBe(400)
+  match.repliesB = 1
   expect(await say(ben.me, { text: 'free' })).toBe(400)
   expect(await say(ana.me, { text: 'bye', goodbye: true })).toBe(200)
   expect(await read(ben.me)).toEqual(['hello'])
+  // Ben ends it. Ana wrote a goodbye but never made the call, so hers stays unsaid.
   match.state = 'ended'
+  expect(await read(ben.me)).toEqual(['hello'])
+  match.state = 'open'
+  const approved = { entry: 'e', validUntil: 1, signature: 's' }
+  expect((await ask(ana.me, '/calls/submit', { method: 'goodbye', who: ana.who, id: 0, ...approved })).status).toBe(200)
   expect(await read(ben.me)).toEqual(['hello', 'bye'])
   match.state = 'returned'
   expect(await say(ana.me, { text: 'coffee?' })).toBe(200)
@@ -170,6 +181,11 @@ having('a block hides both from each other, and three reports hide a card from e
   await ask(ana.me, `/people/${ben.who}/block`, {})
   expect((await ask(ben.me, '/matches/0/messages')).status).toBe(400)
   expect([(await ask(ana.me, '/pairs')).body, (await ask(ben.me, '/pairs')).body]).toEqual([[], []])
+  // Nobody can start a clock on someone who blocked them, or learn anything from liking them.
+  matches.push({ a: ana.who, b: ben.who, state: 'waiting', repliesA: 0, repliesB: 0 })
+  const join = { method: 'join', who: ben.who, id: 1, entry: 'e', validUntil: 1, signature: 's' }
+  expect((await ask(ben.me, '/calls/submit', join)).status).toBe(400)
+  expect((await like(ben, ana)).status).toBe(400)
   const others = [await newcomer(), await newcomer(), await newcomer(), await newcomer()]
   expect(await sees(others[3]!, ben)).toBe(true)
   for (const one of others.slice(0, 3)) {
@@ -190,6 +206,8 @@ having('a deleted person is gone for everyone and cannot come back on the old si
   const { photo } = (await ask(ben.me, '/pairs')).body[0]
   expect((await ask(ana.me, '/account/delete', { who: ana.who })).status).toBe(200)
   expect(await social.said(0)).toEqual([])
+  // Written while the deletion ran.
+  expect(await social.say(0, ana.who, 'too late', null)).toBe(false)
   expect((await ask(ben.me, '/pairs')).body).toEqual([])
   expect(await sees(ben, ana)).toBe(false)
   expect((await ask(ben.me, `/photos/${photo}`)).status).toBe(404)

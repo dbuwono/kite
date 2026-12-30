@@ -8,7 +8,7 @@ import { BadCall, isAccount, parseCall } from './calls'
 import { createChain, type Chain } from './chain'
 import type { Env } from './env'
 import { DAY, guard, privy, privyPeople, type People, type Verify } from './guard'
-import { oneMatchEach, socialRoutes } from './social-routes'
+import { mayJoin, oneMatchEach, socialRoutes } from './social-routes'
 import type { Social } from './social'
 import { memoryStore, type Store } from './store'
 
@@ -120,7 +120,11 @@ export const createApp = (
         throw new BadCall('entry, validUntil and signature are required')
       const call = parseCall(body)
       const send = () => chain.submit(call, entry, validUntil as number, signature)
-      return c.json(await (once && call.method === 'open' ? once(c.get('me'), call.who, call.other, send) : send()))
+      if (meeting && call.method === 'join') await mayJoin(meeting, chain, call.who, call.id)
+      const sent = await (once && call.method === 'open' ? once(c.get('me'), call.who, call.other, send) : send())
+      // The goodbye itself is done, so words that could not be marked must not turn it into a failure.
+      if (meeting && call.method === 'goodbye') await meeting.saidGoodbye(call.id, call.who).catch(console.error)
+      return c.json(sent)
     }
     if (step === 'claim') {
       const id = (body as { id?: unknown } | null)?.id
