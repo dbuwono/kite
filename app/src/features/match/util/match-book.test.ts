@@ -167,3 +167,10 @@ test('real words come from the backend, and what is on its way stays until it is
   // A real person's reply never shows as the wave of a sample person.
   assert.deepEqual(advance(waiting, 7, at(2, 0), null, RULE).chats[0]!.messages, [hello, pending])
 })
+
+test('saying the same thing twice in a row keeps the second one until it is there', () => {
+  const [ok, again] = [{ from: 'b', text: 'ok' } as const, { from: 'b', text: 'ok', pending: true } as const]
+  const book: Book = { ...empty, chats: [{ personId: 'ana', id: 7, match: at(1, 1), messages: [ok, again] }] }
+  assert.deepEqual(heard(book, 7, [ok]).chats[0]!.messages, [ok, again])
+  assert.deepEqual(heard(book, 7, [ok, ok]).chats[0]!.messages, [ok, ok])
+})

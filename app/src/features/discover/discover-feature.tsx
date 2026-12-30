@@ -57,7 +57,7 @@ export function DiscoverFeature() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when you come back to this screen
   useFocusEffect(useCallback(() => refresh(), []))
   useEffect(() => {
-    if (place) locate(place)
+    if (place !== undefined) locate(place)
     // Only a new place is worth telling.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place])
@@ -142,7 +142,7 @@ export function DiscoverFeature() {
                     onIntroDone={endIntro}
                     onMore={() => more(shown)}
                     person={shown}
-                    where={whereOf(shown, place)}
+                    where={whereOf(shown, place ?? null)}
                   />
                 ) : null,
               )}

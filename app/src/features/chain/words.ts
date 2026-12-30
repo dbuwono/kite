@@ -22,7 +22,7 @@ const KNOWN: [part: string, said: string][] = [
   ['already have a match together', 'They said hi first. Look in Chats.'],
   ['not both said yes', 'You can no longer match with this person.'],
   ['no longer here', 'This person is no longer on Kite.'],
-  ['not yours to read', 'You can no longer write to this person. Say goodbye to get your money back.'],
+  ['not yours to read', 'You can no longer write to this person.'],
   ['not what the chat is waiting for', 'This turn is already answered.'],
   ['photo', 'That photo did not work. Please pick another one.'],
   ['busy', 'Kite is busy right now. Try again in a moment.'],

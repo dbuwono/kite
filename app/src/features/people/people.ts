@@ -69,6 +69,8 @@ export const fromBackend = (found: PersonResponse, photoAt: (id: string) => Imag
   km: found.km,
 })
 
+export const SOMEONE: ImageSourcePropType = require('@/assets/images/someone.png')
+
 /** Someone you still have money or history with, who left Kite or whom one of you blocked. */
 export const nobody = (id: string): Person => ({
   id,
@@ -76,7 +78,7 @@ export const nobody = (id: string): Person => ({
   age: 0,
   bio: '',
   says: '',
-  photo: require('@/assets/images/someone.png'),
+  photo: SOMEONE,
   focus: { x: 0.5, y: 0.5 },
 })
 

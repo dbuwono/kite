@@ -17,8 +17,8 @@ type Props = {
 
 /** You both said yes, and it is your move. */
 export function ChatUiNew({ blur, deadline, now, onPress, person }: Props) {
-  const line = deadline ? `Said hi, ${timeLeftShort({ deadline }, now)} to join` : 'Say hi first'
-  const spoken = deadline ? `Said hi, ${timeLeft({ deadline }, now)} to join` : line
+  const line = deadline ? `Put in their stake, ${timeLeftShort({ deadline }, now)}` : 'Say hi first'
+  const spoken = deadline ? `Put in their stake. ${timeLeft({ deadline }, now)} to join` : line
   return (
     <Pressable
       accessibilityLabel={`${person.name}. ${spoken}`}

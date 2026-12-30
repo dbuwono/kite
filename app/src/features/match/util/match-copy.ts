@@ -23,6 +23,10 @@ const span = (seconds: number) => {
 export const matchTerms = (rule: Rule, name: string) =>
   `You each put in $${usdc(rule.stake)}. Reply within ${span(rule.window)}, or ${name} gets yours.`
 
+/** While you wait: what happens if they do not come, and that your own clock can start while you are away. */
+export const waitTerms = (rule: Rule, name: string) =>
+  `Your $${usdc(rule.stake)} is in. If ${name} does not join, it comes back to you. Once ${name} joins and writes, you have ${span(rule.window)} to reply.`
+
 export const bothBack = (rule: Rule) => `You both get $${usdc(rule.stake)} back.`
 export const onItsWayBack = (rule: Rule) => `Your $${usdc(rule.stake)} is on its way back.`
 

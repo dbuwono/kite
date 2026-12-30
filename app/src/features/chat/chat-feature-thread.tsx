@@ -4,8 +4,8 @@ import { AppState, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { canWrite, chatWith, repliesToGo, usdc, YOU } from '@/features/match/util/match-book'
-import { closedLine, repliesLeft, thenBothBack, timeLeft } from '@/features/match/util/match-copy'
+import { canWrite, chatWith, repliesToGo, YOU } from '@/features/match/util/match-book'
+import { closedLine, repliesLeft, thenBothBack, timeLeft, waitTerms } from '@/features/match/util/match-copy'
 import { usePeople } from '@/features/people/data-access/people-provider'
 import { isAccount } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -19,6 +19,9 @@ import { ChatUiProgress } from './ui/chat-ui-progress'
 
 // Someone real can answer at any moment.
 const LOOK_MS = 5000
+
+/** The backend takes no more than this. */
+const MOST_TEXT = 1000
 
 const openers = (name: string) => [`Hi ${name}!`, 'How was your day?', 'Any plans this weekend?']
 
@@ -66,7 +69,9 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
   const progress = 1 - repliesToGo(match, rule) / (rule.goal * 2)
   const onItsWay = sending.includes(personId)
   const status = waiting
-    ? `${person.name} has ${timeLeft(match, now).replace(' left', '')} to join`
+    ? now > match.deadline
+      ? 'Your stake is on its way back'
+      : `${person.name} has ${timeLeft(match, now).replace(' left', '')} to join`
     : !live
       ? closedLine(match, rule, person.name)
       : !running
@@ -136,9 +141,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         {waiting ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>You said hi</Text>
-            <Text style={styles.note}>
-              Your ${usdc(rule.stake)} is in. If {person.name} does not join, it comes back to you.
-            </Text>
+            <Text style={styles.note}>{waitTerms(rule, person.name)}</Text>
           </View>
         ) : null}
         {messages.length || !yourTurn ? null : (
@@ -154,18 +157,20 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
         )}
         {messages.map((message, i) => {
           const mine = message.from === YOU
+          const unsure = !!message.pending && !onItsWay
           return (
             <View
-              accessibilityLabel={`${mine ? 'You' : person.name}: ${message.text}`}
+              accessibilityLabel={`${mine ? 'You' : person.name}: ${message.text}${unsure ? '. Not confirmed' : ''}`}
               accessible
               key={i}
               style={[
                 styles.bubble,
                 mine ? styles.mine : styles.theirs,
-                mine && onItsWay && i === messages.length - 1 && styles.onItsWay,
+                (message.pending || (mine && onItsWay && i === messages.length - 1)) && styles.onItsWay,
               ]}
             >
               <Text style={[styles.message, mine && styles.messageMine]}>{message.text}</Text>
+              {unsure ? <Text style={styles.unsure}>Not confirmed</Text> : null}
             </View>
           )
         })}
@@ -179,6 +184,7 @@ export function ChatFeatureThread({ personId }: { personId: string }) {
               cursorColor={color.red}
               editable={open}
               maxFontSizeMultiplier={1.4}
+              maxLength={real ? MOST_TEXT : undefined}
               onBlur={() => setWriting(false)}
               onChangeText={setDraft}
               onFocus={() => setWriting(true)}
@@ -245,6 +251,7 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: color.ink },
   name: { color: color.ink, flex: 1, fontFamily: font.heavy, fontSize: 26, letterSpacing: -0.6 },
   note: { color: color.muted, fontFamily: font.body, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  unsure: { color: color.white, fontFamily: font.bold, fontSize: 14, marginTop: 4 },
   onItsWay: { opacity: 0.6 },
   openers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   screen: { backgroundColor: color.ground, flex: 1 },

@@ -1,5 +1,7 @@
 import { createContext, use, useState, type ReactNode } from 'react'
 
+import { useAccount } from '@/features/account/account-provider'
+
 import type { Draft, Profile } from '../util/profile'
 import { forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
 
@@ -15,10 +17,13 @@ const ProfileContext = createContext<Store | null>(null)
 
 /** Your own profile, as this phone keeps it. Only the world of real people sends it on. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState(readProfile)
+  const [kept, setProfile] = useState(readProfile)
+  // The first is the same in both worlds. The next person on this phone must not go out with your card.
+  const owner = useAccount().accounts[0]
+  const profile = kept?.owner && owner && kept.owner !== owner ? null : kept
   const store: Store = {
     profile,
-    save: (draft) => setProfile(writeProfile(draft, profile)),
+    save: (draft) => setProfile(writeProfile(draft, kept, owner)),
     forget: () => {
       forgetProfile()
       setProfile(null)

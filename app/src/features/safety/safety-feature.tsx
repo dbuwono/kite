@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { plainWords } from '@/features/chain/words'
+import { plainWords, saidNo } from '@/features/chain/words'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
 import { usePeople } from '@/features/people/data-access/people-provider'
@@ -30,12 +30,19 @@ export function SafetyFeature({ personId }: { personId: string }) {
 
   const chat = chatWith(book, personId)
   const open = chat?.match.state === 'open'
+  const waiting = chat?.match.state === 'waiting'
 
   const send = async () => {
     setBusy(true)
     setProblem(null)
+    let reported = false
     try {
-      if (reason) await report(personId, reason)
+      if (reason)
+        // Someone who left cannot be reported any more, but blocking and the goodbye still have to happen.
+        reported = await report(personId, reason).then(
+          () => true,
+          (e) => (saidNo(e) ? false : Promise.reject(e)),
+        )
       await block(personId)
     } catch (e) {
       setBusy(false)
@@ -44,13 +51,14 @@ export function SafetyFeature({ personId }: { personId: string }) {
     router.dismissTo(chat ? '/chats' : '/')
     toast({
       detail: 'You will not see each other again.',
-      title: reason ? `${name} was reported` : `${name} was blocked`,
+      title: reported ? `${name} was reported` : `${name} was blocked`,
     })
     // After the block, so that being safe never waits for the chain.
     const wrong = open ? await goodbye(personId, '') : null
     if (wrong) toast({ detail: `Open the chat and tap Goodbye to get your $${usdc(rule.stake)} back.`, title: wrong })
   }
 
+  const title = busy ? 'One moment…' : reason ? 'Report and block' : 'Block'
   return (
     <View style={[styles.sheet, { paddingBottom: Platform.OS === 'ios' ? 8 : insets.bottom + 20 }]}>
       <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
@@ -60,15 +68,17 @@ export function SafetyFeature({ personId }: { personId: string }) {
         {problem ??
           (open
             ? `You will not see each other again. Kite says goodbye for you, and you both get $${usdc(rule.stake)} back.`
-            : 'You will not see each other again.')}
+            : waiting
+              ? `You will not see each other again. Your $${usdc(rule.stake)} comes back when the time to join runs out.`
+              : 'You will not see each other again.')}
       </Text>
       <Text style={styles.ask}>Is something wrong? Tell us, and we will look at it.</Text>
-      <View style={styles.reasons}>
+      <View accessibilityLabel="What is wrong" accessibilityRole="radiogroup" style={styles.reasons}>
         {REASONS.map((each) => {
           const chosen = each === reason
           return (
             <Pressable
-              accessibilityRole="checkbox"
+              accessibilityRole="radio"
               accessibilityState={{ checked: chosen, disabled: busy }}
               disabled={busy}
               key={each}
@@ -83,13 +93,7 @@ export function SafetyFeature({ personId }: { personId: string }) {
           )
         })}
       </View>
-      <UiButton
-        disabled={busy}
-        label={reason ? 'Report and block' : 'Block'}
-        onPress={() => void send()}
-        style={styles.send}
-        title={busy ? 'One moment…' : reason ? 'Report and block' : 'Block'}
-      />
+      <UiButton disabled={busy} label={title} onPress={() => void send()} style={styles.send} title={title} />
     </View>
   )
 }

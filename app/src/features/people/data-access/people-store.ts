@@ -2,10 +2,11 @@ import type { PairResponse } from '@kite/sdk'
 import { File, Paths } from 'expo-file-system'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 
+import type { Place } from '../distance'
 import { photoUri } from '@/features/profile/data-access/profile-store'
 
-/** `sentPhoto` is the name of the photo the backend has. `pairs` names your chats before the first answer is in. */
-type Kept = { sentPhoto?: string; pairs: PairResponse[] }
+/** `sent` is the card the backend has, and `sentPhoto` its photo. `pairs` names your chats before the first answer is in. */
+type Kept = { sent?: string; sentPhoto?: string; place?: Place | null; pairs: PairResponse[] }
 
 const kept = (address: string) => new File(Paths.document, `people-${address}.json`)
 

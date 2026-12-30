@@ -16,7 +16,7 @@ import { MatchUiBurst } from './ui/match-ui-burst'
 import { MatchUiPair } from './ui/match-ui-pair'
 import { AT } from './ui/match-ui-timing'
 import { MatchUiTitle } from './ui/match-ui-title'
-import { chatWith, usdc } from './util/match-book'
+import { chatWith, holdsStake, usdc } from './util/match-book'
 import { matchTerms } from './util/match-copy'
 
 // Where Lilt sits on the page: below the header, in the middle of the two photos.
@@ -28,11 +28,14 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { adding, addTestMoney, blurOf, book, joining, joinMatch, real, rule, ruleKnown } = useMatches()
+  const { adding, addTestMoney, blurOf, book, invites, joining, joinMatch, real, rule, ruleKnown } = useMatches()
   const { personOf } = usePeople()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
-  if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
+  // Someone from an older chat can ask again.
+  const chat = chatWith(book, personId)
+  if (chat && (holdsStake(chat.match) || !invites.some((i) => i.personId === personId)))
+    return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
 
   // While the stake goes in, the balance drops before the chat shows up.
   const enough = joining || !ruleKnown || book.balance >= rule.stake

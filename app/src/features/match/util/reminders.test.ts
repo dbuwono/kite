@@ -40,3 +40,12 @@ test('a new turn gets new names, so an old reminder cannot stand in for it', () 
   const ids = [...plan([chat({})]), ...plan([chat({ deadline: 50 * HOUR })])].map(({ id }) => id)
   assert.equal(new Set(ids).size, 4)
 })
+
+test('whoever put in the first stake is warned too, since the other may join and write with the app closed', () => {
+  const plans = plan([chat({ state: 'waiting' })])
+  assert.deepEqual(
+    plans.map(({ at }) => at / HOUR),
+    [24, 46],
+  )
+  assert.match(plans[0]?.body ?? '', /may have joined/)
+})

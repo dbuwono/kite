@@ -8,5 +8,6 @@ export const preview = ({ match, messages }: Chat, name: string, talking = false
   if (match.state === 'waiting') return `Waiting for ${name} to join`
   const last = messages.at(-1)
   if (!last) return match.turn === YOU ? 'Say hi first' : `Waiting for ${name}`
+  if (last.pending) return `Not confirmed: ${last.text}`
   return last.from === YOU ? `You: ${last.text}` : last.text
 }

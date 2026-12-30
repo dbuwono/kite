@@ -64,13 +64,18 @@ const Privacy = () => (
         it.
       </li>
       <li>
-        <strong>How often you use Kite in a day,</strong> as a count, to stop abuse.
+        <strong>When you were last here,</strong> and how often you use Kite in a day, as a count, to stop abuse.
       </li>
     </ul>
     <p>
       The companies that host our servers and this website also see your IP address, as with any website. Server logs
       can hold your wallet address, and Privy records technical events from your sign-in and wallet. We use all of this
       only to run Kite. There are no ads and no trackers, and we do not sell your data.
+    </p>
+
+    <p>
+      Your phone keeps your card, your chats and the people you matched with, also after you sign out, so they are there
+      when you come back. Backups of your phone can hold them too.
     </p>
 
     <h2>What everyone can see</h2>
@@ -90,8 +95,9 @@ const Privacy = () => (
     <p>
       In the app, open You and choose Delete account. This deletes your sign-in, your card, photo, location, messages
       and likes, takes your profile and chats off your phone, and removes the link between you and your wallet address
-      from our servers. Phones of people who saw your photo can hold a copy for up to a week. If someone reported you,
-      we keep that report, with the name and bio you had, for 90 days.
+      from our servers. People you chatted with keep the messages that are already on their phone, and phones that
+      showed your photo can hold a copy for a while. If someone reported you, we keep that report, with the name and bio
+      you had, for 90 days.
     </p>
     <p>
       You lose access to that wallet, so Kite asks you to withdraw your money and finish your open chats first. Privy

@@ -63,7 +63,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kite shows how far away people are. Others only ever see a rough distance.",
+          "locationWhenInUsePermission": "Kite sends your rough location, to about 10 km, to show how far away people are. Others only see a distance.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

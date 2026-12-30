@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
-import { chatWith, YOU, type Chat } from '@/features/match/util/match-book'
+import { chatWith, holdsStake, YOU, type Chat } from '@/features/match/util/match-book'
 import { usePeople } from '@/features/people/data-access/people-provider'
 import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { color, font, screenTitle } from '@/ui/theme'
@@ -17,7 +17,7 @@ import { ChatUiRow } from './ui/chat-ui-row'
 
 const theyVanished = ({ match }: Chat) => match.state === 'forfeited' && match.turn !== YOU
 
-const rank = ({ match }: Chat) => (match.state !== 'open' ? 2 : match.turn === YOU ? 0 : 1)
+const rank = ({ match }: Chat) => (!holdsStake(match) ? 2 : match.state === 'open' && match.turn === YOU ? 0 : 1)
 
 export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
@@ -34,8 +34,11 @@ export function ChatFeatureList() {
 
   // You both said yes and no stake of yours is in. The ones who put theirs in already come first.
   const fresh = pairs
-    .filter(({ id }) => !chatWith(book, id))
     .map((person) => ({ invite: invites.find((i) => i.personId === person.id), person }))
+    .filter(({ invite, person }) => {
+      const chat = chatWith(book, person.id)
+      return !chat || (!!invite && !holdsStake(chat.match))
+    })
     .sort((x, y) => Number(!!y.invite) - Number(!!x.invite))
 
   const open = (chat: Chat) =>

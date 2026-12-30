@@ -76,7 +76,7 @@ function StandIn({ children }: { children: ReactNode }) {
     ready: true,
     signedIn: true,
     address: made.address ?? null,
-    accounts: made.address ? [made.address] : [],
+    accounts: [demoWallet('stand-in').address, made.address ?? []].flat(),
     problem: made.problem ?? null,
     sign,
     logout: async () => {

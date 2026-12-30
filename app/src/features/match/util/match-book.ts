@@ -110,9 +110,10 @@ export const advance = (book: Book, id: number, next: Match, lines: string[] | n
 export const heard = (book: Book, id: number, messages: Message[]): Book => {
   const chat = book.chats.find((c) => c.id === id)
   if (!chat) return book
-  // Unless it is there already: a reply whose answer was lost may have landed.
-  const latest = messages.findLast((m) => m.from === YOU)?.text
-  const next = [...messages, ...chat.messages.filter((m) => m.pending && m.text !== latest)]
+  // Every message of yours it has beyond the ones that were settled is one of these that landed.
+  const mine = (all: Message[]) => all.filter((m) => m.from === YOU && !m.pending).length
+  const landed = Math.max(0, mine(messages) - mine(chat.messages))
+  const next = [...messages, ...chat.messages.filter((m) => m.pending).slice(landed)]
   if (JSON.stringify(next) === JSON.stringify(chat.messages)) return book
   return { ...book, chats: book.chats.map((c) => (c.id === id ? { ...c, messages: next } : c)) }
 }
