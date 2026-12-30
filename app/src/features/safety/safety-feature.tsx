@@ -35,13 +35,13 @@ export function SafetyFeature({ personId }: { personId: string }) {
   const send = async () => {
     setBusy(true)
     setProblem(null)
-    let reported = false
+    let unsaid: string | null = null
     try {
       if (reason)
         // Someone who left cannot be reported any more, but blocking and the goodbye still have to happen.
-        reported = await report(personId, reason).then(
-          () => true,
-          (e) => (saidNo(e) ? false : Promise.reject(e)),
+        unsaid = await report(personId, reason).then(
+          () => null,
+          (e) => (saidNo(e) ? plainWords(e) : Promise.reject(e)),
         )
       await block(personId)
     } catch (e) {
@@ -50,8 +50,8 @@ export function SafetyFeature({ personId }: { personId: string }) {
     }
     router.dismissTo(chat ? '/chats' : '/')
     toast({
-      detail: 'You will not see each other again.',
-      title: reported ? `${name} was reported` : `${name} was blocked`,
+      detail: unsaid ? `The report was not sent. ${unsaid}` : 'You will not see each other again.',
+      title: reason && !unsaid ? `${name} was reported` : `${name} was blocked`,
     })
     // After the block, so that being safe never waits for the chain.
     const wrong = open ? await goodbye(personId, '') : null

@@ -174,3 +174,10 @@ test('saying the same thing twice in a row keeps the second one until it is ther
   assert.deepEqual(heard(book, 7, [ok]).chats[0]!.messages, [ok, again])
   assert.deepEqual(heard(book, 7, [ok, ok]).chats[0]!.messages, [ok, ok])
 })
+
+test('words that never arrived stay when later ones do', () => {
+  const [one, two] = [{ from: 'b', text: 'one', pending: true } as const, { from: 'b', text: 'two' } as const]
+  const messages = [one, { ...two, pending: true } as const]
+  const book: Book = { ...empty, chats: [{ personId: 'ana', id: 7, match: at(1, 1), messages }] }
+  assert.deepEqual(heard(book, 7, [two]).chats[0]!.messages, [two, one])
+})

@@ -23,7 +23,7 @@ export function ChatFeatureList() {
   const insets = useSafeAreaInsets()
   const tabBar = useTabBarInset()
   const router = useRouter()
-  const { blurOf, book, invites, now, rule } = useMatches()
+  const { blurOf, book, invites, now, rule, sending } = useMatches()
   const { pairs, personOf } = usePeople()
   const rows = [...book.chats]
     .sort((x, y) => rank(x) - rank(y))
@@ -77,6 +77,7 @@ export function ChatFeatureList() {
               onPress={() => open(chat)}
               person={person}
               rule={rule}
+              sending={sending.includes(person.id)}
             />
           ))
         ) : fresh.length ? null : (

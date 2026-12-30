@@ -114,7 +114,7 @@ function Real({ children }: { children: ReactNode }) {
   }
 
   /** Sends your card, unless the backend has this very one: it takes only so many a day. */
-  const saveCard = async (who: string, mine: Profile, at: Place | null) => {
+  const sendCard = async (who: string, mine: Profile, at: Place | null) => {
     const { age, bio, gender, name, photo, show } = mine
     const card = { who, age, bio, gender: gender!, name, show, ...(at ? { place: at } : {}) }
     const sent = JSON.stringify([card, photo])
@@ -125,6 +125,14 @@ function Real({ children }: { children: ReactNode }) {
     // Our note can be older than what the backend has, for example after the account was deleted and made again.
     else await api.saveCard(card).catch((e) => (String(e).includes('needs a photo') ? withPhoto() : Promise.reject(e)))
     writePeople(who, { ...readPeople(who), place: at, sent, sentPhoto: photo })
+  }
+
+  // One after the other, so an older card can never land after a newer one.
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  const saveCard = (who: string, mine: Profile, at: Place | null) => {
+    const sent = saving.current.catch(() => null).then(() => sendCard(who, mine, at))
+    saving.current = sent
+    return sent
   }
 
   const start = async (who: string, mine: Profile) => {

@@ -110,10 +110,19 @@ export const advance = (book: Book, id: number, next: Match, lines: string[] | n
 export const heard = (book: Book, id: number, messages: Message[]): Book => {
   const chat = book.chats.find((c) => c.id === id)
   if (!chat) return book
-  // Every message of yours it has beyond the ones that were settled is one of these that landed.
-  const mine = (all: Message[]) => all.filter((m) => m.from === YOU && !m.pending).length
-  const landed = Math.max(0, mine(messages) - mine(chat.messages))
-  const next = [...messages, ...chat.messages.filter((m) => m.pending).slice(landed)]
+  // One of these landed when the backend has those same words once more than was settled before.
+  const times = (all: Message[], text: string) =>
+    all.filter((m) => m.from === YOU && !m.pending && m.text === text).length
+  const landed = new Map<string, number>()
+  const next = [
+    ...messages,
+    ...chat.messages.filter(({ pending, text }) => {
+      if (!pending) return false
+      const left = landed.get(text) ?? times(messages, text) - times(chat.messages, text)
+      landed.set(text, left - 1)
+      return left <= 0
+    }),
+  ]
   if (JSON.stringify(next) === JSON.stringify(chat.messages)) return book
   return { ...book, chats: book.chats.map((c) => (c.id === id ? { ...c, messages: next } : c)) }
 }

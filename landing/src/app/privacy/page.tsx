@@ -74,8 +74,8 @@ const Privacy = () => (
     </p>
 
     <p>
-      Your phone keeps your card, your chats and the people you matched with, also after you sign out, so they are there
-      when you come back. Backups of your phone can hold them too.
+      Your phone keeps your card, your rough location, your chats and the people you matched with, also after you sign
+      out, so they are there when you come back. Backups of your phone can hold them too.
     </p>
 
     <h2>What everyone can see</h2>

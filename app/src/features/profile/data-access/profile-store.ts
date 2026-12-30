@@ -15,6 +15,13 @@ export const readProfile = (): Profile | null => {
   return profile && new File(Paths.document, profile.photo).exists ? profile : null
 }
 
+/** Cards from older versions do not say whose they are. The person who is signed in then is the one who made it. */
+export const claimProfile = (profile: Profile, owner: string): Profile => {
+  const claimed = { ...profile, owner }
+  saved().writeSync(JSON.stringify(claimed))
+  return claimed
+}
+
 /** Saves a finished card. A new photo is copied in, because the picker only lends it. */
 export const writeProfile = (draft: Draft & { photo: string }, before: Profile | null, owner?: string): Profile => {
   const kept = before && photoUri(before.photo) === draft.photo ? before.photo : null

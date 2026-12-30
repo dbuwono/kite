@@ -3,7 +3,7 @@ import { createContext, use, useState, type ReactNode } from 'react'
 import { useAccount } from '@/features/account/account-provider'
 
 import type { Draft, Profile } from '../util/profile'
-import { forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
+import { claimProfile, forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
 
 type Store = {
   /** Null until you have made your card. */
@@ -21,6 +21,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // The first is the same in both worlds. The next person on this phone must not go out with your card.
   const owner = useAccount().accounts[0]
   const profile = kept?.owner && owner && kept.owner !== owner ? null : kept
+  // Once, and before anything is drawn with it. React starts this render over with the new value.
+  if (owner && kept && !kept.owner) setProfile(claimProfile(kept, owner))
   const store: Store = {
     profile,
     save: (draft) => setProfile(writeProfile(draft, kept, owner)),

@@ -17,14 +17,16 @@ type Props = {
   onPress: () => void
   person: Person
   rule: Rule
+  /** A message of yours is on its way to them. */
+  sending: boolean
 }
 
-export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Props) {
+export function ChatUiRow({ blur, chat, last, now, onPress, person, rule, sending }: Props) {
   const waiting = chat.match.state === 'waiting'
   const open = holdsStake(chat.match)
   const running = waiting ? now <= chat.match.deadline : canWrite(chat.match, now)
   const yourTurn = running && !waiting && chat.match.turn === YOU
-  const line = preview(chat, person.name, !person.sample)
+  const line = preview(chat, person.name, !person.sample, sending)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const won = chat.match.state === 'forfeited' && !lost
   const stake = usdc(rule.stake)
