@@ -7,8 +7,8 @@ const read = async (): Promise<Place | null> => {
   // Asks once. After a no, the phone answers for you and shows nothing.
   if (!(await Location.requestForegroundPermissionsAsync()).granted) return null
   const found =
-    (await Location.getLastKnownPositionAsync()) ??
-    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }))
+    (await Location.getLastKnownPositionAsync({ maxAge: 3 * 3600_000 })) ??
+    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low, mayShowUserSettingsDialog: false }))
   return { latitude: found.coords.latitude, longitude: found.coords.longitude }
 }
 

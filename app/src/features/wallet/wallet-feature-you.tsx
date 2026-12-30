@@ -33,7 +33,7 @@ export function WalletFeatureYou() {
   const tabBar = useTabBarInset()
   const router = useRouter()
   const { blind, blurOf, book, real, setBlind } = useMatches()
-  const { address, logout, remove } = useAccount()
+  const { accounts, address, logout, remove } = useAccount()
   const { forget } = useProfile()
   const { canChoose, world } = useWorld()
   const [deleting, setDeleting] = useState(false)
@@ -50,7 +50,11 @@ export function WalletFeatureYou() {
       busy.current = false
       setDeleting(false)
       return saidNo(e)
-        ? Alert.alert('Your account was not deleted', plainWords(e))
+        ? // The refusal is about real money, which does not show while you are in the demo.
+          Alert.alert(
+            world === 'demo' ? 'Look at your real account first' : 'Your account was not deleted',
+            plainWords(e),
+          )
         : Alert.alert(
             'We could not confirm it',
             'Your account may already be gone, so do not add money. Tap Delete account again in a minute.',
@@ -58,7 +62,7 @@ export function WalletFeatureYou() {
     }
     // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
     try {
-      if (address) forgetMatches(address)
+      for (const account of accounts) forgetMatches(account)
     } finally {
       forget()
     }
