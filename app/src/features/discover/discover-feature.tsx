@@ -13,8 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
+import { whereLine } from '@/features/people/distance'
 import { deck } from '@/features/people/people'
+import { usePlace } from '@/features/people/use-place'
 import { useMe } from '@/features/profile/data-access/profile-provider'
+import { wants } from '@/features/profile/util/profile'
+import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -39,12 +43,14 @@ export function DiscoverFeature() {
   const [passed, setPassed] = useState<string[]>([])
   const [swiped, setSwiped] = useState(false)
   const [intro, setIntro] = useState(() => !introSeen())
+  // Not over the intro, where the question would cover the lesson.
+  const place = usePlace(!intro)
   const [page, setPage] = useState(0)
   const still = useReducedMotion()
   const scroll = useAnimatedRef<Animated.ScrollView>()
   const offset = useScrollOffset(scroll)
 
-  const unmatched = deck.filter((person) => !chatWith(book, person.id))
+  const unmatched = deck.filter((person) => wants(me.show, person.gender) && !chatWith(book, person.id))
   const waiting = unmatched.filter((person) => !passed.includes(person.id))
   const [person, next] = waiting
   const away = useSharedValue(0)
@@ -88,6 +94,7 @@ export function DiscoverFeature() {
             <Text accessibilityRole="header" style={screenTitle}>
               Kite
             </Text>
+            <WorldUiBadge />
           </View>
           <Pressable
             accessibilityLabel={`Your balance, $${usdc(book.balance)}`}
@@ -118,6 +125,7 @@ export function DiscoverFeature() {
                     onIntroDone={endIntro}
                     onMore={() => scroll.current?.scrollTo({ animated: !still, y: HEADER + height - PEEK })}
                     person={shown}
+                    where={whereLine(shown.home, place)}
                   />
                 ) : null,
               )}
@@ -129,7 +137,7 @@ export function DiscoverFeature() {
         ) : (
           <View style={styles.empty}>
             <UiKite size={120} />
-            <Text style={styles.emptyTitle}>That was everyone nearby</Text>
+            <Text style={styles.emptyTitle}>That was everyone for now</Text>
             {unmatched.length ? (
               <UiQuietButton onPress={() => setPassed([])} title="See them again" />
             ) : (

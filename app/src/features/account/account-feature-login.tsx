@@ -14,12 +14,16 @@ import { UiGoogle } from '@/ui/ui-marks'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
 import { UiScreen } from '@/ui/ui-screen'
 
+import { WorldFeature } from '@/features/world/world-feature'
+import { useWorld } from '@/features/world/world-provider'
+
 import { useAccount } from './account-provider'
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function AccountFeatureLogin() {
   const { logout, problem, retry, signedIn } = useAccount()
+  const { canChoose, choose, world } = useWorld()
   const { loginWithCode, sendCode } = useLoginWithEmail()
   const { login } = useLoginWithOAuth()
   const [email, setEmail] = useState('')
@@ -58,6 +62,8 @@ export function AccountFeatureLogin() {
     setError(null)
   }
 
+  // Before the account is set up, so someone here for the demo never gets one on the real network.
+  if (signedIn && !world) return <WorldFeature />
   if (signedIn)
     return (
       <UiScreen
@@ -65,6 +71,13 @@ export function AccountFeatureLogin() {
           problem ? (
             <View style={styles.actions}>
               <UiButton label="Try again" onPress={retry} title="Try again" />
+              {canChoose ? (
+                // Without it a world that does not work would lock you out of the one that holds your stake.
+                <UiQuietButton
+                  onPress={() => choose(world === 'demo' ? 'real' : 'demo')}
+                  title={world === 'demo' ? 'Meet real people' : 'Try the demo'}
+                />
+              ) : null}
               <UiQuietButton
                 onPress={() => {
                   restart()

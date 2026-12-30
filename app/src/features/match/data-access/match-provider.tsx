@@ -3,9 +3,9 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { AppState } from 'react-native'
 
 import { useAccount } from '@/features/account/account-provider'
-import { api } from '@/features/chain/api'
 import { plainWords, Refused, saidNo, turnWords } from '@/features/chain/words'
 import { matchable, personOf } from '@/features/people/people'
+import { useWorld, type World } from '@/features/world/world-provider'
 import { useToast } from '@/ui/ui-toast'
 
 import {
@@ -21,7 +21,9 @@ import {
   type Label,
 } from '../util/match-book'
 import { LAST_SECONDS } from '../util/match-copy'
+import { reminders } from '../util/reminders'
 import { readMatches, writeMatches } from './match-store'
+import { useReminders } from './use-reminders'
 
 const seconds = () => Math.floor(Date.now() / 1000)
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -78,12 +80,13 @@ const plain = ({ state, turn, deadline, repliesA, repliesB }: Match): Match => (
 
 type Setup = { contract: string; real: boolean; rule: Rule }
 
-export function MatchProvider({ children }: { children: ReactNode }) {
+export function MatchProvider({ children, world }: { children: ReactNode; world: World }) {
+  const { api, hold } = useWorld()
   const { address, sign } = useAccount()
   const toast = useToast()
   const [now, setNow] = useState(seconds)
-  // The provider is keyed by account, so this reads the right person's notes once.
-  const [saved] = useState(() => (address ? readMatches(address) : null))
+  // The provider is keyed by account and world, so this reads the right person's notes once.
+  const [saved] = useState(() => (address ? readMatches(address, world) : null))
   const [book, setBook] = useState<Book>(() => ({
     ...empty,
     balance: saved?.balance ?? 0n,
@@ -114,7 +117,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   const save = () => {
     if (!address) return
     const { blind: hide, book: b, label: l, setup: s } = live.current
-    writeMatches(address, {
+    writeMatches(address, world, {
       contract: s?.contract ?? saved?.contract,
       balance: b.balance,
       blind: hide,
@@ -280,7 +283,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address])
 
-  useEffect(save, [address, saved, book.balance, book.chats, book.history, book.record, label, setup])
+  useEffect(save, [address, saved, book.balance, book.chats, book.history, book.record, label, setup, world])
 
   /** One approved call: the backend builds it, this phone signs it, the backend pays for it and sends it. */
   const act = async (call: Call) => {
@@ -295,11 +298,15 @@ export function MatchProvider({ children }: { children: ReactNode }) {
   }
 
   const run = (job: () => Promise<unknown>) =>
-    job()
+    hold(job)
       .catch((e) => toast({ detail: plainWords(e), title: 'That did not go through' }))
       .finally(() => address && refreshAccount(address).catch(() => null))
 
   const rule = setup?.rule ?? RULE
+  useReminders(
+    world === 'real' && !!address && !!setup,
+    reminders(book.chats, rule, now, (id) => personOf(id)?.name ?? 'someone'),
+  )
 
   const store: Store = {
     blind,
@@ -370,7 +377,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       if (!canReply(chat.match, YOU, time) || replying.current.has(turn)) return true
       replying.current.add(turn)
       setSending((all) => [...all, personId])
-      void (async () => {
+      void hold(async () => {
         try {
           await act({ method: 'reply', who: address, id: chat.id, turn: chat.match.repliesB })
         } catch (e) {
@@ -412,7 +419,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         } catch {
           // The regular pass picks it up.
         }
-      })()
+      })
       return true
     },
     goodbye: async (personId, text) => {
@@ -422,7 +429,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       if (leaving.current.has(chat.id)) return 'Your goodbye is already on its way.'
       leaving.current.add(chat.id)
       try {
-        await act({ method: 'goodbye', who: address, id: chat.id })
+        await hold(() => act({ method: 'goodbye', who: address, id: chat.id }))
       } catch (e) {
         // Neither silence nor a no settles it: an earlier try may have landed, and the chain says so.
         const now = await api.match(chat.id).catch(() => null)
@@ -441,9 +448,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         chats: b.chats.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, { from: YOU, text }] } : c)),
       }))
       // The goodbye is on the chain by now; a slow read of the closed match must not hold the screen.
-      configure()
-        .then(({ rule: r }) => sync(address, chat, r))
-        .catch(() => null)
+      hold(async () => sync(address, chat, (await configure()).rule)).catch(() => null)
       return null
     },
     addTestMoney: (done) => {
@@ -466,7 +471,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       // Two transfers approved one after the other are both valid, so only one runs at a time.
       if (!address || busy.current.sending) return 'A withdrawal is already on its way'
       busy.current.sending = true
-      try {
+      const move = async () => {
         const call = { method: 'send', who: address, to, amount: amount.toString() } as const
         const { entry, payload, validUntil } = await api.prepare(call)
         const signature = await sign(payload)
@@ -479,6 +484,9 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         }
         change((b) => ({ ...b, history: [{ kind: 'withdrawal', amount: -amount }, ...b.history] }))
         return null
+      }
+      try {
+        return await hold(move)
       } catch (e) {
         return plainWords(e)
       } finally {

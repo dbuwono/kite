@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { YOU, type Chat } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
+import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
@@ -38,9 +39,12 @@ export function ChatFeatureList() {
         contentContainerStyle={[styles.body, { paddingBottom: tabBar + 16, paddingTop: insets.top + 8 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
-          Chats
-        </Text>
+        <View style={styles.head}>
+          <Text accessibilityRole="header" style={[screenTitle, styles.title]}>
+            Chats
+          </Text>
+          <WorldUiBadge />
+        </View>
         {rows.length ? (
           rows.map(({ chat, person }, index) => (
             <ChatUiRow
@@ -71,7 +75,8 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, paddingHorizontal: 20 },
   empty: { alignItems: 'center', flex: 1, gap: 14, justifyContent: 'center' },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 24, letterSpacing: -0.5 },
+  head: { alignItems: 'center', flexDirection: 'row', gap: 10, marginBottom: 6 },
   screen: { backgroundColor: color.ground, flex: 1 },
   // As tall as the row Kite sits in on Discover, so the title stays put between tabs.
-  title: { lineHeight: 46, marginBottom: 6 },
+  title: { lineHeight: 46 },
 })

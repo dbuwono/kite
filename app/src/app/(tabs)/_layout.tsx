@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import { Platform } from 'react-native'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
+import { useReminderTaps } from '@/features/match/data-access/use-reminders'
 import { openChats, YOU } from '@/features/match/util/match-book'
 import { color, font } from '@/ui/theme'
 
@@ -22,6 +23,7 @@ const android =
 
 export default function TabsLayout() {
   const { book } = useMatches()
+  useReminderTaps()
   const yourTurn = openChats(book).filter((chat) => chat.match.turn === YOU).length
   return (
     <NativeTabs

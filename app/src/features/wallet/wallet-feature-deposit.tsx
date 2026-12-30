@@ -50,8 +50,11 @@ export function WalletFeatureDeposit() {
             <Text style={styles.strong}>{real ? 'Stellar' : 'Stellar testnet'}</Text>
           </View>
           <Text style={styles.detail}>
-            {real ? 'It shows in your balance within seconds.' : 'Test money, while Kite is on testnet.'}
+            {real ? 'It shows in your balance within seconds.' : 'Test money, for the demo. It is worth nothing.'}
           </Text>
+          {real ? (
+            <Text style={styles.notice}>The people here are sample people for now. The money is real USDC.</Text>
+          ) : null}
           <View style={styles.code}>
             <UiQr label="Your address as a QR code" size={196} value={address} />
           </View>
@@ -96,6 +99,14 @@ const styles = StyleSheet.create({
   code: { alignSelf: 'center', borderRadius: 24, marginTop: 20, overflow: 'hidden' },
   coin: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6, marginTop: 8 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 17, lineHeight: 23, textAlign: 'center' },
+  notice: {
+    color: color.muted,
+    fontFamily: font.body,
+    fontSize: 14,
+    lineHeight: 19,
+    marginTop: 6,
+    textAlign: 'center',
+  },
   second: { marginTop: 10 },
   sheet: { paddingHorizontal: 24, paddingTop: 36 },
   strong: { color: color.ink, fontFamily: font.bold, fontSize: 17 },

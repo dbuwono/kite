@@ -4,12 +4,21 @@ import { color, font } from '@/ui/theme'
 import { UiGlass } from '@/ui/ui-glass'
 import { UiIcon } from '@/ui/ui-icon'
 
-type Props = { deleting: boolean; onDelete: () => void; onPrivacy: () => void; onSignOut: () => void }
+type Props = {
+  deleting: boolean
+  onDelete: () => void
+  onPrivacy: () => void
+  onSignOut: () => void
+  /** Left out when there is only one world to be in. */
+  onSwitch?: () => void
+  switchTitle: string
+}
 
 /** What you do with the account itself, in one glass card at the end of the page. */
-export function WalletUiAccount({ deleting, onDelete, onPrivacy, onSignOut }: Props) {
+export function WalletUiAccount({ deleting, onDelete, onPrivacy, onSignOut, onSwitch, switchTitle }: Props) {
   return (
     <UiGlass style={styles.card}>
+      {onSwitch ? <Row disabled={deleting} onPress={onSwitch} title={switchTitle} /> : null}
       <Row hint="Opens the website" onPress={onPrivacy} opens title="Privacy policy" />
       <Row disabled={deleting} onPress={onSignOut} title="Sign out" />
       <Row disabled={deleting} last onPress={onDelete} title={deleting ? 'Deleting…' : 'Delete account'} warns />

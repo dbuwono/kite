@@ -42,6 +42,8 @@ type Props = {
   onIntroDone: () => void
   onMore: () => void
   person: Person
+  /** Their city, and how far that is once we know where you are. */
+  where: string
 }
 
 // A drag this long decides, and so does a shorter one that is thrown.
@@ -51,7 +53,18 @@ const NUDGE = 56
 
 const settle = { damping: 18, mass: 1, stiffness: 220 }
 
-export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIntroDone, onMore, person }: Props) {
+export function DiscoverUiCard({
+  away,
+  blur,
+  front,
+  intro,
+  nudge,
+  onChoose,
+  onIntroDone,
+  onMore,
+  person,
+  where,
+}: Props) {
   const { width } = useWindowDimensions()
   const still = useReducedMotion()
   const x = useSharedValue(0)
@@ -148,7 +161,7 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
         ]}
         accessibilityElementsHidden={!front}
         accessibilityHint="Swipe right to like, left to pass"
-        accessibilityLabel={`${person.name}, ${person.age}. ${person.distance}. ${person.bio} Replies ${person.replyRate} of the time. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
+        accessibilityLabel={`${person.name}, ${person.age}. ${where}. ${person.bio} Replies ${person.replyRate} of the time. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
         accessible
         importantForAccessibility={front ? 'yes' : 'no-hide-descendants'}
         onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
@@ -172,7 +185,7 @@ export function DiscoverUiCard({ away, blur, front, intro, nudge, onChoose, onIn
         <View style={[styles.about, teaching && styles.away]}>
           <View style={styles.chip}>
             <UiIcon color={color.white} name="pin" size={16} />
-            <Text style={styles.chipText}>{person.distance}</Text>
+            <Text style={styles.chipText}>{where}</Text>
           </View>
           <View style={styles.nameRow}>
             <View style={styles.who}>

@@ -13,10 +13,6 @@ import type {
 
 import { Refused } from './words'
 
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787'
-// The phone signs what the backend hands it, so outside development nobody may sit in between.
-if (!__DEV__ && !BASE.startsWith('https://')) throw new Error('EXPO_PUBLIC_API_URL must be https in a release build')
-
 export { Refused }
 
 // A call that sends a transaction waits for it to land, so this is long; without it a dead backend hangs the app.
@@ -28,13 +24,13 @@ export const signCallsWith = (get: typeof token) => {
   token = get
 }
 
-const ask = async <T>(path: string, body?: unknown): Promise<T> => {
+const askAt = async <T>(base: string, path: string, body?: unknown): Promise<T> => {
   const stop = new AbortController()
   // Runs until the body is read: an answer that stalls after its headers would otherwise never end.
   const timer = setTimeout(() => stop.abort(), PATIENCE_MS)
   try {
     const mine = await token().catch(() => null)
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       headers: mine ? { authorization: `Bearer ${mine}` } : {},
       signal: stop.signal,
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
@@ -48,21 +44,28 @@ const ask = async <T>(path: string, body?: unknown): Promise<T> => {
   }
 }
 
-export const api = {
-  config: () => ask<ConfigResponse>('/config'),
-  account: (who: string) => ask<AccountResponse>(`/accounts/${who}`),
-  match: (id: number) => ask<MatchResponse>(`/matches/${id}`),
-  matchesOf: (who: string) => ask<MatchResponse[]>(`/accounts/${who}/matches`),
-  setupPrepare: (who: string) => ask<SetupResponse>('/setup/prepare', { who }),
-  setupSubmit: (body: SetupSubmitRequest) => ask<SubmitResponse>('/setup/submit', body),
-  prepare: (call: Call) => ask<PrepareResponse>('/calls/prepare', call),
-  submit: (body: SubmitRequest) => ask<SubmitResponse>('/calls/submit', body),
-  claim: (id: number) => ask<SubmitResponse>('/calls/claim', { id }),
-  withdraw: (who: string) => ask<SubmitResponse>('/calls/withdraw', { who }),
-  deleteAccount: (who: string) => ask<{ deleted: true }>('/account/delete', { who }),
-  houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
-  faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
-  testAccount: () => ask<{ address: string }>('/test/account'),
-  testSign: (payload: string) => ask<{ signature: string }>('/test/sign', { payload }),
-  nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),
+export const apiFor = (base: string) => {
+  // The phone signs what the backend hands it, so outside development nobody may sit in between.
+  if (!__DEV__ && !base.startsWith('https://')) throw new Error('the backend must be https in a release build')
+  const ask = <T>(path: string, body?: unknown) => askAt<T>(base, path, body)
+  return {
+    config: () => ask<ConfigResponse>('/config'),
+    account: (who: string) => ask<AccountResponse>(`/accounts/${who}`),
+    match: (id: number) => ask<MatchResponse>(`/matches/${id}`),
+    matchesOf: (who: string) => ask<MatchResponse[]>(`/accounts/${who}/matches`),
+    setupPrepare: (who: string) => ask<SetupResponse>('/setup/prepare', { who }),
+    setupSubmit: (body: SetupSubmitRequest) => ask<SubmitResponse>('/setup/submit', body),
+    prepare: (call: Call) => ask<PrepareResponse>('/calls/prepare', call),
+    submit: (body: SubmitRequest) => ask<SubmitResponse>('/calls/submit', body),
+    claim: (id: number) => ask<SubmitResponse>('/calls/claim', { id }),
+    withdraw: (who: string) => ask<SubmitResponse>('/calls/withdraw', { who }),
+    deleteAccount: (who: string) => ask<{ deleted: true }>('/account/delete', { who }),
+    houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
+    faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
+    testAccount: () => ask<{ address: string }>('/test/account'),
+    testSign: (payload: string) => ask<{ signature: string }>('/test/sign', { payload }),
+    nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),
+  }
 }
+
+export type Api = ReturnType<typeof apiFor>

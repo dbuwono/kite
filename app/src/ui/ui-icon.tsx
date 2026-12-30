@@ -2,6 +2,7 @@ import Svg, { Path } from 'react-native-svg'
 
 const line = {
   back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
   down: 'M12 5v14M6 13l6 6 6-6',

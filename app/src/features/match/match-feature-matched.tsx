@@ -28,7 +28,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
   const me = useMe()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
-  const { blurOf, book, joining, joinMatch, rule, ruleKnown } = useMatches()
+  const { adding, addTestMoney, blurOf, book, joining, joinMatch, real, rule, ruleKnown } = useMatches()
   const person = personOf(personId)
   if (!person) return <Redirect href="/" />
   if (chatWith(book, personId)) return <Redirect href={{ pathname: '/chat/[id]', params: { id: personId } }} />
@@ -51,6 +51,13 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
               onPress={() => joinMatch(personId)}
               title={label}
             />
+          ) : real === false ? (
+            <UiButton
+              disabled={adding}
+              label="Get free test money"
+              onPress={() => addTestMoney(() => undefined)}
+              title={adding ? 'One moment…' : 'Get free test money'}
+            />
           ) : (
             // The sheet opens over this page: once the money is in, the button above takes its place by itself.
             <UiButton label="Add money to say hi" onPress={() => router.push('/deposit')} title="Add money to say hi" />
@@ -65,6 +72,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
           {/* The phone cannot read what it signs, so the amount is only shown once it is the contract's own. */}
           {ruleKnown ? matchTerms(rule, person.name) : 'One moment…'}
         </Animated.Text>
+        {real === false && enough && !joining ? <Text style={styles.test}>This is test money.</Text> : null}
         {joining ? <Text style={styles.short}>This takes a few seconds.</Text> : null}
         {enough || !ruleKnown ? null : (
           <Text style={styles.short}>
@@ -80,6 +88,7 @@ export function MatchFeatureMatched({ personId }: { personId: string }) {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   short: { color: color.redShade, fontFamily: font.bold, fontSize: 17, marginTop: 14, textAlign: 'center' },
+  test: { color: color.muted, fontFamily: font.bold, fontSize: 17, marginTop: 14, textAlign: 'center' },
   terms: {
     color: color.muted,
     fontFamily: font.body,
