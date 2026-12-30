@@ -44,8 +44,8 @@ const Privacy = () => (
     </ul>
     <p>
       The companies that host our servers and this website also see your IP address, as with any website. Server logs
-      can hold your wallet address when something goes wrong, and Privy records technical events from the sign-in. We
-      use all of this only to run Kite. There are no ads and no trackers, and we do not sell your data.
+      can hold your wallet address, and Privy records technical events from your sign-in and wallet. We use all of this
+      only to run Kite. There are no ads and no trackers, and we do not sell your data.
     </p>
 
     <h2>What everyone can see</h2>
