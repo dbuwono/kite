@@ -88,10 +88,8 @@ export function WorldFeatureSwitch() {
       <Options
         busy={busy}
         here={world}
-        onChoose={(next) => {
-          router.back()
-          if (next !== world) choose(next)
-        }}
+        // Another world starts its screens anew, which closes this sheet too.
+        onChoose={(next) => (next === world ? router.back() : choose(next))}
       />
       <Text accessibilityLiveRegion="polite" style={styles.later}>
         {busy
