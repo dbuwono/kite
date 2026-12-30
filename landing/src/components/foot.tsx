@@ -17,6 +17,7 @@ export const Foot = () => (
         <a href="#endings">Where the $2 goes</a>
         <a href="#chain">On the chain</a>
         <a href="#questions">Questions</a>
+        <a href="/privacy">Privacy</a>
       </nav>
     </div>
     <div className="foot-bot">
