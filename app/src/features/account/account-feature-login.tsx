@@ -43,6 +43,15 @@ export function AccountFeatureLogin() {
       })
   }
 
+  const social = (provider: 'apple' | 'google') =>
+    run(() =>
+      login({ provider }).catch((e) => {
+        // Closing the sheet is a choice, not an error.
+        if (e?.code === 'login_with_oauth_was_cancelled_by_user') return
+        throw new Error(`We could not sign you in with ${provider === 'apple' ? 'Apple' : 'Google'}. Please try again.`)
+      }),
+    )
+
   const restart = () => {
     setSent(false)
     setCode('')
@@ -114,14 +123,15 @@ export function AccountFeatureLogin() {
                     buttonStyle={AppleAuthenticationButtonStyle.BLACK}
                     buttonType={AppleAuthenticationButtonType.CONTINUE}
                     cornerRadius={24}
-                    onPress={() => run(() => login({ provider: 'apple' }))}
+                    accessibilityState={{ disabled: busy }}
+                    onPress={() => social('apple')}
                     style={[styles.apple, busy && styles.off]}
                   />
                 ) : null}
                 <UiQuietButton
                   disabled={busy}
                   icon={<UiGoogle />}
-                  onPress={() => run(() => login({ provider: 'google' }))}
+                  onPress={() => social('google')}
                   title="Continue with Google"
                 />
               </>

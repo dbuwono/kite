@@ -68,7 +68,7 @@ Anyone may send a `claim` once a clock has run out; the app and the backend do i
 ## Why Stellar
 
 - **Nobody needs XLM**, the coin Stellar charges fees in. The backend is the source of every transaction and pays the fee. To join, reply or say goodbye, the person signs one approval for that one call, and the backend checks that it covers exactly that call before handing it out. The app does not decode the approval itself yet.
-- **No wallet app and no seed phrase.** Sign in with email or Google. A new person gets a Stellar account and a USDC trustline (what an account needs before it can hold USDC) in one transaction, with the backend lending the XLM both must hold in reserve.
+- **No wallet app and no seed phrase.** Sign in with email, Google, or Apple on iPhone. A new person gets a Stellar account and a USDC trustline (what an account needs before it can hold USDC) in one transaction, with the backend lending the XLM both must hold in reserve.
 - **The stake is in dollars.** USDC is an asset on Stellar itself, so $2 means $2.
 - **Every turn can afford to be a transaction.** An ordinary reply cost the fee payer about 0.0009 XLM when measured on mainnet.
 - **The record lives on the chain.** For each person the contract counts the chats they kept going, the goodbyes they said, the times they vanished, and every chat of theirs that closed. Only the contract writes it, so the reply rate on your card is one the app cannot dress up.
@@ -99,7 +99,7 @@ sequenceDiagram
 | `contracts/kite` | The rule as a Soroban contract (Soroban is Stellar's smart contract platform), with tests. Deployed on Stellar mainnet and testnet. The stake, the window and the goal are set when it is deployed.                                                                       |
 | `packages/sdk`   | The same rule in TypeScript for the app, and the shared types for the backend, with tests.                                                                                                                                                                                |
 | `backend`        | Bun and Hono. Builds each contract call, hands the person the one approval to sign, and sends the transaction as the source account. Postgres remembers what must outlive a restart; the money and the matches stay in the contract. Off until `FEE_PAYER_SECRET` is set. |
-| `app`            | An Expo app: sign in with email or Google (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction.                                                                                               |
+| `app`            | An Expo app: sign in with email, Google, or Apple on iPhone (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction.                                                                             |
 | `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                                                                                              |
 
 The contract, all three from the same code:
