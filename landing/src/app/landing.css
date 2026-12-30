@@ -251,6 +251,16 @@ h1 em {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
+.built {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+  font-size: 0.95rem;
+}
+.built svg {
+  height: 24px;
+}
 @media (hover: hover) {
   .cta-main:hover {
     background: #f6efe6;
@@ -459,6 +469,9 @@ h1 em {
 }
 .copy > :nth-child(4) {
   transition-delay: 0.74s !important;
+}
+.copy > :nth-child(5) {
+  transition-delay: 0.84s !important;
 }
 .fl > img {
   transition-delay: calc(0.8s + var(--n) * 0.07s) !important;
@@ -2069,7 +2082,7 @@ details p {
     inset: 8px 8px auto;
   }
   .copy {
-    padding: 60px 18px 40px;
+    padding: 60px 18px 12px;
   }
   .ctas {
     width: 100%;

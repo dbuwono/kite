@@ -7,6 +7,7 @@ import { clamp, reducedMotion, through, useScrollFrame } from '@/lib/scroll'
 
 import { Icon } from './icon'
 import { Phone } from './phone'
+import { StellarLogo } from './stellar-logo'
 
 const steps = [
   {
@@ -179,6 +180,9 @@ export const Story = () => {
               Where the $2 goes
             </a>
           </div>
+          <p className="built">
+            Built on <StellarLogo />
+          </p>
         </div>
 
         <div className="stage">
