@@ -19,15 +19,22 @@ const Privacy = () => (
     <h1>Privacy</h1>
     <p>Last changed on 31 December 2026. This covers the Kite app and this website.</p>
 
-    <h2>What stays on your phone</h2>
+    <h2>What other people on Kite see</h2>
     <p>
-      Your name, age, bio and photo, who you want to see, and every message you write. Kite does not send them to its
-      servers, so we cannot read them. If your phone makes backups, they can be in those too.
+      Your card: your name, age, bio and photo, how you treated your matches, and roughly how far away you are. People
+      you match with also see the messages you send them.
     </p>
 
+    <h2>Your location</h2>
     <p>
-      If you allow it, Kite reads your rough location to show how far away people are. It is worked out on your phone,
-      never saved and never sent to us. Reminders about your turn are also made on your phone.
+      Kite asks before it uses your location, and works without it. Your phone rounds it to about ten kilometers before
+      sending it, and we keep only that. Other people see a distance, never a place.
+    </p>
+
+    <h2>The demo</h2>
+    <p>
+      The people in the demo are sample people. Your card, your location and your messages stay on your phone there. We
+      do keep your sign-in, a demo wallet address and its matches with test money.
     </p>
 
     <h2>What we keep</h2>
@@ -35,6 +42,19 @@ const Privacy = () => (
       <li>
         <strong>Your sign-in.</strong> Your email address, or the name and email address that Google or Apple share when
         you sign in with them. Privy, the service that runs our sign-in and your wallet, keeps this for us.
+      </li>
+      <li>
+        <strong>Your card.</strong> Your name, age, bio, photo, whether you are a woman, a man or other, who you want to
+        see, and your rough location if you share it. We take the hidden details, such as place and time, out of your
+        photo.
+      </li>
+      <li>
+        <strong>Your messages.</strong> They are not end-to-end encrypted. We do not read them unless we have to look
+        into a report or the law requires it.
+      </li>
+      <li>
+        <strong>Who you like, pass on, block and report.</strong> People are not told that you passed on, blocked or
+        reported them.
       </li>
       <li>
         <strong>Your wallet address</strong> and an account number that ties it to your sign-in.
@@ -68,8 +88,10 @@ const Privacy = () => (
 
     <h2>Deleting your account</h2>
     <p>
-      In the app, open You and choose Delete account. This deletes your sign-in, takes your profile and chats off your
-      phone, and removes the link between you and your wallet address from our servers.
+      In the app, open You and choose Delete account. This deletes your sign-in, your card, photo, location, messages
+      and likes, takes your profile and chats off your phone, and removes the link between you and your wallet address
+      from our servers. Phones of people who saw your photo can hold a copy for up to a week. If someone reported you,
+      we keep that report, with the name and bio you had, for 90 days.
     </p>
     <p>
       You lose access to that wallet, so Kite asks you to withdraw your money and finish your open chats first. Privy
