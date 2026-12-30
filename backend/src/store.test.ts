@@ -129,3 +129,15 @@ test.if(!!url)(
   },
   15_000,
 )
+
+test.each(kinds)('%s: a forgotten person has no account for a while, and nobody else is touched', async (_, open) => {
+  const store = open()
+  const day = 86_400_000
+  for (const person of ['me', 'you']) await store.accountOf(person, 'old', day)
+  await store.forget('me', day)
+  expect(await store.accountOf('me', 'old', day)).toBe('')
+  expect(await store.accountOf('you', 'new', day)).toBe('old')
+  await store.forget('me', -1)
+  expect(await store.accountOf('me', 'new', day)).toBe('new')
+  await store.close()
+})

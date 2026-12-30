@@ -59,6 +59,7 @@ export const api = {
   submit: (body: SubmitRequest) => ask<SubmitResponse>('/calls/submit', body),
   claim: (id: number) => ask<SubmitResponse>('/calls/claim', { id }),
   withdraw: (who: string) => ask<SubmitResponse>('/calls/withdraw', { who }),
+  deleteAccount: (who: string) => ask<{ deleted: true }>('/account/delete', { who }),
   houseOpen: (who: string) => ask<SubmitResponse>('/house/open', { who }),
   faucet: (who: string) => ask<SubmitResponse>('/house/faucet', { who }),
   testAccount: () => ask<{ address: string }>('/test/account'),

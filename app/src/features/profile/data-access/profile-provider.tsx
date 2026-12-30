@@ -1,12 +1,14 @@
 import { createContext, use, useState, type ReactNode } from 'react'
 
 import type { Draft, Profile } from '../util/profile'
-import { photoUri, readProfile, writeProfile } from './profile-store'
+import { forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
 
 type Store = {
   /** Null until you have made your card. */
   profile: Profile | null
   save: (draft: Draft & { photo: string }) => void
+  /** Takes your card and its photo off this phone. */
+  forget: () => void
 }
 
 const ProfileContext = createContext<Store | null>(null)
@@ -14,7 +16,14 @@ const ProfileContext = createContext<Store | null>(null)
 /** Your own profile. It lives on this phone only, until there is a server to share it. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState(readProfile)
-  const store: Store = { profile, save: (draft) => setProfile(writeProfile(draft, profile)) }
+  const store: Store = {
+    profile,
+    save: (draft) => setProfile(writeProfile(draft, profile)),
+    forget: () => {
+      forgetProfile()
+      setProfile(null)
+    },
+  }
   return <ProfileContext value={store}>{children}</ProfileContext>
 }
 

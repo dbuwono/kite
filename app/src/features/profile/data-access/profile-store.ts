@@ -28,3 +28,10 @@ export const writeProfile = (draft: Draft & { photo: string }, before: Profile |
   }
   return profile
 }
+
+/** Reads the card again, so a photo changed a moment ago goes too. */
+export const forgetProfile = () => {
+  const profile = readProfile()
+  for (const file of [saved(), ...(profile ? [new File(Paths.document, profile.photo)] : [])])
+    if (file.exists) file.delete()
+}

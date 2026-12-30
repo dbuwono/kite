@@ -2,10 +2,10 @@ import { Keypair } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
 import { createApp } from './app'
-import { BadCall, parseCall } from './chain'
+import { BadCall, parseCall, type Chain } from './chain'
 import { loadEnv } from './env'
 import { memoryStore, type Store } from './store'
-import { privy } from './guard'
+import { privy, privyPeople } from './guard'
 
 test('the backend starts on the example values alone and reports no contract', async () => {
   const app = createApp(loadEnv({}))
@@ -189,4 +189,92 @@ test('a hosted mainnet backend never lets the sample people go quiet', () => {
   expect(loadEnv({ ...mainnet, HOST: '0.0.0.0', HOUSE_REPLIES: '' }).houseReplies).toBe(Infinity)
   expect(loadEnv({ ...mainnet, HOUSE_REPLIES: '2' }).houseReplies).toBe(2)
   for (const wrong of ['0', '-1', 'abc']) expect(() => loadEnv({ HOUSE_REPLIES: wrong })).toThrow('HOUSE_REPLIES')
+})
+
+test('an account is deleted only for its owner, only when empty, and can be asked for twice', async () => {
+  let accounts: string[] | null = [A]
+  let empty = false
+  const asked: string[] = []
+  const removed: string[] = []
+  const chain = {
+    mustBeEmpty: async (who: string) => {
+      asked.push(who)
+      if (!empty) throw new BadCall('this account still holds money')
+    },
+  } as unknown as Chain
+  const people = { accountsOf: async () => accounts, remove: async (me: string) => void removed.push(me) }
+  const ask = async (who: string, using: typeof people | null = people) => {
+    const app = createApp(loadEnv({}), chain, async () => 'did:me', memoryStore(), using)
+    const init = { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify({ who }) }
+    return (await app.request('/account/delete', init)).status
+  }
+  expect(await ask(A, null)).toBe(503)
+  expect(await ask(A)).toBe(400)
+  empty = true
+  expect(await ask(B)).toBe(400)
+  accounts = []
+  expect(await ask(A)).toBe(400)
+  expect(removed).toEqual([])
+  accounts = [A, B]
+  asked.length = 0
+  expect(await ask(A)).toBe(200)
+  expect(asked).toEqual([A, B])
+  expect(removed).toEqual(['did:me'])
+  accounts = null
+  expect(await ask(A)).toBe(200)
+  expect(removed).toEqual(['did:me'])
+})
+
+test('Privy is asked about one person, and an outage is never read as nobody', async () => {
+  const real = globalThis.fetch
+  let answer = Response.json({
+    linked_accounts: [
+      { type: 'wallet', chain_type: 'stellar', address: A },
+      { type: 'wallet', chain_type: 'ethereum', address: '0x1' },
+      { type: 'email', address: 'me@example.com' },
+    ],
+  })
+  const urls: string[] = []
+  globalThis.fetch = (async (url: string, { method }: RequestInit) => (
+    urls.push(`${method} ${url}`),
+    answer
+  )) as unknown as typeof fetch
+  try {
+    const people = privyPeople('app', 'secret')
+    expect(await people.accountsOf('did:privy:me/../you')).toEqual([A])
+    expect(urls).toEqual(['GET https://api.privy.io/v1/users/did%3Aprivy%3Ame%2F..%2Fyou'])
+    answer = new Response(null, { status: 204 })
+    await people.remove('me')
+    expect(urls[1]).toBe('DELETE https://api.privy.io/v1/users/me')
+    answer = new Response(null, { status: 404 })
+    expect(await people.accountsOf('me')).toBe(null)
+    answer = new Response(null, { status: 500 })
+    await expect(people.accountsOf('me')).rejects.toThrow('500')
+    await expect(people.remove('me')).rejects.toThrow('500')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('a deletion waits for what the same person still has running', async () => {
+  let land = () => {}
+  const order: string[] = []
+  const chain = {
+    houseOpen: () =>
+      new Promise((resolve) => (land = () => (order.push('landed'), resolve({ hash: null, result: 0 })))),
+    mustBeEmpty: async () => void order.push('checked'),
+  } as unknown as Chain
+  const people = { accountsOf: async () => [A], remove: async () => {} }
+  const app = createApp(loadEnv({}), chain, async () => 'did:me', memoryStore(), people)
+  const init = { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify({ who: A }) }
+  const opening = app.request('/house/open', init)
+  await Bun.sleep(10)
+  const deleting = app.request('/account/delete', init)
+  await Bun.sleep(10)
+  land()
+  expect((await opening).status).toBe(200)
+  expect((await deleting).status).toBe(200)
+  expect(order).toEqual(['landed', 'checked'])
+  // Their sign-in still works for a while, but no longer for the money of the house.
+  expect((await app.request('/house/open', init)).status).toBe(403)
 })

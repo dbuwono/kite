@@ -1,21 +1,25 @@
 import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { plainWords, saidNo } from '@/features/chain/words'
+import { forgetMatches } from '@/features/match/data-access/match-store'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { useAccount } from '@/features/account/account-provider'
 import { chatWith, YOU } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
+import { useProfile } from '@/features/profile/data-access/profile-provider'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
-import { UiTextButton } from '@/ui/ui-text-button'
 import { UiStatusCover } from '@/ui/ui-status-cover'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
+import { WalletUiAccount } from './ui/wallet-ui-account'
 import { WalletUiBlind } from './ui/wallet-ui-blind'
 import { WalletUiCard } from './ui/wallet-ui-card'
 import { FACE, WalletUiEntry } from './ui/wallet-ui-entry'
@@ -27,7 +31,44 @@ export function WalletFeatureYou() {
   const tabBar = useTabBarInset()
   const router = useRouter()
   const { blind, blurOf, book, real, setBlind } = useMatches()
-  const { address, logout } = useAccount()
+  const { address, logout, remove } = useAccount()
+  const { forget } = useProfile()
+  const [deleting, setDeleting] = useState(false)
+  // Two quick taps can put up two questions.
+  const busy = useRef(false)
+
+  const deleteAccount = async () => {
+    if (busy.current) return
+    busy.current = true
+    setDeleting(true)
+    try {
+      await remove()
+    } catch (e) {
+      busy.current = false
+      setDeleting(false)
+      return saidNo(e)
+        ? Alert.alert('Your account was not deleted', plainWords(e))
+        : Alert.alert(
+            'We could not confirm it',
+            'Your account may already be gone, so do not add money. Tap Delete account again in a minute.',
+          )
+    }
+    // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
+    try {
+      if (address) forgetMatches(address)
+    } finally {
+      forget()
+    }
+  }
+  const askToDelete = () =>
+    Alert.alert(
+      'Delete your account?',
+      'Your sign-in, your wallet, your card and your chats are gone for good. Withdraw your money first.',
+      [
+        { style: 'cancel', text: 'Keep it' },
+        { onPress: () => void deleteAccount(), style: 'destructive', text: 'Delete' },
+      ],
+    )
 
   // The chat sends a stake you won on to its own page.
   const open = (personId: string) => router.push({ pathname: '/chat/[id]', params: { id: personId } })
@@ -89,7 +130,12 @@ export function WalletFeatureYou() {
             })}
           </View>
         ) : null}
-        <UiTextButton onPress={() => void logout()} title="Sign out" />
+        <WalletUiAccount
+          deleting={deleting}
+          onDelete={askToDelete}
+          onPrivacy={() => void WebBrowser.openBrowserAsync('https://usekite.love/privacy').catch(() => null)}
+          onSignOut={() => void logout()}
+        />
         {real === null ? null : (
           <View style={styles.network}>
             <UiStellar size={16} tint={color.muted} />

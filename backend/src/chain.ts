@@ -170,9 +170,12 @@ export const createChain = (
     const found = await server.getAccount(payer.publicKey())
     return BigInt(found.sequenceNumber()) < lastSequence ? new Account(payer.publicKey(), String(lastSequence)) : found
   }
+  // The newest ledger any answer came from.
+  let newest = 0
   const caughtUp = async <T extends { latestLedger: number }>(ask: () => Promise<T>) => {
     for (let tries = 0; tries < 20; tries++) {
       const found = await ask()
+      newest = Math.max(newest, found.latestLedger)
       if (!(found.latestLedger < landedIn)) return found
       await pause(500)
     }
@@ -467,7 +470,7 @@ export const createChain = (
    * The unclosed matches with this person on this side, as the contract has them now. The store says which ones to
    * ask about; matches it has never seen are read along the way, so one opened without this backend is found too.
    */
-  const unclosed = async (side: Side) => {
+  const unclosed = async (side: Side, strict = false) => {
     const mine: MatchResponse[] = []
     await settled
     // In this order: a match saved in between is then in both answers and dropped from one, never in neither.
@@ -485,7 +488,7 @@ export const createChain = (
         const m =
           read.found.get(id) ?? (await match(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))))
         if (m instanceof Error) {
-          if (!(m instanceof BadCall)) throw m
+          if (strict || !(m instanceof BadCall)) throw new Error('a match could not be read', { cause: m })
           // One match the contract cannot show must not hide the others.
           console.error(m)
           seen.push({ id, a: null, b: null, closed: false })
@@ -632,6 +635,30 @@ export const createChain = (
           chats: record.chats,
         },
       }
+    },
+
+    /** Refuses while anything of value hangs on this account: whoever gives up the wallet gives that up too. */
+    mustBeEmpty: async (who: string) => {
+      const onItsWay = async () => (await store.pending()).some((t) => t.who === who)
+      if (await onItsWay()) throw new BadCall('something is still on its way for this account')
+      // Money moves from a match to what is owed and then to the balance. Read in that order, and never from an older
+      // ledger than the last answer, it cannot slip past.
+      const inOrder = async <T>(ask: () => Promise<T>) => {
+        landedIn = Math.max(landedIn, newest)
+        return ask()
+      }
+      const opened = await inOrder(() => unclosed({ a: who }, true))
+      const invited = await inOrder(() => unclosed({ b: who }, true))
+      // An invitation nobody joined holds only the stake of the one who opened it.
+      if (opened.length || invited.some((m) => m.state === 'open'))
+        throw new BadCall('this account still has a chat open')
+      const due = await inOrder(() => owed(who))
+      const need = await inOrder(async () => (usdc ? missing(who, usdc) : null))
+      // Not `balance`, which takes a refusal for zero.
+      const held = need?.trustline
+        ? 0n
+        : await inOrder(async () => read<bigint>('balance', [account(who)], (await rule()).token))
+      if (held > 0n || due > 0n) throw new BadCall('this account still holds money')
     },
 
     /** A sample person likes `who` back and puts in the first stake. `who` joins like any other match. */

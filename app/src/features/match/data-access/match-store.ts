@@ -14,4 +14,9 @@ export const readMatches = (address: string): Saved => {
   }
 }
 
+export const forgetMatches = (address: string) => {
+  const file = saved(address)
+  if (file.exists) file.delete()
+}
+
 export const writeMatches = (address: string, data: Saved) => saved(address).writeSync(pack(data))
