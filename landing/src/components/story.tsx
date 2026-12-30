@@ -151,7 +151,7 @@ export const Story = () => {
         <div className="floats" ref={floats}>
           {people.map((person, i) => (
             <div key={person.id} className={person.x > 50 ? 'fl r' : 'fl'} style={floatStyle(person, i)}>
-              <img src={`/people/${person.id}.jpg`} alt="" />
+              <img loading="lazy" src={`/people/${person.id}.webp`} alt="" />
               <div className="fc">
                 <b>{`${person.name}, ${person.age}`}</b>
                 <span>{`${person.away} away`}</span>
@@ -193,7 +193,8 @@ export const Story = () => {
           </ol>
 
           <div className="phone" ref={phone} aria-hidden="true">
-            <Phone />
+            {/* Out of sight until a scroll, so its fonts and photos wait for the hero. */}
+            {intro && <Phone />}
           </div>
           <div className="prog" ref={dots} aria-hidden="true">
             {steps.map(({ title }, i) => (

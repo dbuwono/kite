@@ -17,11 +17,11 @@ export const Rule = () => (
         <div className="art a-sky">
           <div className="mini">
             <div className="mini-row">
-              <img src="/people/alex.jpg" alt="" />
+              <img loading="lazy" src="/people/alex.webp" alt="" />
               You<b className="num">$2</b>
             </div>
             <div className="mini-row">
-              <img src="/people/lin.jpg" alt="" />
+              <img loading="lazy" src="/people/lin.webp" alt="" />
               Lin<b className="num">$2</b>
             </div>
             <div className="mini-sum">
@@ -51,7 +51,7 @@ export const Rule = () => (
       <Reveal as="article">
         <div className="art a-ink">
           <div className="blind">
-            <img src="/people/zuri.jpg" alt="" />
+            <img loading="lazy" src="/people/zuri.webp" alt="" />
             <div className="blind-dots">
               <i></i>
               <i></i>

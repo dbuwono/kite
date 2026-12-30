@@ -105,7 +105,14 @@ h2 {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url('/clouds.webp') 50% 100% / cover;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
 }
 
 /* Top bar */
@@ -162,6 +169,7 @@ h2 {
   margin: 12px 12px 0;
 }
 .copy {
+  will-change: transform, opacity;
   position: relative;
   z-index: 3;
   height: 100%;
@@ -418,19 +426,10 @@ h1 em {
 .clouds img {
   --u: max(1cqw, 1.778cqh);
   position: absolute;
-  width: calc(var(--w) * var(--u));
-  /* A tight dark edge where the paper lifts, then a long soft fall */
-  filter: drop-shadow(0 calc(var(--u) * 0.35) calc(var(--u) * 0.25) rgb(38 0 4 / var(--near, 0.75)))
-    drop-shadow(calc(var(--u) * 0.6) calc(var(--u) * 2) calc(var(--u) * 1.5) rgb(44 0 5 / var(--far, 0.62)));
+  /* The shadow is part of the picture, in a 6-unit margin: as a CSS filter it was redrawn on every frame */
+  width: calc((var(--w) + 12) * var(--u));
+  margin: calc(-6 * var(--u));
   will-change: transform;
-}
-
-.clouds img[src*='low'],
-.clouds img[src*='corner-3'],
-.clouds img[src*='corner-4'],
-.clouds img[src*='right-2'] {
-  --near: 0.3;
-  --far: 0.42;
 }
 
 /* Entrance */
@@ -1213,14 +1212,14 @@ h1 em {
 .chatter::before {
   content: '';
   position: absolute;
-  inset: 50px 0 6px;
+  inset: 50px -480px 6px 0;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='120' fill='none'%3E%3Cpath d='M0 60C80 0 160 0 240 60s160 60 240 0' stroke='%23db3d48' stroke-width='3' stroke-linecap='round' stroke-dasharray='.1 11'/%3E%3C/svg%3E")
     0 50% repeat-x;
   animation: string-drift 24s linear infinite;
 }
 @keyframes string-drift {
   to {
-    background-position-x: -480px;
+    transform: translateX(-480px);
   }
 }
 .chatter-in {
@@ -1600,7 +1599,6 @@ main .wrap h2 em {
   min-height: 480px;
   border-radius: 32px;
   overflow: hidden;
-  background: url('/clouds.webp') 50% 100% / cover;
 }
 .ends-air {
   position: absolute;
@@ -1723,20 +1721,25 @@ main .wrap h2 em {
 .veil-cloud img {
   position: absolute;
   max-width: none;
-  filter: drop-shadow(0 12px 14px #4a060a80);
+  /* --edge is the picture's shadow margin, as a share of the cloud's own width */
+  width: calc(var(--w) * (1 + 2 * var(--edge)));
+  margin: calc(var(--w) * var(--edge) * -1);
 }
 .v-1 {
-  width: 32cqw;
+  --w: 32cqw;
+  --edge: 0.2436;
   left: 3cqw;
   top: -15.5cqw;
 }
 .v-2 {
-  width: 30cqw;
+  --w: 30cqw;
+  --edge: 0.246;
   right: 8cqw;
   top: -10cqw;
 }
 .v-3 {
-  width: 46cqw;
+  --w: 46cqw;
+  --edge: 0.2121;
   left: 27cqw;
   bottom: -22cqw;
 }
@@ -1886,14 +1889,17 @@ main .wrap h2 em {
 .veil-cloud {
   position: absolute;
   inset: 0;
+  will-change: transform;
 }
 .veil-l img[src*='corner'] {
-  width: max(49cqw, 560px);
+  --w: max(49cqw, 560px);
+  --edge: 0.1236;
   left: -11cqw;
   bottom: min(-11cqw, -130px);
 }
 .veil-r img[src*='corner'] {
-  width: max(47cqw, 540px);
+  --w: max(47cqw, 540px);
+  --edge: 0.1323;
   right: -10cqw;
   bottom: min(-10cqw, -120px);
 }
@@ -1968,10 +1974,11 @@ details p {
   margin: 0 12px 12px;
   padding: 64px max(24px, 50vw - 624px) 0;
 }
-.foot .sky-photo {
-  background:
-    linear-gradient(#c92f38 45%, #c92f3800),
-    url('/clouds.webp') 50% 100% / cover;
+.foot .sky-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#c92f38 45%, #c92f3800);
 }
 .foot-top {
   display: flex;
@@ -2217,7 +2224,7 @@ details p {
   }
   .v-1,
   .v-2 {
-    width: 62cqw;
+    --w: 62cqw;
     top: -24cqw;
   }
   .v-1 {
@@ -2244,7 +2251,7 @@ details p {
   }
   .veil-l img[src*='corner'],
   .veil-r img[src*='corner'] {
-    width: max(150cqw, 640px);
+    --w: max(150cqw, 640px);
     bottom: -250px;
   }
   .veil-l img[src*='corner'] {

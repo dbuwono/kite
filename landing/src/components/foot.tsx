@@ -2,7 +2,9 @@ import { Icon } from './icon'
 
 export const Foot = () => (
   <footer className="foot">
-    <div className="sky-photo" aria-hidden="true"></div>
+    <div className="sky-photo" aria-hidden="true">
+      <img className="photo" loading="lazy" src="/clouds.webp" alt="" />
+    </div>
     <div className="foot-top">
       <p>
         Say hi.
