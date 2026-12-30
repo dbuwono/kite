@@ -25,6 +25,7 @@ const KNOWN: [part: string, said: string][] = [
   ['transfer was refused', 'That address cannot receive this money. Check it and try again.'],
   ['already on the way', 'Still working on your last match. Give it a moment.'],
   ['already has test money', 'You already have your test money.'],
+  ['all the test money for today', 'That is all the test money for today.'],
   ['test money has run out', 'The test money has run out for now.'],
 ]
 

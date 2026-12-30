@@ -1,11 +1,15 @@
 import type { ConfigResponse, OwedResponse } from '@kite/sdk'
 import { Keypair } from '@stellar/stellar-sdk'
+import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { Hono } from 'hono'
 
-import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
+import { BadCall, isAccount, parseCall } from './calls'
+import { createChain, type Chain } from './chain'
 import type { Env } from './env'
 import { DAY, guard, privy, privyPeople, type People, type Verify } from './guard'
+import { mayJoin, oneMatchEach, socialRoutes } from './social-routes'
+import type { Social } from './social'
 import { memoryStore, type Store } from './store'
 
 export const createApp = (
@@ -14,6 +18,8 @@ export const createApp = (
   verify: Verify | null = env.privyAppId ? privy(env.privyAppId) : null,
   store: Store = memoryStore(),
   people: People | null = env.privyAppId && env.privyAppSecret ? privyPeople(env.privyAppId, env.privyAppSecret) : null,
+  /** Real people. Needs the chain and the sign-in service: without them nobody can say whose card it is. */
+  social: Social | null = null,
 ) => {
   const app = new Hono<{ Variables: { me: string } }>()
   if (env.network === 'mainnet') {
@@ -28,6 +34,8 @@ export const createApp = (
     app.use(cors())
   }
 
+  // A photo in base64 and little else.
+  app.use(bodyLimit({ maxSize: 1_500_000, onError: (c) => c.json({ error: 'that is too large' }, 413) }))
   if (verify) app.use(guard(verify, store))
 
   app.get('/health', (c) => c.json({ ok: true }))
@@ -71,6 +79,10 @@ export const createApp = (
   }
   const off = { error: 'chain routes are off' }
 
+  const meeting = social && chain && verify && people ? social : null
+  if (meeting) app.route('/', socialRoutes(meeting, chain!, people!, store))
+  const once = meeting && oneMatchEach(meeting, chain!, store)
+
   app.get('/accounts/:who', async (c) =>
     chain ? c.json(await chain.account(person(c.req.param('who')))) : c.json(off, 503),
   )
@@ -106,7 +118,13 @@ export const createApp = (
       const { entry, validUntil, signature } = (body ?? {}) as Record<string, unknown>
       if (typeof entry !== 'string' || typeof signature !== 'string' || !Number.isSafeInteger(validUntil))
         throw new BadCall('entry, validUntil and signature are required')
-      return c.json(await chain.submit(parseCall(body), entry, validUntil as number, signature))
+      const call = parseCall(body)
+      const send = () => chain.submit(call, entry, validUntil as number, signature)
+      if (meeting && call.method === 'join') await mayJoin(meeting, chain, call.who, call.id)
+      const sent = await (once && call.method === 'open' ? once(c.get('me'), call.who, call.other, send) : send())
+      // The goodbye itself is done, so words that could not be marked must not turn it into a failure.
+      if (meeting && call.method === 'goodbye') await meeting.saidGoodbye(call.id, call.who).catch(console.error)
+      return c.json(sent)
     }
     if (step === 'claim') {
       const id = (body as { id?: unknown } | null)?.id
@@ -143,8 +161,10 @@ export const createApp = (
       // Also stops here if Privy ever names wallets differently, instead of finding none and deleting one with money.
       if (!accounts.includes(who)) throw new BadCall('that is not your account')
       for (const account of accounts) await chain.mustBeEmpty(account)
+      // First what others can see: should the rest fail, the person can ask again.
+      await social?.forget(me)
       await people.remove(me)
-    }
+    } else await social?.forget(me)
     await store.forget(me, DAY)
     return c.json({ deleted: true })
   })

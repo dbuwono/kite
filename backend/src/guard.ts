@@ -1,7 +1,7 @@
 import type { Context, Next } from 'hono'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
-import { isAccount } from './chain'
+import { isAccount } from './calls'
 import type { Store } from './store'
 
 /** Says who is behind a sign-in token, or throws. */
@@ -65,6 +65,8 @@ const SENDS = [
   '/house/open',
   '/house/faucet',
   '/setup/submit',
+  // Sends nothing either, but a card must not be saved while its person is being deleted.
+  '/me/card',
   // Sends nothing, but must not run while a stake of the same person is on its way in.
   '/account/delete',
 ]
