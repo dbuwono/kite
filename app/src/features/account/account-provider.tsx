@@ -16,6 +16,8 @@ type Store = {
   /** Signs 32 bytes, given and returned as hex. */
   sign: (payload: string) => Promise<string>
   logout: () => Promise<void>
+  /** Deletes the account for good and signs out, or throws with the reason it may not go yet. */
+  remove: () => Promise<void>
   retry: () => void
 }
 
@@ -65,6 +67,7 @@ function StandIn({ children }: { children: ReactNode }) {
     problem: made.problem ?? null,
     sign,
     logout: async () => undefined,
+    remove: async () => void (made.address && (await api.deleteAccount(made.address))),
     retry: () => {
       setMade({})
       setAttempt((n) => n + 1)
@@ -116,6 +119,11 @@ function Account({ children }: { children: ReactNode }) {
       return signature.slice(2)
     },
     logout: async () => void (await logout()),
+    remove: async () => {
+      if (!address) throw new Error('not signed in')
+      await api.deleteAccount(address)
+      await logout()
+    },
     retry: () => {
       setMade(null)
       setAttempt((n) => n + 1)

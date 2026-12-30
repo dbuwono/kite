@@ -14,6 +14,8 @@ export type Env = {
   testAccountSecret: string | null
   /** The Privy app people sign in with. With it, every route that reads or spends asks for a sign-in. */
   privyAppId: string | null
+  /** Lets the backend delete a person at Privy. Without it nobody can delete their account. */
+  privyAppSecret: string | null
   /** Where to keep what must outlive a restart. Without it that is kept in memory. */
   databaseUrl: string | null
   /** New accounts a day, for everyone together. */
@@ -65,6 +67,7 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     houseSecret: source.HOUSE_SECRET || null,
     testAccountSecret: source.TEST_ACCOUNT_SECRET || null,
     privyAppId,
+    privyAppSecret: source.PRIVY_APP_SECRET || null,
     databaseUrl: source.DATABASE_URL || null,
     newPeoplePerDay: positive('NEW_PEOPLE_PER_DAY', source.NEW_PEOPLE_PER_DAY, 10),
     minXlm: network === 'mainnet' ? positive('MIN_XLM', source.MIN_XLM, 10) : 0,

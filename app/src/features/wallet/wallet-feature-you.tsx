@@ -1,13 +1,17 @@
 import { formatUsdc } from '@kite/sdk'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { plainWords } from '@/features/chain/words'
+import { forgetMatches } from '@/features/match/data-access/match-store'
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { useAccount } from '@/features/account/account-provider'
 import { chatWith, YOU } from '@/features/match/util/match-book'
 import { personOf } from '@/features/people/people'
+import { useProfile } from '@/features/profile/data-access/profile-provider'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiStellar, UiUsdc } from '@/ui/ui-marks'
 import { UiAvatar } from '@/ui/ui-photo'
@@ -27,7 +31,31 @@ export function WalletFeatureYou() {
   const tabBar = useTabBarInset()
   const router = useRouter()
   const { blind, blurOf, book, real, setBlind } = useMatches()
-  const { address, logout } = useAccount()
+  const { address, logout, remove } = useAccount()
+  const { forget } = useProfile()
+  const [deleting, setDeleting] = useState(false)
+
+  const deleteAccount = async () => {
+    setDeleting(true)
+    try {
+      await remove()
+    } catch (e) {
+      setDeleting(false)
+      return Alert.alert('Your account was not deleted', plainWords(e))
+    }
+    // Only now: while signed in, the chats would be saved again and an empty card would ask for a new one.
+    if (address) forgetMatches(address)
+    forget()
+  }
+  const askToDelete = () =>
+    Alert.alert(
+      'Delete your account?',
+      'Your sign-in, your wallet, your card and your chats are gone for good. Withdraw your money first.',
+      [
+        { style: 'cancel', text: 'Keep it' },
+        { onPress: () => void deleteAccount(), style: 'destructive', text: 'Delete' },
+      ],
+    )
 
   // The chat sends a stake you won on to its own page.
   const open = (personId: string) => router.push({ pathname: '/chat/[id]', params: { id: personId } })
@@ -90,6 +118,15 @@ export function WalletFeatureYou() {
           </View>
         ) : null}
         <UiTextButton onPress={() => void logout()} title="Sign out" />
+        <UiTextButton
+          onPress={() => (deleting ? undefined : askToDelete())}
+          title={deleting ? 'Deleting…' : 'Delete account'}
+        />
+        <UiTextButton
+          label="Privacy policy, opens the website"
+          onPress={() => void WebBrowser.openBrowserAsync('https://usekite.love/privacy').catch(() => null)}
+          title="Privacy policy"
+        />
         {real === null ? null : (
           <View style={styles.network}>
             <UiStellar size={16} tint={color.muted} />

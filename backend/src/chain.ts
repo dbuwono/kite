@@ -634,6 +634,24 @@ export const createChain = (
       }
     },
 
+    /** Refuses while anything of value hangs on this account: whoever gives up the wallet gives that up too. */
+    mustBeEmpty: async (who: string) => {
+      const onItsWay = async () => (await store.pending()).some((t) => t.who === who)
+      if (await onItsWay()) throw new BadCall('something is still on its way for this account')
+      const [opened, invited, need, due] = await Promise.all([
+        unclosed({ a: who }),
+        unclosed({ b: who }),
+        usdc ? missing(who, usdc) : null,
+        owed(who),
+      ])
+      // An invitation nobody joined holds only the stake of the one who opened it.
+      if (opened.length || invited.some((m) => m.state === 'open'))
+        throw new BadCall('this account still has a chat open')
+      // Not `balance`, which takes a refusal for zero.
+      const held = need?.trustline ? 0n : await read<bigint>('balance', [account(who)], (await rule()).token)
+      if (held > 0n || due > 0n) throw new BadCall('this account still holds money')
+    },
+
     /** A sample person likes `who` back and puts in the first stake. `who` joins like any other match. */
     houseOpen: async (who: string) => {
       if (!house) throw new BadCall('the sample people are off: set HOUSE_SECRET')

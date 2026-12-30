@@ -29,8 +29,13 @@ export type Store = {
   within: (key: string, most: number, span: number) => Promise<boolean>
   /** The account this person uses: the first one they came with, until `span` is over. */
   accountOf: (person: string, account: string, span: number) => Promise<string>
+  /** Drops what ties this person to an account. The rest is a copy of what the chain shows everyone. */
+  forget: (person: string) => Promise<void>
   close: () => Promise<void>
 }
+
+/** What the daily limits of a person are counted under. */
+export const keysOf = (person: string) => [`sends ${person}`, `match ${person}`]
 
 /** For tests and for trying Kite at home. Forgets everything at a restart. */
 export const memoryStore = (): Store => {
@@ -85,6 +90,10 @@ export const memoryStore = (): Store => {
       const now = Date.now()
       if ((accounts.get(person)?.until ?? 0) <= now) accounts.set(person, { account, until: now + span })
       return accounts.get(person)!.account
+    },
+    forget: async (person) => {
+      accounts.delete(person)
+      for (const key of keysOf(person)) uses.delete(key)
     },
     close: async () => {},
   }
@@ -212,6 +221,11 @@ export const postgresStore = (db: SQL, scope: string): Store => {
         where people.until <= now()`
       const [row] = await db`select account from people where scope = ${scope} and person = ${person}`
       return row.account
+    },
+    forget: async (person) => {
+      await ready()
+      await db`delete from people where scope = ${scope} and person = ${person}`
+      for (const key of keysOf(person)) await db`delete from uses where scope = ${scope} and key = ${key}`
     },
     close: () => db.close({ timeout: 5 }),
   }

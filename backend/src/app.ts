@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 
 import { BadCall, createChain, isAccount, parseCall, type Chain } from './chain'
 import type { Env } from './env'
-import { guard, privy, type Verify } from './guard'
+import { guard, privy, privyPeople, type People, type Verify } from './guard'
 import { memoryStore, type Store } from './store'
 
 export const createApp = (
@@ -13,8 +13,9 @@ export const createApp = (
   chain: Chain | null = createChain(env),
   verify: Verify | null = env.privyAppId ? privy(env.privyAppId) : null,
   store: Store = memoryStore(),
+  people: People | null = env.privyAppId && env.privyAppSecret ? privyPeople(env.privyAppId, env.privyAppSecret) : null,
 ) => {
-  const app = new Hono()
+  const app = new Hono<{ Variables: { me: string } }>()
   if (env.network === 'mainnet') {
     // Listening on this computer only still lets a web page open in its browser call in. The app sends no Origin.
     app.use(async (c, next) => {
@@ -130,6 +131,22 @@ export const createApp = (
     if (typeof tx !== 'string' || typeof tag !== 'string' || typeof signature !== 'string')
       throw new BadCall('tx, tag and signature are required')
     return c.json(await chain.submitSetup(who, tx, tag, signature))
+  })
+
+  app.post('/account/delete', async (c) => {
+    if (!chain || !verify || !people) return c.json({ error: 'deleting an account is off' }, 503)
+    const me = c.get('me')
+    const who = person(((await c.req.json().catch(() => null)) as { who?: unknown } | null)?.who)
+    const accounts = await people.accountsOf(me)
+    // Gone already means an earlier try got that far, so only our own part is left.
+    if (accounts) {
+      // Also stops here if Privy ever names wallets differently, instead of finding none and deleting one with money.
+      if (!accounts.includes(who)) throw new BadCall('that is not your account')
+      for (const account of accounts) await chain.mustBeEmpty(account)
+      await people.remove(me)
+    }
+    await store.forget(me)
+    return c.json({ deleted: true })
   })
 
   app.onError((error, c) => {

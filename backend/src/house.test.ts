@@ -87,6 +87,8 @@ const network = (
     gone: false,
     /** The stake the network asks a person to approve when they join or open. */
     asked: STAKE,
+    /** What the contract still owes everyone. */
+    owed: 0n,
     /** Makes every simulation fail before anything is sent, as a network that is down would. */
     down: false,
     /** Makes a call that needs no approval come back asking for one. */
@@ -137,7 +139,7 @@ const network = (
     if (c.method === 'config')
       return record({ goal: xdr.ScVal.scvU32(10), stake: i128(STAKE), token: addr(TOKEN), window: u64(100) })
     if (c.method === 'balance') return i128(world.balance.get(first) ?? 0n)
-    if (c.method === 'owed') return i128(0n)
+    if (c.method === 'owed') return i128(world.owed)
     if (c.method === 'transfer') {
       if (commit) world.balance.set(second, (world.balance.get(second) ?? 0n) + third)
       return xdr.ScVal.scvVoid()
@@ -796,4 +798,33 @@ test('with no USDC issuer, an account that exists has nothing to set up and a ne
   world.accounts.add(xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })).toXDR('base64'))
   expect(await chain.prepareSetup(who)).toEqual({ ready: true })
   await expect(chain.prepareSetup(someone())).rejects.toThrow('account setup is off')
+})
+
+test('an account is only empty with no money, no stake and nothing on its way', async () => {
+  const { chain, store, world } = network()
+  const who = someone()
+  await chain.mustBeEmpty(who)
+  world.balance.set(who, 1n)
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('holds money')
+  world.balance.delete(who)
+  world.owed = 1n
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('holds money')
+  world.owed = 0n
+  const deadline = Math.floor(Date.now() / 1000) + 100
+  const match = { a: house.publicKey(), b: who, state: 'Waiting', turnA: false, deadline, repliesA: 0 }
+  world.matches.push(match)
+  await chain.mustBeEmpty(who)
+  match.state = 'Open'
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('chat open')
+  // Their own stake sits in a match they opened themselves, even before anyone joins.
+  match.state = 'Ended'
+  const own = { ...match, a: who, b: house.publicKey(), state: 'Waiting' }
+  world.matches.push(own)
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('chat open')
+  own.state = 'Ended'
+  await chain.mustBeEmpty(who)
+  await store.sent({ hash: crypto.randomUUID(), kind: 'join', who, sequence: '1', expires: 5 })
+  await expect(chain.mustBeEmpty(who)).rejects.toThrow('on its way')
+  world.down = true
+  await expect(chain.mustBeEmpty(someone())).rejects.toThrow('timeout')
 })

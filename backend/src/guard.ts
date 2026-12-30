@@ -16,6 +16,37 @@ export const privy = (appId: string): Verify => {
   }
 }
 
+/** The sign-in service's own record of a person. */
+export type People = {
+  /** The Stellar accounts this person signs with, or null when there is no such person any more. */
+  accountsOf: (person: string) => Promise<string[] | null>
+  remove: (person: string) => Promise<void>
+}
+
+export const privyPeople = (appId: string, secret: string): People => {
+  const ask = async (method: string, person: string) => {
+    const res = await fetch(`https://api.privy.io/v1/users/${encodeURIComponent(person)}`, {
+      method,
+      headers: { authorization: `Basic ${btoa(`${appId}:${secret}`)}`, 'privy-app-id': appId },
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!res.ok && res.status !== 404) throw new Error(`Privy answered ${res.status} to ${method} of a person`)
+    return res
+  }
+  type Linked = { type?: string; chain_type?: string; address?: string }
+  return {
+    accountsOf: async (person) => {
+      const res = await ask('GET', person)
+      if (res.status === 404) return null
+      const { linked_accounts } = (await res.json()) as { linked_accounts: Linked[] }
+      return linked_accounts.flatMap((a) =>
+        a.type === 'wallet' && a.chain_type === 'stellar' && a.address ? [a.address] : [],
+      )
+    },
+    remove: async (person) => void (await ask('DELETE', person)),
+  }
+}
+
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
@@ -27,7 +58,16 @@ const SENDS_PER_DAY = 150
 const MATCHES_PER_DAY = 20
 
 /** The routes that make the backend send a transaction because someone asked. */
-const SENDS = ['/calls/submit', '/calls/claim', '/calls/withdraw', '/house/open', '/house/faucet', '/setup/submit']
+const SENDS = [
+  '/calls/submit',
+  '/calls/claim',
+  '/calls/withdraw',
+  '/house/open',
+  '/house/faucet',
+  '/setup/submit',
+  // Sends nothing, but must not run while a stake of the same person is on its way in.
+  '/account/delete',
+]
 
 // ponytail: by the minute, so memory will do for one process. The daily ones are in the store.
 const counter = () => {
@@ -66,6 +106,7 @@ export const guard = (verify: Verify, store: Store) => {
       console.error(e)
       return c.json({ error: 'the sign-in could not be checked' }, 503)
     }
+    c.set('me', me)
     if (!within(`ask ${me}`, ASKS_PER_MINUTE, MINUTE)) return c.json({ error: 'too many requests' }, 429)
     if (c.req.method !== 'POST') return next()
 
@@ -83,6 +124,7 @@ export const guard = (verify: Verify, store: Store) => {
       // The app asks for these two by itself, again and again while a payout keeps failing.
       (path === '/calls/claim' ||
         path === '/calls/withdraw' ||
+        path === '/account/delete' ||
         (await store.within(`sends ${me}`, SENDS_PER_DAY, DAY))) &&
       (path !== '/house/open' || (await store.within(`match ${me}`, MATCHES_PER_DAY, DAY)))
     if (!day) return c.json({ error: 'that is all for today' }, 429)
