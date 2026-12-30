@@ -23,6 +23,10 @@ const span = (seconds: number) => {
 export const matchTerms = (rule: Rule, name: string) =>
   `You each put in $${usdc(rule.stake)}. Reply within ${span(rule.window)}, or ${name} gets yours.`
 
+/** While you wait: what happens if they do not come, and that your own clock can start while you are away. */
+export const waitTerms = (rule: Rule, name: string) =>
+  `Your $${usdc(rule.stake)} is in. If ${name} does not join, it comes back to you. Once ${name} joins and writes, you have ${span(rule.window)} to reply.`
+
 export const bothBack = (rule: Rule) => `You both get $${usdc(rule.stake)} back.`
 export const onItsWayBack = (rule: Rule) => `Your $${usdc(rule.stake)} is on its way back.`
 
@@ -34,15 +38,15 @@ export const repliesLeft = (match: Match, rule: Rule) => {
 export const thenBothBack = (rule: Rule) => `Then you both get $${usdc(rule.stake)} back`
 
 // Minutes round up, which is too kind when only one is left.
-const lastSeconds = (match: Match, now: number) =>
+const lastSeconds = (match: Pick<Match, 'deadline'>, now: number) =>
   match.deadline - now < LAST_SECONDS ? Math.max(0, match.deadline - now) : null
 
-export const timeLeft = (match: Match, now: number) => {
+export const timeLeft = (match: Pick<Match, 'deadline'>, now: number) => {
   const left = lastSeconds(match, now)
   return left === null ? `${span(match.deadline - now)} left` : `${left} second${left === 1 ? '' : 's'} left`
 }
 
-export const timeLeftShort = (match: Match, now: number) => {
+export const timeLeftShort = (match: Pick<Match, 'deadline'>, now: number) => {
   const left = lastSeconds(match, now)
   if (left !== null) return `${left}s`
   const [count, unit] = parts(match.deadline - now)

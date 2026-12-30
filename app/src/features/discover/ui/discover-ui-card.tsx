@@ -42,8 +42,8 @@ type Props = {
   onIntroDone: () => void
   onMore: () => void
   person: Person
-  /** Their city, and how far that is once we know where you are. */
-  where: string
+  /** Where they are, as far as we may say. */
+  where: string | null
 }
 
 // A drag this long decides, and so does a shorter one that is thrown.
@@ -52,6 +52,18 @@ const FAST = 800
 const NUDGE = 56
 
 const settle = { damping: 18, mass: 1, stiffness: 220 }
+
+const spoken = ({ age, bio, name, sample, says }: Person, where: string | null) =>
+  [
+    `${name}, ${age}`,
+    where,
+    bio,
+    says,
+    sample?.about,
+    ...(sample?.answers ?? []).map(({ ask, answer }) => `${ask}: ${answer}`),
+  ]
+    .filter(Boolean)
+    .join('. ')
 
 export function DiscoverUiCard({
   away,
@@ -158,13 +170,17 @@ export function DiscoverUiCard({
         accessibilityActions={[
           { label: `Like ${person.name}`, name: 'like' },
           { label: `Pass on ${person.name}`, name: 'pass' },
+          // The card reads as one thing, so its button needs an action of its own.
+          ...(person.sample ? [] : [{ label: `Report or block ${person.name}`, name: 'more' }]),
         ]}
         accessibilityElementsHidden={!front}
         accessibilityHint="Swipe right to like, left to pass"
-        accessibilityLabel={`${person.name}, ${person.age}. ${where}. ${person.bio} Replies ${person.replyRate} of the time. ${person.about} ${person.answers.map(({ ask, answer }) => `${ask}: ${answer}`).join(' ')}`}
+        accessibilityLabel={spoken(person, where)}
         accessible
         importantForAccessibility={front ? 'yes' : 'no-hide-descendants'}
-        onAccessibilityAction={({ nativeEvent }) => onChoose(nativeEvent.actionName as Choice)}
+        onAccessibilityAction={({ nativeEvent: { actionName } }) =>
+          actionName === 'more' ? onMore() : onChoose(actionName as Choice)
+        }
         style={[styles.card, place]}
       >
         <UiPhoto alt="" blur={blur} focus={person.focus} source={person.photo} style={StyleSheet.absoluteFill} />
@@ -180,13 +196,15 @@ export function DiscoverUiCard({
         </Svg>
         <View style={[styles.chip, styles.rate]}>
           <UiKite size={20} />
-          <Text style={styles.chipText}>Replies {person.replyRate} of the time</Text>
+          <Text style={styles.chipText}>{person.says}</Text>
         </View>
         <View style={[styles.about, teaching && styles.away]}>
-          <View style={styles.chip}>
-            <UiIcon color={color.white} name="pin" size={16} />
-            <Text style={styles.chipText}>{where}</Text>
-          </View>
+          {where ? (
+            <View style={styles.chip}>
+              <UiIcon color={color.white} name="pin" size={16} />
+              <Text style={styles.chipText}>{where}</Text>
+            </View>
+          ) : null}
           <View style={styles.nameRow}>
             <View style={styles.who}>
               <Text maxFontSizeMultiplier={1.2} style={styles.name}>
@@ -197,13 +215,13 @@ export function DiscoverUiCard({
               </Text>
             </View>
             <Pressable
-              accessibilityLabel={`More about ${person.name}`}
+              accessibilityLabel={person.sample ? `More about ${person.name}` : `Report or block ${person.name}`}
               accessibilityRole="button"
               hitSlop={8}
               onPress={onMore}
               style={styles.more}
             >
-              <UiIcon color={color.white} name="up" size={22} />
+              <UiIcon color={color.white} name={person.sample ? 'up' : 'dots'} size={22} />
             </Pressable>
           </View>
           <Text style={styles.bio}>{person.bio}</Text>

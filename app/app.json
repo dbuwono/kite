@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "love.usekite.app",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -63,7 +63,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kite shows how far away people are. Your location stays on this phone.",
+          "locationWhenInUsePermission": "Kite sends your rough location, to about 10 km, to show how far away people are. Others only see a distance.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

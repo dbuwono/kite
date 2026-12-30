@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { personOf } from '@/features/people/people'
+import { sampleOf } from '@/features/people/people'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiUsdc } from '@/ui/ui-marks'
@@ -23,7 +23,7 @@ function Options({ busy, here, onChoose }: Props) {
         art={
           <View style={styles.faces}>
             {FACES.map((id, index) => {
-              const person = personOf(id)
+              const person = sampleOf(id)
               return person ? (
                 <View key={id} style={[styles.face, index > 0 && styles.over]}>
                   <UiAvatar focus={person.focus} size={50} source={person.photo} />
@@ -88,10 +88,8 @@ export function WorldFeatureSwitch() {
       <Options
         busy={busy}
         here={world}
-        onChoose={(next) => {
-          router.back()
-          if (next !== world) choose(next)
-        }}
+        // Another world starts its screens anew, which closes this sheet too.
+        onChoose={(next) => (next === world ? router.back() : choose(next))}
       />
       <Text accessibilityLiveRegion="polite" style={styles.later}>
         {busy

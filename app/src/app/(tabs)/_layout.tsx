@@ -22,9 +22,9 @@ const android =
     : null
 
 export default function TabsLayout() {
-  const { book } = useMatches()
+  const { book, invites } = useMatches()
   useReminderTaps()
-  const yourTurn = openChats(book).filter((chat) => chat.match.turn === YOU).length
+  const yourTurn = openChats(book).filter((chat) => chat.match.turn === YOU).length + invites.length
   return (
     <NativeTabs
       badgeBackgroundColor={color.red}

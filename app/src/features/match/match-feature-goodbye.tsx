@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { personOf } from '@/features/people/people'
+import { usePeople } from '@/features/people/data-access/people-provider'
 import { color, font } from '@/ui/theme'
 import { UiButton } from '@/ui/ui-button'
 import { UiGlass } from '@/ui/ui-glass'
@@ -28,6 +28,7 @@ export function MatchFeatureGoodbye({ personId }: { personId: string }) {
   const router = useRouter()
   const toast = useToast()
   const { blurOf, book, goodbye, now, rule } = useMatches()
+  const { personOf } = usePeople()
   const [note, setNote] = useState(NOTES[0])
   const [step, setStep] = useState<'choosing' | 'sending' | 'sent'>('choosing')
   const [problem, setProblem] = useState<string | null>(null)

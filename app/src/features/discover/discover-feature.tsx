@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect, useState } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   interpolate,
   useAnimatedRef,
@@ -13,16 +13,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMatches } from '@/features/match/data-access/match-provider'
 import { chatWith, usdc } from '@/features/match/util/match-book'
-import { whereLine } from '@/features/people/distance'
-import { deck } from '@/features/people/people'
+import { plainWords } from '@/features/chain/words'
+import { usePeople } from '@/features/people/data-access/people-provider'
+import { whereOf, type Person } from '@/features/people/people'
 import { usePlace } from '@/features/people/use-place'
 import { useMe } from '@/features/profile/data-access/profile-provider'
-import { wants } from '@/features/profile/util/profile'
 import { WorldUiBadge } from '@/features/world/ui/world-ui-badge'
+import { useWorld } from '@/features/world/world-provider'
 import { color, font, screenTitle } from '@/ui/theme'
 import { UiKite } from '@/ui/ui-kite'
 import { UiAvatar } from '@/ui/ui-photo'
 import { UiQuietButton } from '@/ui/ui-quiet-button'
+import { useToast } from '@/ui/ui-toast'
 import { useTabBarInset } from '@/ui/use-tab-bar-inset'
 
 import { introSeen, markIntroSeen } from './data-access/intro-store'
@@ -40,7 +42,9 @@ export function DiscoverFeature() {
   const router = useRouter()
   const me = useMe()
   const { blurOf, book } = useMatches()
-  const [passed, setPassed] = useState<string[]>([])
+  const { again, choose: note, locate, people, problem, refresh, retry } = usePeople()
+  const { canChoose, world } = useWorld()
+  const toast = useToast()
   const [swiped, setSwiped] = useState(false)
   const [intro, setIntro] = useState(() => !introSeen())
   // Not over the intro, where the question would cover the lesson.
@@ -50,9 +54,15 @@ export function DiscoverFeature() {
   const scroll = useAnimatedRef<Animated.ScrollView>()
   const offset = useScrollOffset(scroll)
 
-  const unmatched = deck.filter((person) => wants(me.show, person.gender) && !chatWith(book, person.id))
-  const waiting = unmatched.filter((person) => !passed.includes(person.id))
-  const [person, next] = waiting
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when you come back to this screen
+  useFocusEffect(useCallback(() => refresh(), []))
+  useEffect(() => {
+    if (place !== undefined) locate(place)
+    // Only a new place is worth telling.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place])
+
+  const [person, next] = (people ?? []).filter(({ id }) => !chatWith(book, id))
   const away = useSharedValue(0)
 
   const top = insets.top + 8
@@ -77,9 +87,16 @@ export function DiscoverFeature() {
     endIntro()
     setSwiped(true)
     scroll.current?.scrollTo({ animated: !still, y: 0 })
-    if (choice === 'like' && person.likesYou) router.push({ pathname: '/matched/[id]', params: { id: person.id } })
-    else setPassed([...passed, person.id])
+    const { id, name } = person
+    note(person, choice === 'like').then(
+      (matched) => matched && router.push({ pathname: '/matched/[id]', params: { id } }),
+      (e) => toast({ detail: plainWords(e), title: `Your choice about ${name} was not saved` }),
+    )
   }
+  const more = ({ id, sample }: Person) =>
+    sample
+      ? scroll.current?.scrollTo({ animated: !still, y: HEADER + height - PEEK })
+      : router.push({ pathname: '/safety/[id]', params: { id } })
 
   return (
     <View onLayout={({ nativeEvent }) => setPage(nativeEvent.layout.height)} style={styles.screen}>
@@ -123,9 +140,9 @@ export function DiscoverFeature() {
                     nudge={!swiped && !intro && shown === person}
                     onChoose={choose}
                     onIntroDone={endIntro}
-                    onMore={() => scroll.current?.scrollTo({ animated: !still, y: HEADER + height - PEEK })}
+                    onMore={() => more(shown)}
                     person={shown}
-                    where={whereLine(shown.home, place)}
+                    where={whereOf(shown, place ?? null)}
                   />
                 ) : null,
               )}
@@ -137,11 +154,28 @@ export function DiscoverFeature() {
         ) : (
           <View style={styles.empty}>
             <UiKite size={120} />
-            <Text style={styles.emptyTitle}>That was everyone for now</Text>
-            {unmatched.length ? (
-              <UiQuietButton onPress={() => setPassed([])} title="See them again" />
+            {!people && !problem ? (
+              <ActivityIndicator accessibilityLabel="Looking for people" color={color.red} />
             ) : (
-              <UiQuietButton onPress={() => router.navigate('/chats')} title="Go to your chats" />
+              <>
+                <Text style={styles.emptyTitle}>
+                  {problem ? 'We could not find people' : 'That was everyone for now'}
+                </Text>
+                {problem ? <Text style={styles.emptyText}>{problem}</Text> : null}
+                {!problem && world === 'real' ? (
+                  <Text style={styles.emptyText}>Look again later for new people.</Text>
+                ) : null}
+                <View style={styles.choices}>
+                  {problem ? (
+                    <UiQuietButton onPress={retry} title="Try again" />
+                  ) : (
+                    <UiQuietButton onPress={again} title="See the ones you passed" />
+                  )}
+                  {world === 'real' && canChoose ? (
+                    <UiQuietButton onPress={() => router.push('/world')} title="Try the demo" />
+                  ) : null}
+                </View>
+              </>
             )}
           </View>
         )}
@@ -157,6 +191,8 @@ const styles = StyleSheet.create({
   // Keeps the clock readable while the photo scrolls under it.
   cover: { backgroundColor: color.ground, left: 0, position: 'absolute', right: 0, top: 0 },
   balance: { color: color.ink, fontFamily: font.number, fontSize: 21, letterSpacing: -0.4 },
+  choices: { alignItems: 'center', gap: 10 },
+  emptyText: { color: color.muted, fontFamily: font.body, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   empty: { alignItems: 'center', flex: 1, gap: 22, justifyContent: 'center', padding: 32 },
   emptyTitle: { color: color.ink, fontFamily: font.heavy, fontSize: 28, letterSpacing: -0.6, textAlign: 'center' },
   header: {

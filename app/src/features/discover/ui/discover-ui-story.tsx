@@ -4,13 +4,15 @@ import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
 
 export function DiscoverUiStory({ person }: { person: Person }) {
+  if (!person.sample) return null
+  const { about, answers } = person.sample
   return (
     <View style={styles.box}>
       <View style={styles.part}>
         <Text style={styles.ask}>About {person.name}</Text>
-        <Text style={styles.text}>{person.about}</Text>
+        <Text style={styles.text}>{about}</Text>
       </View>
-      {person.answers.map(({ answer, ask }) => (
+      {answers.map(({ answer, ask }) => (
         <View key={ask} style={styles.part}>
           <Text style={styles.ask}>{ask}</Text>
           <Text style={styles.text}>{answer}</Text>

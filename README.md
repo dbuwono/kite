@@ -103,22 +103,28 @@ sequenceDiagram
 | `app`            | An Expo app: sign in with email, Google, or Apple on iPhone (Privy gives each person a Stellar wallet), discover, match, chat, goodbye, balance, withdraw. Every match is a real transaction.                                                                             |
 | `landing`        | The landing page: Next.js, one static page. Nothing on it calls the backend.                                                                                                                                                                                              |
 
-The contract, all three from the same code:
+The contract, all four from the same code:
 
 | Where   | Contract                                                                                                                                                               | Rule                                                                                                                   |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Mainnet | [`CAXL7O4DG3BWW3B3D2TTAUHFMF2LPBTK262FQE2RD7AXLRGFLJTLBQHM`](https://stellar.expert/explorer/public/contract/CAXL7O4DG3BWW3B3D2TTAUHFMF2LPBTK262FQE2RD7AXLRGFLJTLBQHM) | 2 USDC, 48 hours, 10 replies each. The official one.                                                                   |
 | Mainnet | [`CDUBMWLPFUZRP5RAGQ3HSB55RB3OA5O5CEV7K2RTQNZARXJGDAAI6KAB`](https://stellar.expert/explorer/public/contract/CDUBMWLPFUZRP5RAGQ3HSB55RB3OA5O5CEV7K2RTQNZARXJGDAAI6KAB) | 2 USDC, **1 minute**, 2 replies each. Only for the demo video, so nobody has to wait 48 hours to see someone go quiet. |
 | Testnet | `CBYSGLDYCUVKYI7FKL5QWXMPJY73CL6IGE47MWZQFS2DU7OKBMOFMAXE`                                                                                                             | 2 test USDC, 48 hours, 10 replies each.                                                                                |
+| Testnet | `CDKN6MZOJMQ7FBF2CKAWYX7NL44L2276FYVZ5FRNB2HZKHBPTXRWR66X`                                                                                                             | 2 test USDC, 10 minutes, 3 replies each. The demo in the app.                                                          |
 
 The matches in the demo video are real transactions with real USDC on the 1-minute contract. The waits are cut or sped up.
 
-**Stand-ins, so the app can be tried alone:**
+**Real people, or the demo.** After signing in you choose, and you can switch later on the You page.
 
-- The people in Discover and on the landing page are sample people, and their reply rates are sample numbers. Your own rate, on the You page, is counted from your record.
+- **Real people** are others who signed up. You like each other, one of you puts in the first $2 and the other joins. Your card, your chats, blocks and reports are on the backend, and the reply rate on a card is counted by the contract. Your location is rounded to about ten kilometers before it leaves the phone.
+- **The demo** runs on testnet with free test money and a 10-minute clock, so one person can see the whole rule alone. A badge says so on the main screens. The next points are about the demo and the landing page.
+
+**Stand-ins in the demo:**
+
+- The people are sample people, and their reply rates are sample numbers.
 - One account held by the backend plays all of them: it puts in the first stake, answers on its turn and takes the stakes of a match left silent. Its answers are pre-written lines, and which sample people like you back is fixed. In the demo video, `HOUSE_REPLIES` makes one of them go quiet on purpose.
-- Two real people cannot match or message each other yet. Chat messages and your card never leave your phone.
-- On testnet, Deposit hands out test money from that same account. On mainnet it shows your address, and the money is your own.
+- Your card and your messages stay on your phone in the demo.
+- Deposit hands out test money from that same account. With real people it shows your address, and the money is your own.
 
 ## The contract
 
@@ -163,10 +169,12 @@ cd landing && npm run dev                            # http://localhost:3000
 
 - The app has native modules, so it needs its own build (`npm run android` or `npm run ios`) and does not run in Expo Go.
 - `EXPO_PUBLIC_API_URL` in `app/.env` must reach the backend from the device: `http://10.0.2.2:8787` on the Android emulator, the computer's network address on a phone.
+- The app shows real people when `EXPO_PUBLIC_API_URL` is set and the demo when `EXPO_PUBLIC_DEMO_API_URL` is. The demo needs a second copy of the backend, on testnet, with its own database. Never give that copy the secret of a mainnet Privy app.
+- The routes for real people need a mainnet backend with `PRIVY_APP_ID`, `PRIVY_APP_SECRET` and `DATABASE_URL`.
 - The backend's chain routes stay off until `FEE_PAYER_SECRET` is set in `backend/.env`, and the sample people and Deposit until `HOUSE_SECRET` is. Both are accounts you fund yourself, on testnet to try it out, and the house also needs a trustline to the stake token and a balance of it.
 - To host the backend, build `backend/Dockerfile` from the root of the repository and pass the names in `backend/.env.example` as environment variables. With `PRIVY_APP_ID` set, every route but `/health` and `/config` asks for a Privy sign-in and limits each person. A mainnet backend refuses to start without it once it listens beyond its own computer. Leave `HOST` out there, since the image sets it. It also needs `DATABASE_URL`, a Postgres database: the backend makes its own tables and keeps the daily limits, the matches to ask the contract about and what was sent, so a restart loses none of it. All transactions share one account, so run one copy and turn zero-downtime deploys off. Give it a minute to stop, so a transaction on its way can finish.
 - The TestFlight link takes new testers once Apple has approved the public beta.
-- The Android and iPhone apps linked at the top run on mainnet: a match there takes $2 of real USDC from you, by the official 48-hour contract.
+- The Android and iPhone apps linked at the top run on mainnet: a match with a real person takes $2 of real USDC from you, by the official 48-hour contract.
 - To host the landing page, build `landing/Dockerfile` from the root of the repository. It serves plain files on port 8080 and needs no settings.
 - To try the app without a sign-in, `backend/.env.example` and `app/.env.example` describe a stand-in account for development builds.
 

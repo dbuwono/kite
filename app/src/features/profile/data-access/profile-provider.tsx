@@ -1,7 +1,9 @@
 import { createContext, use, useState, type ReactNode } from 'react'
 
+import { useAccount } from '@/features/account/account-provider'
+
 import type { Draft, Profile } from '../util/profile'
-import { forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
+import { claimProfile, forgetProfile, photoUri, readProfile, writeProfile } from './profile-store'
 
 type Store = {
   /** Null until you have made your card. */
@@ -13,12 +15,17 @@ type Store = {
 
 const ProfileContext = createContext<Store | null>(null)
 
-/** Your own profile. It lives on this phone only, until there is a server to share it. */
+/** Your own profile, as this phone keeps it. Only the world of real people sends it on. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState(readProfile)
+  const [kept, setProfile] = useState(readProfile)
+  // The first is the same in both worlds. The next person on this phone must not go out with your card.
+  const owner = useAccount().accounts[0]
+  const profile = kept?.owner && owner && kept.owner !== owner ? null : kept
+  // Once, and before anything is drawn with it. React starts this render over with the new value.
+  if (owner && kept && !kept.owner) setProfile(claimProfile(kept, owner))
   const store: Store = {
     profile,
-    save: (draft) => setProfile(writeProfile(draft, profile)),
+    save: (draft) => setProfile(writeProfile(draft, kept, owner)),
     forget: () => {
       forgetProfile()
       setProfile(null)

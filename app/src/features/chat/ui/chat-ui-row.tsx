@@ -1,7 +1,7 @@
 import type { Rule } from '@kite/sdk'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { canWrite, usdc, YOU, type Chat } from '@/features/match/util/match-book'
+import { canWrite, holdsStake, usdc, YOU, type Chat } from '@/features/match/util/match-book'
 import { closedLine, timeLeft, timeLeftShort } from '@/features/match/util/match-copy'
 import type { Person } from '@/features/people/people'
 import { color, font } from '@/ui/theme'
@@ -17,19 +17,24 @@ type Props = {
   onPress: () => void
   person: Person
   rule: Rule
+  /** A message of yours is on its way to them. */
+  sending: boolean
 }
 
-export function ChatUiRow({ blur, chat, last, now, onPress, person, rule }: Props) {
-  const open = chat.match.state === 'open'
-  const running = canWrite(chat.match, now)
-  const yourTurn = running && chat.match.turn === YOU
-  const line = preview(chat, person.name)
+export function ChatUiRow({ blur, chat, last, now, onPress, person, rule, sending }: Props) {
+  const waiting = chat.match.state === 'waiting'
+  const open = holdsStake(chat.match)
+  const running = waiting ? now <= chat.match.deadline : canWrite(chat.match, now)
+  const yourTurn = running && !waiting && chat.match.turn === YOU
+  const line = preview(chat, person.name, !person.sample, sending)
   const lost = chat.match.state === 'forfeited' && chat.match.turn === YOU
   const won = chat.match.state === 'forfeited' && !lost
   const stake = usdc(rule.stake)
   const status = open
     ? running
-      ? `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
+      ? waiting
+        ? timeLeft(chat.match, now)
+        : `${yourTurn ? 'Your turn' : `${person.name}'s turn`}, ${timeLeft(chat.match, now)}`
       : 'Time ran out'
     : closedLine(chat.match, rule, person.name)
   return (

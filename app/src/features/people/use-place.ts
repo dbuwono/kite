@@ -12,9 +12,9 @@ const read = async (): Promise<Place | null> => {
   return { latitude: found.coords.latitude, longitude: found.coords.longitude }
 }
 
-/** Where this phone is, roughly. Null until you allow it. It is never saved and never leaves the phone. */
+/** Where this phone is, roughly. Undefined until the phone has said, and null after a no. Only the rounded place is ever kept or sent, and only for real people. */
 export function usePlace(ask: boolean) {
-  const [place, setPlace] = useState<Place | null>(null)
+  const [place, setPlace] = useState<Place | null | undefined>(undefined)
   useEffect(() => {
     if (!ask) return
     let gone = false

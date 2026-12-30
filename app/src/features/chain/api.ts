@@ -1,9 +1,14 @@
 import type {
   AccountResponse,
   Call,
+  CardRequest,
   ConfigResponse,
   MatchResponse,
+  MessageRequest,
+  MessageResponse,
   NudgeResponse,
+  PairResponse,
+  PersonResponse,
   PrepareResponse,
   SetupResponse,
   SetupSubmitRequest,
@@ -65,6 +70,21 @@ export const apiFor = (base: string) => {
     testAccount: () => ask<{ address: string }>('/test/account'),
     testSign: (payload: string) => ask<{ signature: string }>('/test/sign', { payload }),
     nudge: (id: number) => ask<NudgeResponse>('/house/nudge', { id }),
+    saveCard: (card: CardRequest) => ask<{ saved: true }>('/me/card', card),
+    people: () => ask<PersonResponse[]>('/people'),
+    peopleAgain: () => ask<{ done: true }>('/people/again', {}),
+    pairs: () => ask<PairResponse[]>('/pairs'),
+    like: (who: string, yes: boolean) => ask<{ matched: boolean }>(`/people/${who}/like`, { yes }),
+    block: (who: string) => ask<{ done: true }>(`/people/${who}/block`, {}),
+    report: (who: string, reason: string) => ask<{ done: true }>(`/people/${who}/report`, { reason }),
+    messages: (id: number) => ask<MessageResponse[]>(`/matches/${id}/messages`),
+    write: (id: number, message: MessageRequest) => ask<{ said: true }>(`/matches/${id}/messages`, message),
+    /** Photos of real people are only for someone signed in, so each one carries the sign-in along. */
+    photosFrom: async () => {
+      const mine = await token().catch(() => null)
+      const headers: Record<string, string> = mine ? { authorization: `Bearer ${mine}` } : {}
+      return (id: string) => ({ headers, uri: `${base}/photos/${id}` })
+    },
   }
 }
 

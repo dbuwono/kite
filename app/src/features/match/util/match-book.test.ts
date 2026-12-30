@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { Match } from '@kite/sdk'
+import type { Match, MatchResponse } from '@kite/sdk'
 
-import { adopt, advance, chatWith, hiddenShare, RULE, type Book } from './match-book.ts'
+import { adopt, adoptReal, advance, chatWith, heard, hiddenShare, RULE, seenBy, type Book } from './match-book.ts'
 import { pack, unpack } from './saved.ts'
 
 const at = (repliesA: number, repliesB: number, state: Match['state'] = 'open'): Match => ({
@@ -106,4 +106,78 @@ test('a person who already has a chat does not get a second one from a note', ()
 test('notes written before amounts had their own shape are still read', () => {
   const old = JSON.stringify({ chats: [], history: [{ kind: 'held', amount: '-20000000n', personId: 'p' }] })
   assert.equal(unpack(old).history[0]!.amount, -20_000_000n)
+})
+
+const onChain = (more: Partial<MatchResponse>): MatchResponse => ({
+  id: 7,
+  a: 'me',
+  b: 'ana',
+  state: 'open',
+  turn: 'b',
+  deadline: 5,
+  repliesA: 2,
+  repliesB: 3,
+  ...more,
+})
+
+test('a match reads the same from either side, and a stranger sees none', () => {
+  assert.deepEqual(seenBy('me', onChain({})), {
+    personId: 'ana',
+    opened: true,
+    match: { state: 'open', turn: 'a', deadline: 5, repliesA: 3, repliesB: 2 },
+  })
+  assert.deepEqual(seenBy('ana', onChain({}))!.match, {
+    state: 'open',
+    turn: 'b',
+    deadline: 5,
+    repliesA: 2,
+    repliesB: 3,
+  })
+  assert.equal(seenBy('eve', onChain({})), null)
+})
+
+test('the first stake shows as a chat that waits, and comes back when nobody joins', () => {
+  const mine = { id: 7, ...seenBy('me', onChain({ state: 'waiting', repliesA: 0, repliesB: 0 }))! }
+  const theirs = { id: 8, ...seenBy('me', onChain({ a: 'bo', b: 'me', state: 'waiting' }))! }
+  const book = adoptReal(empty, [mine, theirs], RULE)
+  // Theirs holds no money of yours yet.
+  assert.deepEqual(
+    book.chats.map((c) => c.personId),
+    ['ana'],
+  )
+  assert.equal(adoptReal(book, [mine], RULE), book)
+  const gone = advance(book, 7, { ...mine.match, state: 'expired' }, null, RULE)
+  assert.deepEqual([gone.chats.length, kinds(gone)], [0, ['nobodyCame', 'held']])
+  assert.equal(
+    gone.history.reduce((sum, { amount }) => sum + amount, 0n),
+    0n,
+  )
+})
+
+test('real words come from the backend, and what is on its way stays until it is there', () => {
+  const pending = { from: 'b', text: 'hey', pending: true } as const
+  const book: Book = { ...empty, chats: [{ personId: 'ana', id: 7, match: at(1, 0), messages: [pending] }] }
+  const hello = { from: 'a', text: 'hello' } as const
+  const waiting = heard(book, 7, [hello])
+  assert.deepEqual(waiting.chats[0]!.messages, [hello, pending])
+  assert.equal(heard(waiting, 7, [hello]), waiting)
+  const landed = heard(waiting, 7, [hello, { from: 'b', text: 'hey' }])
+  assert.deepEqual(landed.chats[0]!.messages, [hello, { from: 'b', text: 'hey' }])
+  assert.deepEqual(unpack(pack(waiting)).chats[0]!.messages, [hello])
+  // A real person's reply never shows as the wave of a sample person.
+  assert.deepEqual(advance(waiting, 7, at(2, 0), null, RULE).chats[0]!.messages, [hello, pending])
+})
+
+test('saying the same thing twice in a row keeps the second one until it is there', () => {
+  const [ok, again] = [{ from: 'b', text: 'ok' } as const, { from: 'b', text: 'ok', pending: true } as const]
+  const book: Book = { ...empty, chats: [{ personId: 'ana', id: 7, match: at(1, 1), messages: [ok, again] }] }
+  assert.deepEqual(heard(book, 7, [ok]).chats[0]!.messages, [ok, again])
+  assert.deepEqual(heard(book, 7, [ok, ok]).chats[0]!.messages, [ok, ok])
+})
+
+test('words that never arrived stay when later ones do', () => {
+  const [one, two] = [{ from: 'b', text: 'one', pending: true } as const, { from: 'b', text: 'two' } as const]
+  const messages = [one, { ...two, pending: true } as const]
+  const book: Book = { ...empty, chats: [{ personId: 'ana', id: 7, match: at(1, 1), messages }] }
+  assert.deepEqual(heard(book, 7, [two]).chats[0]!.messages, [two, one])
 })
