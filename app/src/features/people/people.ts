@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from 'react-native'
 
+import type { Place } from './distance'
 import { deckOrder, samplePeople } from './sample-people'
 
 export type Person = {
@@ -12,7 +13,7 @@ export type Person = {
   /** The longer story, under the photo. */
   about: string
   answers: { ask: string; answer: string }[]
-  distance: string
+  home: { city: string; at: Place }
   replyRate: string
   photo: ImageSourcePropType
   /** Where the face is, as a share of the photo's width and height. */

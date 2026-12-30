@@ -25,6 +25,11 @@ const Privacy = () => (
       servers, so we cannot read them. If your phone makes backups, they can be in those too.
     </p>
 
+    <p>
+      If you allow it, Kite reads your rough location to show how far away people are. It is worked out on your phone,
+      never saved and never sent to us. Reminders about your turn are also made on your phone.
+    </p>
+
     <h2>What we keep</h2>
     <ul>
       <li>

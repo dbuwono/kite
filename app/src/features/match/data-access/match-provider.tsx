@@ -21,7 +21,9 @@ import {
   type Label,
 } from '../util/match-book'
 import { LAST_SECONDS } from '../util/match-copy'
+import { reminders } from '../util/reminders'
 import { readMatches, writeMatches } from './match-store'
+import { useReminders } from './use-reminders'
 
 const seconds = () => Math.floor(Date.now() / 1000)
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -300,6 +302,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
       .finally(() => address && refreshAccount(address).catch(() => null))
 
   const rule = setup?.rule ?? RULE
+  useReminders(reminders(book.chats, rule, now, (id) => personOf(id)?.name ?? 'someone'))
 
   const store: Store = {
     blind,
