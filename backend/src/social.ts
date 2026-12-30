@@ -50,7 +50,7 @@ const TABLES = [
     from_account text not null references cards (account) on delete cascade,
     to_account text not null references cards (account) on delete cascade,
     yes boolean not null, at timestamptz not null default now(), primary key (from_account, to_account))`,
-  `create index if not exists likes_to on likes (to_account) where yes`,
+  `create index if not exists likes_to on likes (to_account)`,
   // Only the one who blocks is linked to a card: the other cannot undo it by making a new one.
   `create table if not exists blocks (
     by_account text not null references cards (account) on delete cascade, account text not null, at timestamptz not null default now(),
