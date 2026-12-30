@@ -9,7 +9,7 @@ const Row = ({ lines, shift }: { lines: typeof said; shift: number }) => (
     {[0, 1].map((copy) =>
       lines.map(([id, text], i) => (
         <span key={`${copy} ${text}`} className={`b-${looks[(i + shift) % 4]}`}>
-          <img src={`/people/${id}.jpg`} alt="" />
+          <img loading="lazy" src={`/people/${id}.webp`} alt="" />
           <b>{text}</b>
         </span>
       )),

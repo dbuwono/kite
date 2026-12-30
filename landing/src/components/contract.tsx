@@ -51,9 +51,9 @@ export const Contract = () => {
         </p>
       </Reveal>
       <div className="vault" id="vault" ref={vault}>
-        <img className="v-back v-1" src="/clouds/top-1.webp" alt="" />
-        <img className="v-back v-2" src="/clouds/top-2.webp" alt="" />
-        <img className="v-back v-3" src="/clouds/low-2.webp" alt="" />
+        <img loading="lazy" className="v-back v-1" src="/clouds/top-1.webp" alt="" />
+        <img loading="lazy" className="v-back v-2" src="/clouds/top-2.webp" alt="" />
+        <img loading="lazy" className="v-back v-3" src="/clouds/low-2.webp" alt="" />
 
         <div className="slip" ref={slip}>
           <Icon name="kite-bare" className="slip-kite" aria-hidden="true" />
@@ -94,7 +94,7 @@ export const Contract = () => {
             <span className="say say-2">Best view of the trip.</span>
           </div>
           <div className="veil-cloud" ref={leftCloud}>
-            <img src="/clouds/corner-3.webp" alt="" />
+            <img loading="lazy" src="/clouds/corner-3.webp" alt="" />
             <div className="veil-text">
               <h3>Your words stay off it</h3>
               <p>Nothing you write goes on the chain.</p>
@@ -105,12 +105,12 @@ export const Contract = () => {
         <div className="veil veil-r">
           <div className="veil-in" ref={rightIn} aria-hidden="true">
             <figure className="snap">
-              <img src="/people/lin.jpg" alt="" />
+              <img loading="lazy" src="/people/lin.webp" alt="" />
               <figcaption>Lin, 30</figcaption>
             </figure>
           </div>
           <div className="veil-cloud" ref={rightCloud}>
-            <img src="/clouds/corner-4.webp" alt="" />
+            <img loading="lazy" src="/clouds/corner-4.webp" alt="" />
             <div className="veil-text">
               <h3>So does who you are</h3>
               <p>No photo, no name, no age. Just two addresses.</p>

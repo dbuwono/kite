@@ -19,11 +19,6 @@ const questions = [
     answer:
       'No. You sign in with email or Google and a wallet is made for you. Your balance is in USDC, a digital dollar, and Kite pays the network fee.',
   },
-  {
-    ask: 'Can I use Kite today?',
-    answer:
-      'Not yet. The contract is live on Stellar mainnet with real USDC, but the people in the app are still sample people. It was built for the Stellar Hacks: Full Orbit hackathon.',
-  },
 ]
 
 export const Faq = () => (

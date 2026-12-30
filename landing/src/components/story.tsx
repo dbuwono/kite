@@ -7,6 +7,7 @@ import { clamp, reducedMotion, through, useScrollFrame } from '@/lib/scroll'
 
 import { Icon } from './icon'
 import { Phone } from './phone'
+import { StellarLogo } from './stellar-logo'
 
 const steps = [
   {
@@ -151,7 +152,7 @@ export const Story = () => {
         <div className="floats" ref={floats}>
           {people.map((person, i) => (
             <div key={person.id} className={person.x > 50 ? 'fl r' : 'fl'} style={floatStyle(person, i)}>
-              <img src={`/people/${person.id}.jpg`} alt="" />
+              <img loading="lazy" src={`/people/${person.id}.webp`} alt="" />
               <div className="fc">
                 <b>{`${person.name}, ${person.age}`}</b>
                 <span>{`${person.away} away`}</span>
@@ -179,7 +180,9 @@ export const Story = () => {
               Where the $2 goes
             </a>
           </div>
-          <p className="note">The contract is live on Stellar mainnet. The app is a hackathon demo.</p>
+          <p className="built">
+            Built on <StellarLogo />
+          </p>
         </div>
 
         <div className="stage">
@@ -193,7 +196,8 @@ export const Story = () => {
           </ol>
 
           <div className="phone" ref={phone} aria-hidden="true">
-            <Phone />
+            {/* Out of sight until a scroll, so its fonts and photos wait for the hero. */}
+            {intro && <Phone />}
           </div>
           <div className="prog" ref={dots} aria-hidden="true">
             {steps.map(({ title }, i) => (

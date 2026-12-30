@@ -66,6 +66,7 @@ export const Endings = () => {
         </div>
         <div className="ends-r" id="ends-r" data-s={ending}>
           <div className="ends-sky">
+            <img className="photo" loading="lazy" src="/clouds.webp" alt="" />
             <svg className="ends-air" viewBox="0 0 400 260" aria-hidden="true">
               <g className="tether">
                 <path d="M143 131C150 180 92 190 92 290" />
@@ -76,12 +77,12 @@ export const Endings = () => {
               </g>
             </svg>
             <div className="purse p-you">
-              <img src="/people/alex.jpg" alt="" />
+              <img loading="lazy" src="/people/alex.webp" alt="" />
               <span>You get</span>
               <b className="num">{`$${endings[ending].you}`}</b>
             </div>
             <div className="purse p-lin">
-              <img src="/people/lin.jpg" alt="" />
+              <img loading="lazy" src="/people/lin.webp" alt="" />
               <span>Lin gets</span>
               <b className="num">{`$${endings[ending].them}`}</b>
             </div>

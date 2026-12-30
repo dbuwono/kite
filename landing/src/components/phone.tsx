@@ -19,13 +19,13 @@ export const Phone = () => (
         <Icon name="kite" className="tl" />
         <b>Kite</b>
         <span className="num">$8</span>
-        <img src="/people/alex.jpg" alt="" />
+        <img loading="lazy" src="/people/alex.webp" alt="" />
       </div>
       <div className="card under">
-        <img src="/people/nadia.jpg" alt="" />
+        <img loading="lazy" src="/people/nadia.webp" alt="" />
       </div>
       <div className="card lead">
-        <img src="/people/lin-large.jpg" alt="" />
+        <img loading="lazy" src="/people/lin-large.webp" alt="" />
         <span className="tag t1">
           <Icon name="kite" />
           Replies to 96%
@@ -67,8 +67,8 @@ export const Phone = () => (
 
     <div className="scr s-match">
       <div className="pair">
-        <img src="/people/lin-large.jpg" alt="" />
-        <img src="/people/alex.jpg" alt="" />
+        <img loading="lazy" src="/people/lin-large.webp" alt="" />
+        <img loading="lazy" src="/people/alex.webp" alt="" />
         <span>
           <Icon name="kite-bare" />
         </span>
@@ -89,12 +89,12 @@ export const Phone = () => (
         <span className="bye">Goodbye</span>
       </div>
       <div className="fly">
-        <img src="/people/alex.jpg" alt="" />
+        <img loading="lazy" src="/people/alex.webp" alt="" />
         <svg viewBox="0 0 220 40" className="dots">
           <path d="M4 8Q110 40 216 8" />
         </svg>
         <Icon name="kite" className="flyer" />
-        <img src="/people/lin.jpg" alt="" />
+        <img loading="lazy" src="/people/lin.webp" alt="" />
       </div>
       <p className="left">16 more replies and you both get $2 back</p>
       <div className="msgs">
@@ -119,7 +119,7 @@ export const Phone = () => (
     <div className="sheet">
       <i className="grab"></i>
       <div className="face">
-        <img src="/people/lin.jpg" alt="" />
+        <img loading="lazy" src="/people/lin.webp" alt="" />
         <Icon name="kite" />
       </div>
       <h3>Let go kindly</h3>
@@ -132,8 +132,8 @@ export const Phone = () => (
 
     <div className="scr s-quiet">
       <div className="pair">
-        <img src="/people/alex.jpg" alt="" />
-        <img className="gone" src="/people/maya-large.jpg" alt="" />
+        <img loading="lazy" src="/people/alex.webp" alt="" />
+        <img loading="lazy" className="gone" src="/people/maya-large.webp" alt="" />
         <span>
           <Icon name="kite-bare" />
         </span>

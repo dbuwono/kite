@@ -11,9 +11,14 @@ const instrument = Instrument_Serif({
   style: 'italic',
   variable: '--font-instrument',
 })
-// The app's own two faces, for the phone.
-const bricolage = Bricolage_Grotesque({ subsets: ['latin'], axes: ['opsz'], variable: '--font-bricolage' })
-const mona = Mona_Sans({ subsets: ['latin'], variable: '--font-mona' })
+// The app's own two faces, for the phone. It shows only after a scroll, so they must not hold up the hero.
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  axes: ['opsz'],
+  variable: '--font-bricolage',
+  preload: false,
+})
+const mona = Mona_Sans({ subsets: ['latin'], variable: '--font-mona', preload: false })
 
 export const metadata: Metadata = {
   title: 'Kite | Someone is always on the other end',
@@ -28,6 +33,8 @@ const fonts = [poppins, instrument, bricolage, mona].map((font) => font.variable
 const Layout = ({ children }: { children: ReactNode }) => (
   <html lang="en" className={fonts} suppressHydrationWarning>
     <head>
+      {/* The paper is a CSS background, which the browser would find late. */}
+      <link rel="preload" as="image" href="/clouds/paper.webp" fetchPriority="high" />
       {/* What rises into place starts hidden only when there is a script to bring it in. */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
     </head>
