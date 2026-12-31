@@ -7,9 +7,9 @@ import { demoEnv, loadEnv, type Env } from './env'
 import { postgresSocial } from './social'
 import { memoryStore, postgresStore } from './store'
 
-const start = (env: Env) => {
+const start = (env: Env, connections = 10) => {
   const scope = `${env.contractId}:${env.feePayerSecret && Keypair.fromSecret(env.feePayerSecret).publicKey()}`
-  const db = env.databaseUrl ? new SQL(env.databaseUrl) : null
+  const db = env.databaseUrl ? new SQL(env.databaseUrl, { max: connections }) : null
   const store = db ? postgresStore(db, scope) : memoryStore()
   // Test money has the sample people, so only real money brings real people together.
   const social = db && env.contractId && env.network === 'mainnet' ? postgresSocial(db, env.contractId) : null
@@ -44,9 +44,9 @@ const start = (env: Env) => {
 const startDemo = () => {
   try {
     const env = demoEnv()
-    return env && start(env)
-  } catch {
-    console.error('The demo is off: DEMO_FEE_PAYER_SECRET or DEMO_HOUSE_SECRET is not a valid secret key')
+    return env && start(env, 3)
+  } catch (e) {
+    console.error(`The demo is off: ${(e as Error).message}`)
     return null
   }
 }
@@ -54,7 +54,6 @@ const startDemo = () => {
 const env = loadEnv()
 const real = start(env)
 const demo = startDemo()
-const both = demo ? [real, demo] : [real]
 
 // A call waits for its transaction to land, and for the ones queued ahead of it.
 const server = Bun.serve({ port: env.port, hostname: env.host, idleTimeout: 120, fetch: withDemo(real, demo) })
@@ -62,8 +61,11 @@ console.log(`Listening on ${server.url}${demo ? ', with the demo under /demo' : 
 
 // A stop in the middle of a transaction would leave the person without an answer, and payouts unsent.
 process.on('SIGTERM', async () => {
-  for (const one of both) one.rest()
+  real.rest()
+  demo?.rest()
   await server.stop()
-  await Promise.allSettled(both.map((one) => one.close()))
+  await real.close().catch(console.error)
+  // Test money is not worth keeping the next copy of the real side waiting.
+  await Promise.race([demo?.close().catch(console.error), Bun.sleep(5000)])
   process.exit(0)
 })

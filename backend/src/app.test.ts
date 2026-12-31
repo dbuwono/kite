@@ -1,7 +1,7 @@
 import { Keypair } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
-import { createApp, withDemo } from './app'
+import { createApp, DEMO_AT_ONCE, withDemo } from './app'
 import { BadCall, parseCall } from './calls'
 import type { Chain } from './chain'
 import { demoEnv, loadEnv } from './env'
@@ -292,9 +292,15 @@ test('the demo takes over nothing of the real one but its sign-in and database',
     DATABASE_URL: 'postgres://db',
   }
   expect(demoEnv(real)).toBeNull()
-  expect(demoEnv({ ...real, DEMO_FEE_PAYER_SECRET: 'p' })).toBeNull()
-  const demo = demoEnv({ ...real, DEMO_FEE_PAYER_SECRET: 'p', DEMO_HOUSE_SECRET: 'h' })!
-  expect(demo).toMatchObject({ network: 'testnet', feePayerSecret: 'p', houseSecret: 'h', windowSeconds: 600, goal: 3 })
+  const [p, h] = [Keypair.random().secret(), Keypair.random().secret()]
+  const keyed = (payer: string, house: string, more = {}) =>
+    demoEnv({ ...real, DEMO_FEE_PAYER_SECRET: payer, DEMO_HOUSE_SECRET: house, ...more })
+  expect(() => keyed(p, '')).toThrow('both')
+  expect(() => keyed(p, p)).toThrow('differ')
+  expect(() => keyed(p, 'wrong')).toThrow()
+  expect(() => keyed(p, h, { HOUSE_SECRET: h })).toThrow('of its own')
+  const demo = keyed(p, h)!
+  expect(demo).toMatchObject({ network: 'testnet', feePayerSecret: p, houseSecret: h, windowSeconds: 600, goal: 3 })
   expect(demo).toMatchObject({ privyAppId: 'app', privyAppSecret: null, testAccountSecret: null })
   expect(JSON.stringify(demo, (_, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toContain('real')
 })
@@ -314,4 +320,20 @@ test('only what is under /demo reaches the demo, with its body and behind its ow
   expect((await ask('/demo/calls/prepare', { method: 'POST', body: '{}', headers })).status).toBe(503)
   expect((await ask('/demoted/config', { headers })).status).toBe(404)
   expect((await withDemo(real, null)(new Request('http://kite/demo/config', { headers }))).status).toBe(404)
+})
+
+test('a demo that hangs turns people away and leaves the real side alone', async () => {
+  let free = () => {}
+  const hang = new Promise<void>((resolve) => (free = resolve))
+  const real = { fetch: () => new Response('real') }
+  const both = withDemo(real, { fetch: () => hang.then(() => new Response('demo')) })
+  const ask = (path: string) => both(new Request(`http://kite${path}`))
+  const waiting = Array.from({ length: DEMO_AT_ONCE }, () => ask('/demo/config'))
+  expect((await ask('/demo/config')).status).toBe(503)
+  expect(await (await ask('/config')).text()).toBe('real')
+  free()
+  for (const answer of await Promise.all(waiting)) expect(await answer.text()).toBe('demo')
+  expect((await ask('/demo/config')).status).toBe(200)
+  // What Bun hands over when a health check sends no Host.
+  expect(await (await both({ url: '/health' } as Request)).text()).toBe('real')
 })
