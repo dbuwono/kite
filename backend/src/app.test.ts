@@ -1,10 +1,10 @@
 import { Keypair } from '@stellar/stellar-sdk'
 import { expect, test } from 'bun:test'
 
-import { createApp } from './app'
+import { createApp, DEMO_AT_ONCE, withDemo } from './app'
 import { BadCall, parseCall } from './calls'
 import type { Chain } from './chain'
-import { loadEnv } from './env'
+import { demoEnv, loadEnv } from './env'
 import { memoryStore, type Store } from './store'
 import { privy, privyPeople } from './guard'
 
@@ -278,4 +278,78 @@ test('a deletion waits for what the same person still has running', async () => 
   expect(order).toEqual(['landed', 'checked'])
   // Their sign-in still works for a while, but no longer for the money of the house.
   expect((await app.request('/house/open', init)).status).toBe(403)
+})
+
+test('the demo takes over nothing of the real one but its sign-in and database', () => {
+  const real = {
+    STELLAR_NETWORK: 'mainnet',
+    KITE_CONTRACT_ID: 'real contract',
+    FEE_PAYER_SECRET: 'real payer',
+    HOUSE_SECRET: 'real house',
+    PRIVY_APP_SECRET: 'real privy',
+    TEST_ACCOUNT_SECRET: 'real stand-in',
+    PRIVY_APP_ID: 'app',
+    DATABASE_URL: 'postgres://db',
+  }
+  expect(demoEnv(real)).toBeNull()
+  const [p, h] = [Keypair.random().secret(), Keypair.random().secret()]
+  const keyed = (payer: string, house: string, more = {}) =>
+    demoEnv({ ...real, DEMO_FEE_PAYER_SECRET: payer, DEMO_HOUSE_SECRET: house, ...more })
+  expect(() => keyed(p, '')).toThrow('both')
+  expect(() => keyed(p, p)).toThrow('differ')
+  expect(() => keyed(p, 'wrong')).toThrow()
+  expect(() => keyed(p, h, { HOUSE_SECRET: h })).toThrow('of its own')
+  const demo = keyed(p, h)!
+  expect(demo).toMatchObject({ network: 'testnet', feePayerSecret: p, houseSecret: h, windowSeconds: 600, goal: 3 })
+  expect(demo).toMatchObject({ privyAppId: 'app', privyAppSecret: null, testAccountSecret: null })
+  expect(JSON.stringify(demo, (_, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toContain('real')
+})
+
+test('only what is under /demo reaches the demo, with its body and behind its own sign-in', async () => {
+  const signedIn = async (token: string) => token
+  const real = createApp(loadEnv({ GOAL: '10' }), null, signedIn)
+  const demo = createApp(loadEnv({ GOAL: '3' }), null, signedIn)
+  const both = withDemo(real, demo)
+  const ask = (path: string, init?: RequestInit) => both(new Request(`http://kite${path}`, init))
+  const goal = async (path: string) => ((await (await ask(path)).json()) as { goal: number }).goal
+  expect(await goal('/config')).toBe(10)
+  expect(await goal('/demo/config')).toBe(3)
+  expect((await ask('/demo/calls/prepare', { method: 'POST', body: '{}' })).status).toBe(401)
+  const headers = { authorization: 'Bearer me' }
+  // 503 is the route itself, so the path was understood on the other side of the sign-in.
+  expect((await ask('/demo/calls/prepare', { method: 'POST', body: '{}', headers })).status).toBe(503)
+  expect((await ask('/demoted/config', { headers })).status).toBe(404)
+  expect((await withDemo(real, null)(new Request('http://kite/demo/config', { headers }))).status).toBe(404)
+})
+
+test('a demo that hangs turns people away and leaves the real side alone', async () => {
+  let free = () => {}
+  const hang = new Promise<void>((resolve) => (free = resolve))
+  const real = { fetch: () => new Response('real') }
+  const both = withDemo(real, { fetch: () => hang.then(() => new Response('demo')) })
+  const ask = (path: string) => both(new Request(`http://kite${path}`))
+  const waiting = Array.from({ length: DEMO_AT_ONCE }, () => ask('/demo/config'))
+  expect((await ask('/demo/config')).status).toBe(503)
+  expect(await (await ask('/config')).text()).toBe('real')
+  free()
+  for (const answer of await Promise.all(waiting)) expect(await answer.text()).toBe('demo')
+  expect((await ask('/demo/config')).status).toBe(200)
+  // What Bun hands over when a health check sends no Host.
+  expect(await (await both({ url: '/health' } as Request)).text()).toBe('real')
+})
+
+test('someone who leaves halfway through a request gives their place in the demo back', async () => {
+  const demo = createApp(loadEnv({}), null)
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: withDemo(demo, demo) })
+  const half = 'POST /demo/calls/prepare HTTP/1.1\r\nHost: kite\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n{\r\n'
+  for (let i = 0; i < DEMO_AT_ONCE; i++) {
+    const socket = await Bun.connect({ hostname: '127.0.0.1', port: server.port!, socket: { data() {} } })
+    socket.write(half)
+    socket.flush()
+    await Bun.sleep(5)
+    socket.terminate()
+  }
+  await Bun.sleep(100)
+  expect((await fetch(new URL('/demo/config', server.url))).status).toBe(200)
+  await server.stop(true)
 })

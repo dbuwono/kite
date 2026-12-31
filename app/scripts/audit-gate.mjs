@@ -1,10 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-export const allowlist = [
-  // Memory use on a websocket that is flooded with pings. Privy pulls it in through viem, and the app opens no viem socket.
-  { id: 'GHSA-37g9-w4hg-h9qr' },
-]
+export const allowlist = []
 
 const blockingSeverities = new Set(['high', 'critical'])
 

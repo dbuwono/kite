@@ -1,3 +1,5 @@
+import { Keypair } from '@stellar/stellar-sdk'
+
 export type Env = {
   port: number
   network: 'testnet' | 'mainnet'
@@ -77,4 +79,33 @@ export const loadEnv = (source: Record<string, string | undefined> = process.env
     windowSeconds: positive('WINDOW_SECONDS', source.WINDOW_SECONDS, 48 * 3600),
     goal: positive('GOAL', source.GOAL, 10),
   }
+}
+
+/**
+ * The demo beside the real thing: sample people and test money, on accounts of its own. Only what is named here is
+ * taken over, so no secret or contract of the real one can reach it. Null without its secrets, and it throws on bad ones.
+ */
+export const demoEnv = (source: Record<string, string | undefined> = process.env): Env | null => {
+  const keys = [source.DEMO_FEE_PAYER_SECRET, source.DEMO_HOUSE_SECRET]
+  if (!keys.some(Boolean)) return null
+  for (const key of keys) {
+    if (!key) throw new Error('DEMO_FEE_PAYER_SECRET and DEMO_HOUSE_SECRET must both be set')
+    if ([source.FEE_PAYER_SECRET, source.HOUSE_SECRET].includes(key)) throw new Error('the demo needs keys of its own')
+    Keypair.fromSecret(key)
+  }
+  if (keys[0] === keys[1]) throw new Error('DEMO_FEE_PAYER_SECRET and DEMO_HOUSE_SECRET must differ')
+  return loadEnv({
+    STELLAR_NETWORK: 'testnet',
+    STELLAR_RPC_URL: 'https://soroban-testnet.stellar.org',
+    KITE_CONTRACT_ID: 'CDKN6MZOJMQ7FBF2CKAWYX7NL44L2276FYVZ5FRNB2HZKHBPTXRWR66X',
+    USDC_CONTRACT_ID: 'CB7SADH632VQ4AJ2FYG7BPOMTUS2ZNLLU4Q4Q72JCVX3FNJZDA2USW7I',
+    USDC_ISSUER: 'GC2JWFZIJLWWLOY2QPZ3LA2YG4RF43F5URRACD2Q65IWCF6ALMJKC2HV',
+    WINDOW_SECONDS: '600',
+    GOAL: '3',
+    NEW_PEOPLE_PER_DAY: '100',
+    PRIVY_APP_ID: source.PRIVY_APP_ID,
+    DATABASE_URL: source.DATABASE_URL,
+    FEE_PAYER_SECRET: keys[0],
+    HOUSE_SECRET: keys[1],
+  })
 }

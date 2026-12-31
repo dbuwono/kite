@@ -17,7 +17,7 @@ COPY --from=deps /kite ./
 COPY packages/sdk packages/sdk
 COPY backend/src backend/src
 WORKDIR /kite/backend
-ENV HOST=0.0.0.0 PORT=8787
+ENV HOST=0.0.0.0 PORT=8787 NODE_ENV=production
 EXPOSE 8787
 USER bun
 HEALTHCHECK CMD wget -qO- "http://127.0.0.1:$PORT/health" || exit 1

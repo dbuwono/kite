@@ -12,6 +12,34 @@ import { mayJoin, oneMatchEach, socialRoutes } from './social-routes'
 import type { Social } from './social'
 import { memoryStore, type Store } from './store'
 
+type Serves = { fetch: (req: Request) => Response | Promise<Response> }
+
+/** Bun lets 256 calls out at once for both sides, and one request here makes several. */
+export const DEMO_AT_ONCE = 20
+
+/** The demo under /demo, whole and apart: each side keeps its own sign-in check, limits and accounts. */
+export const withDemo = (real: Serves, demo: Serves | null) => {
+  if (!demo) return (req: Request) => real.fetch(req)
+  let open = 0
+  return async (req: Request) => {
+    // Without a usable Host header the address is not a whole one. The real side does not mind.
+    const url = URL.parse(req.url)
+    if (!url?.pathname.startsWith('/demo/')) return real.fetch(req)
+    // Read before a place is taken: through a copied request Bun never says that the sender has gone.
+    const body = req.method === 'POST' ? await req.arrayBuffer().catch(() => null) : undefined
+    if (body === null) return Response.json({ error: 'the request did not arrive whole' }, { status: 400 })
+    // While testnet hangs these pile up, and past Bun's limit the real side would wait behind them.
+    if (open >= DEMO_AT_ONCE) return Response.json({ error: 'the demo is busy, try again soon' }, { status: 503 })
+    url.pathname = url.pathname.slice('/demo'.length)
+    open++
+    try {
+      return await demo.fetch(new Request(url, { method: req.method, headers: req.headers, body }))
+    } finally {
+      open--
+    }
+  }
+}
+
 export const createApp = (
   env: Env,
   chain: Chain | null = createChain(env),
