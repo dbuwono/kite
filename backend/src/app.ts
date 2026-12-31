@@ -12,6 +12,16 @@ import { mayJoin, oneMatchEach, socialRoutes } from './social-routes'
 import type { Social } from './social'
 import { memoryStore, type Store } from './store'
 
+type Serves = { fetch: (req: Request) => Response | Promise<Response> }
+
+/** The demo under /demo, whole and apart: each side keeps its own sign-in check, limits and accounts. */
+export const withDemo = (real: Serves, demo: Serves | null) => (req: Request) => {
+  const url = new URL(req.url)
+  if (!demo || !url.pathname.startsWith('/demo/')) return real.fetch(req)
+  url.pathname = url.pathname.slice('/demo'.length)
+  return demo.fetch(new Request(url, req))
+}
+
 export const createApp = (
   env: Env,
   chain: Chain | null = createChain(env),
