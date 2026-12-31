@@ -337,3 +337,19 @@ test('a demo that hangs turns people away and leaves the real side alone', async
   // What Bun hands over when a health check sends no Host.
   expect(await (await both({ url: '/health' } as Request)).text()).toBe('real')
 })
+
+test('someone who leaves halfway through a request gives their place in the demo back', async () => {
+  const demo = createApp(loadEnv({}), null)
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: withDemo(demo, demo) })
+  const half = 'POST /demo/calls/prepare HTTP/1.1\r\nHost: kite\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n{\r\n'
+  for (let i = 0; i < DEMO_AT_ONCE; i++) {
+    const socket = await Bun.connect({ hostname: '127.0.0.1', port: server.port!, socket: { data() {} } })
+    socket.write(half)
+    socket.flush()
+    await Bun.sleep(5)
+    socket.terminate()
+  }
+  await Bun.sleep(100)
+  expect((await fetch(new URL('/demo/config', server.url))).status).toBe(200)
+  await server.stop(true)
+})

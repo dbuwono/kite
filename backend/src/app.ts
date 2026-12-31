@@ -25,12 +25,15 @@ export const withDemo = (real: Serves, demo: Serves | null) => {
     // Without a usable Host header the address is not a whole one. The real side does not mind.
     const url = URL.parse(req.url)
     if (!url?.pathname.startsWith('/demo/')) return real.fetch(req)
+    // Read before a place is taken: through a copied request Bun never says that the sender has gone.
+    const body = req.method === 'POST' ? await req.arrayBuffer().catch(() => null) : undefined
+    if (body === null) return Response.json({ error: 'the request did not arrive whole' }, { status: 400 })
     // While testnet hangs these pile up, and past Bun's limit the real side would wait behind them.
     if (open >= DEMO_AT_ONCE) return Response.json({ error: 'the demo is busy, try again soon' }, { status: 503 })
     url.pathname = url.pathname.slice('/demo'.length)
     open++
     try {
-      return await demo.fetch(new Request(url, req))
+      return await demo.fetch(new Request(url, { method: req.method, headers: req.headers, body }))
     } finally {
       open--
     }

@@ -56,7 +56,14 @@ const real = start(env)
 const demo = startDemo()
 
 // A call waits for its transaction to land, and for the ones queued ahead of it.
-const server = Bun.serve({ port: env.port, hostname: env.host, idleTimeout: 120, fetch: withDemo(real, demo) })
+const server = Bun.serve({
+  port: env.port,
+  hostname: env.host,
+  idleTimeout: 120,
+  // Above the limit of the app itself, which the demo's requests are read ahead of.
+  maxRequestBodySize: 2_000_000,
+  fetch: withDemo(real, demo),
+})
 console.log(`Listening on ${server.url}${demo ? ', with the demo under /demo' : ''}`)
 
 // A stop in the middle of a transaction would leave the person without an answer, and payouts unsent.
@@ -65,7 +72,7 @@ process.on('SIGTERM', async () => {
   demo?.rest()
   await server.stop()
   await real.close().catch(console.error)
-  // Test money is not worth keeping the next copy of the real side waiting.
+  // Every open request has its answer by now. What the demo still has queued is only test money.
   await Promise.race([demo?.close().catch(console.error), Bun.sleep(5000)])
   process.exit(0)
 })
