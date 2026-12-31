@@ -13,6 +13,9 @@
   },
   "overrides": {
     "domutils": "^4.1.1",
-    "node-forge": "~1.5.0"
+    "node-forge": "~1.5.0",
+    "viem": {
+      "ws": "^8.23.4"
+    }
   }
 }
